@@ -15,7 +15,7 @@ export async function seedDatabase(
   try {
     return await db.transaction(async (tx) => {
       await lockSecurity(tx);
-      await tx
+      const createdRoles = await tx
         .insert(roles)
         .values([
           {
@@ -31,7 +31,8 @@ export async function seedDatabase(
             builtIn: true,
           },
         ])
-        .onConflictDoNothing({ target: roles.code });
+        .onConflictDoNothing({ target: roles.code })
+        .returning({ code: roles.code });
       const [admin] = await tx.select().from(roles).where(eq(roles.code, 'admin'));
       const [teacher] = await tx.select().from(roles).where(eq(roles.code, 'teacher'));
       if (!admin?.builtIn || !teacher?.builtIn)
@@ -44,6 +45,8 @@ export async function seedDatabase(
         .insert(roleMenus)
         .values({ roleId: teacher.id, menuId: 'workspace' })
         .onConflictDoNothing();
+      if (createdRoles.some((role) => role.code === 'teacher'))
+        await tx.insert(roleMenus).values({ roleId: teacher.id, menuId: 'classes' });
       const [existing] = await tx
         .select()
         .from(accounts)

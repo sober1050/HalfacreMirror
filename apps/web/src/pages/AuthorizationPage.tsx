@@ -11,6 +11,7 @@ import { useRemoteList } from '../hooks/useRemoteList';
 
 const capabilityDescriptions: Record<MenuId, string> = {
   workspace: '查看个人账户信息与已开通的功能入口。所有账户均可访问。',
+  classes: '创建、编辑和删除自己的班级，管理班内学生；无法访问其他账户的班级。',
   accounts: '查看、创建、编辑和停用账户，分配角色，以及重置密码。',
   roles: '查看角色列表，创建和编辑自定义角色，删除未被使用的自定义角色。',
   authorization: '查看角色，为角色分配菜单及相应功能权限。',

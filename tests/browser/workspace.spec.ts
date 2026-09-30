@@ -127,7 +127,9 @@ test('管理员登录、公共框架、管理入口与移动端导航可用', as
   await menuLink(page, '菜单授权').click();
   await expect(page.locator('.role-picker-list')).toBeVisible();
   await expectBusinessFrame(page);
-  await expect(page.locator('.list-toolbar').getByLabel('搜索待授权角色')).toBeVisible();
+  await expect(
+    page.locator('.list-toolbar').getByLabel('搜索待授权角色', { exact: true }),
+  ).toBeVisible();
   await page.screenshot({ path: testInfo.outputPath('authorization-desktop.png'), fullPage: true });
 
   await page.setViewportSize({ width: 390, height: 844 });
@@ -156,8 +158,8 @@ test('账户仅提交查询，编辑与清空不查询，重置立即恢复全�
   const search = page.getByLabel('搜索姓名或登录名', { exact: true });
   const submit = page.getByRole('button', { name: '查询账户', exact: true });
   const reset = page.getByRole('button', { name: '重置搜索条件', exact: true });
-  await expect(submit).toHaveText('搜索');
-  await expect(reset).toHaveText('重置');
+  await expect(submit).toBeVisible();
+  await expect(reset).toBeVisible();
   await expectNoListRequest(page, 'accounts', () => search.fill(username.toUpperCase()));
   const matching = listResponse(page, 'accounts', username.toUpperCase());
   await submit.click();

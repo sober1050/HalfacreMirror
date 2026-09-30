@@ -1,0 +1,186 @@
+import { and, asc, count, eq, inArray, sql } from 'drizzle-orm';
+import type {
+  ClassInput,
+  Classroom,
+  ListClassesQuery,
+  ListStudentsQuery,
+  Student,
+  StudentInput,
+} from '@halfacre/contracts';
+import type { Connection } from './db/client.js';
+import { classes, students } from './db/schema.js';
+import { notFound } from './errors.js';
+
+const ownedClass = (ownerId: string, id?: string) =>
+  and(eq(classes.ownerId, ownerId), id ? eq(classes.id, id) : undefined);
+const literalPattern = (value: string) => `%${value.replace(/[!%_]/g, '!$&')}%`;
+const classFields = {
+  id: classes.id,
+  name: classes.name,
+  createdAt: classes.createdAt,
+  studentCount: count(students.id),
+};
+const presentClass = (row: Omit<Classroom, 'createdAt'> & { createdAt: Date }): Classroom => ({
+  ...row,
+  createdAt: row.createdAt.toISOString(),
+});
+const presentStudent = (row: typeof students.$inferSelect): Student => ({
+  ...row,
+  createdAt: row.createdAt.toISOString(),
+});
+
+export async function listClasses(
+  connection: Connection,
+  ownerId: string,
+  query: ListClassesQuery,
+): Promise<Classroom[]> {
+  const rows = await connection
+    .select(classFields)
+    .from(classes)
+    .leftJoin(students, eq(students.classId, classes.id))
+    .where(
+      and(
+        ownedClass(ownerId),
+        query.search
+          ? sql`${classes.name} ILIKE ${literalPattern(query.search)} ESCAPE '!'`
+          : undefined,
+      ),
+    )
+    .groupBy(classes.id)
+    .orderBy(asc(classes.createdAt), asc(classes.id));
+  return rows.map(presentClass);
+}
+
+export async function findClass(
+  connection: Connection,
+  ownerId: string,
+  id: string,
+): Promise<Classroom> {
+  const [row] = await connection
+    .select(classFields)
+    .from(classes)
+    .leftJoin(students, eq(students.classId, classes.id))
+    .where(ownedClass(ownerId, id))
+    .groupBy(classes.id);
+  return row ? presentClass(row) : notFound('班级');
+}
+
+export async function createClass(connection: Connection, ownerId: string, input: ClassInput) {
+  const [row] = await connection
+    .insert(classes)
+    .values({ name: input.name, ownerId })
+    .returning({ id: classes.id });
+  return findClass(connection, ownerId, row!.id);
+}
+
+export async function updateClass(
+  connection: Connection,
+  ownerId: string,
+  id: string,
+  input: ClassInput,
+) {
+  const [row] = await connection
+    .update(classes)
+    .set({ name: input.name })
+    .where(ownedClass(ownerId, id))
+    .returning({ id: classes.id });
+  if (!row) notFound('班级');
+  return findClass(connection, ownerId, id);
+}
+
+export async function deleteClass(connection: Connection, ownerId: string, id: string) {
+  const [row] = await connection
+    .delete(classes)
+    .where(ownedClass(ownerId, id))
+    .returning({ id: classes.id });
+  if (!row) notFound('班级');
+}
+
+// Scope every student statement by both its parent and the authenticated owner.
+function studentScope(connection: Connection, ownerId: string, classId: string, id?: string) {
+  return and(
+    eq(students.classId, classId),
+    id ? eq(students.id, id) : undefined,
+    inArray(
+      students.classId,
+      connection.select({ id: classes.id }).from(classes).where(ownedClass(ownerId)),
+    ),
+  );
+}
+
+export async function listStudents(
+  connection: Connection,
+  ownerId: string,
+  classId: string,
+  query: ListStudentsQuery,
+) {
+  await findClass(connection, ownerId, classId);
+  const rows = await connection
+    .select()
+    .from(students)
+    .where(
+      and(
+        studentScope(connection, ownerId, classId),
+        query.search
+          ? sql`concat_ws(' ', ${students.studentNumber}, ${students.name}, ${students.notes}) ILIKE ${literalPattern(query.search)} ESCAPE '!'`
+          : undefined,
+      ),
+    )
+    .orderBy(asc(students.createdAt), asc(students.id));
+  return rows.map(presentStudent);
+}
+
+export async function findStudent(
+  connection: Connection,
+  ownerId: string,
+  classId: string,
+  id: string,
+) {
+  const [row] = await connection
+    .select()
+    .from(students)
+    .where(studentScope(connection, ownerId, classId, id));
+  return row ? presentStudent(row) : notFound('学生');
+}
+
+export async function createStudent(
+  connection: Connection,
+  ownerId: string,
+  classId: string,
+  input: StudentInput,
+) {
+  await findClass(connection, ownerId, classId);
+  const [row] = await connection
+    .insert(students)
+    .values({ ...input, classId })
+    .returning();
+  return presentStudent(row!);
+}
+
+export async function updateStudent(
+  connection: Connection,
+  ownerId: string,
+  classId: string,
+  id: string,
+  input: StudentInput,
+) {
+  const [row] = await connection
+    .update(students)
+    .set(input)
+    .where(studentScope(connection, ownerId, classId, id))
+    .returning();
+  return row ? presentStudent(row) : notFound('学生');
+}
+
+export async function deleteStudent(
+  connection: Connection,
+  ownerId: string,
+  classId: string,
+  id: string,
+) {
+  const [row] = await connection
+    .delete(students)
+    .where(studentScope(connection, ownerId, classId, id))
+    .returning({ id: students.id });
+  if (!row) notFound('学生');
+}

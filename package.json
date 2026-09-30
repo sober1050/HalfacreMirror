@@ -7,10 +7,11 @@
     "node": ">=24"
   },
   "scripts": {
-    "dev": "pnpm --parallel --filter './apps/*' dev",
+    "dev": "node scripts/dev.mjs",
     "build": "pnpm --filter @halfacre/api build && pnpm --filter @halfacre/web build",
     "typecheck": "pnpm -r typecheck",
-    "test": "pnpm --filter @halfacre/api test",
+    "test": "pnpm --filter @halfacre/api test && pnpm test:dev",
+    "test:dev": "node --test tests/dev-process.test.mjs",
     "test:browser": "playwright test",
     "format": "prettier --write .",
     "format:check": "prettier --check .",

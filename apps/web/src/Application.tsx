@@ -7,6 +7,7 @@ import { Brand, LoadingPage } from './components';
 import { AppShell } from './framework/AppShell';
 import { LoginPage } from './LoginPage';
 import { AccountsPage } from './pages/AccountsPage';
+import { ClassesPage } from './pages/ClassesPage';
 import { AuthorizationPage } from './pages/AuthorizationPage';
 import { RolesPage } from './pages/RolesPage';
 import { WorkspacePage } from './pages/WorkspacePage';
@@ -54,6 +55,14 @@ export function Application() {
       <Route path="/login" element={user ? <Navigate to="/" replace /> : <LoginPage />} />
       <Route element={<AppShell />}>
         <Route index element={<WorkspacePage />} />
+        <Route
+          path="classes"
+          element={
+            <ProtectedPage menuId="classes">
+              <ClassesPage key={user?.id} />
+            </ProtectedPage>
+          }
+        />
         <Route
           path="accounts"
           element={

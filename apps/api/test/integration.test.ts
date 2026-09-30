@@ -2,7 +2,14 @@ import { after, afterEach, before, beforeEach, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import pg from 'pg';
 import type { FastifyInstance } from 'fastify';
-import type { Account, Role, SessionUser } from '@halfacre/contracts';
+import type {
+  Account,
+  Classroom,
+  Role,
+  SessionUser,
+  Student,
+  StudentInput,
+} from '@halfacre/contracts';
 import '../src/config.js';
 import { buildApp } from '../src/app.js';
 import { migrateDatabase } from '../src/db/migrate.js';
@@ -76,6 +83,30 @@ describe(
       assert.equal(response.statusCode, 201, response.body);
       assert.ok(!response.body.includes('passwordHash'));
       return response.json<Account>();
+    }
+    async function makeClass(cookie: string, name = '三年级一班') {
+      const response = await app.inject({
+        method: 'POST',
+        url: '/api/classes',
+        headers: { ...writeHeaders, cookie },
+        payload: { name },
+      });
+      assert.equal(response.statusCode, 201, response.body);
+      return response.json<Classroom>();
+    }
+    async function makeStudent(
+      cookie: string,
+      classId: string,
+      input: { name: string } & Partial<StudentInput> = { name: '小明' },
+    ) {
+      const response = await app.inject({
+        method: 'POST',
+        url: `/api/classes/${classId}/students`,
+        headers: { ...writeHeaders, cookie },
+        payload: input,
+      });
+      assert.equal(response.statusCode, 201, response.body);
+      return response.json<Student>();
     }
     before(async () => {
       assert.ok(databaseUrl);
@@ -267,7 +298,7 @@ describe(
       assert.ok(stored.rows.every((row) => !authenticated.cookie.includes(row.token_hash)));
       await makeAccount('teacher');
       const teacher = await login('teacher');
-      assert.deepEqual(teacher.user.menuIds, ['workspace']);
+      assert.deepEqual(teacher.user.menuIds, ['workspace', 'classes']);
       assert.equal(
         (await app.inject({ url: '/api/accounts', headers: { cookie: teacher.cookie } }))
           .statusCode,
@@ -309,7 +340,7 @@ describe(
         403,
       );
       const me = await app.inject({ url: '/api/auth/me', headers: { cookie: manager.cookie } });
-      assert.deepEqual(me.json<SessionUser>().menuIds, ['workspace']);
+      assert.deepEqual(me.json<SessionUser>().menuIds, ['workspace', 'classes']);
     });
 
     it('prevents delegated managers from elevating roles or changing administrators', async () => {
@@ -531,6 +562,300 @@ describe(
         headers: { cookie: adminCookie },
       });
       assert.equal(rolesResponse.json<Role[]>().length, 2);
+    });
+
+    it('isolates every class and student operation by account, including administrators', async () => {
+      await makeAccount('class-owner');
+      await makeAccount('class-other');
+      const owner = (await login('class-owner')).cookie;
+      const other = (await login('class-other')).cookie;
+      const target = await makeClass(owner);
+      const otherClass = await makeClass(other);
+      const adminClass = await makeClass(adminCookie);
+      const student = await makeStudent(owner, target.id);
+      for (const [cookie, expectedId] of [
+        [owner, target.id],
+        [other, otherClass.id],
+        [adminCookie, adminClass.id],
+      ] as const) {
+        for (const query of ['', '?search=三年级']) {
+          const response = await app.inject({ url: `/api/classes${query}`, headers: { cookie } });
+          assert.equal(response.statusCode, 200);
+          assert.deepEqual(
+            response.json<Classroom[]>().map((item) => item.id),
+            [expectedId],
+          );
+          assert.equal(response.json<Classroom[]>()[0]!.studentCount, cookie === owner ? 1 : 0);
+        }
+      }
+      const url = `/api/classes/${target.id}`;
+      const attempts = [
+        { method: 'GET', url },
+        { method: 'PATCH', url, payload: { name: '被篡改' } },
+        { method: 'DELETE', url },
+        { method: 'GET', url: `${url}/students` },
+        { method: 'POST', url: `${url}/students`, payload: { name: '非法添加' } },
+        { method: 'GET', url: `${url}/students/${student.id}` },
+        { method: 'PATCH', url: `${url}/students/${student.id}`, payload: { name: '被篡改' } },
+        { method: 'DELETE', url: `${url}/students/${student.id}` },
+      ] as const;
+      for (const attempt of attempts) {
+        for (const cookie of [other, adminCookie]) {
+          const response = await app.inject({ ...attempt, headers: { ...writeHeaders, cookie } });
+          assert.equal(
+            response.statusCode,
+            404,
+            `${attempt.method} ${attempt.url}: ${response.body}`,
+          );
+          assert.equal(response.json<{ code: string }>().code, 'NOT_FOUND');
+        }
+        const anonymous = await app.inject({ ...attempt, headers: writeHeaders });
+        assert.equal(anonymous.statusCode, 401);
+      }
+      const wrongParent = await makeClass(owner, '同账户的另一个班');
+      for (const method of ['GET', 'PATCH', 'DELETE'] as const) {
+        const response = await app.inject({
+          method,
+          url: `/api/classes/${wrongParent.id}/students/${student.id}`,
+          headers: { ...writeHeaders, cookie: owner },
+          ...(method === 'PATCH' ? { payload: { name: '非法移动' } } : {}),
+        });
+        assert.equal(response.statusCode, 404, response.body);
+      }
+      const intact = await app.inject({
+        url: `${url}/students/${student.id}`,
+        headers: { cookie: owner },
+      });
+      assert.deepEqual(intact.json<Student>(), student);
+      const unchanged = await app.inject({ url, headers: { cookie: owner } });
+      assert.equal(unchanged.json<Classroom>().name, target.name);
+      assert.equal(unchanged.json<Classroom>().studentCount, 1);
+      assert.equal((await app.inject({ url: '/api/classes' })).statusCode, 401);
+      assert.equal(
+        (
+          await app.inject({
+            method: 'POST',
+            url: '/api/classes',
+            headers: writeHeaders,
+            payload: { name: '未登录' },
+          })
+        ).statusCode,
+        401,
+      );
+    });
+
+    it('supports class/student CRUD, optional fields, literal search, counts and cascading deletion', async () => {
+      const cookie = adminCookie;
+      const headers = { ...writeHeaders, cookie };
+      const classroom = await makeClass(cookie, '  Class 100%_!\\  ');
+      assert.equal(classroom.name, 'Class 100%_!\\');
+      const unaffected = await makeClass(cookie, 'Other class');
+      const blank = await makeStudent(cookie, classroom.id, { name: '  小明  ' });
+      assert.equal(blank.name, '小明');
+      assert.equal(blank.studentNumber, '');
+      assert.equal(blank.notes, '');
+      const full = await makeStudent(cookie, classroom.id, {
+        name: '小红',
+        studentNumber: '  001  ',
+        notes: 'Math 100%_!\\',
+      });
+      assert.equal(full.studentNumber, '001');
+      const survivor = await makeStudent(cookie, unaffected.id, { name: '其他班学生' });
+      for (const literal of ['%', '_', '!', '\\']) {
+        const query = new URLSearchParams({ search: literal });
+        const foundClass = await app.inject({ url: `/api/classes?${query}`, headers });
+        assert.deepEqual(
+          foundClass.json<Classroom[]>().map((item) => item.id),
+          [classroom.id],
+        );
+        const foundStudent = await app.inject({
+          url: `/api/classes/${classroom.id}/students?${query}`,
+          headers,
+        });
+        assert.deepEqual(
+          foundStudent.json<Student[]>().map((item) => item.id),
+          [full.id],
+        );
+      }
+      for (const search of ['001', '小红', 'mAtH']) {
+        const response = await app.inject({
+          url: `/api/classes/${classroom.id}/students?${new URLSearchParams({ search })}`,
+          headers,
+        });
+        assert.deepEqual(
+          response.json<Student[]>().map((item) => item.id),
+          [full.id],
+        );
+      }
+      const updated = await app.inject({
+        method: 'PATCH',
+        url: `/api/classes/${classroom.id}/students/${full.id}`,
+        headers,
+        payload: { name: '新姓名', studentNumber: '', notes: '' },
+      });
+      assert.equal(updated.statusCode, 200, updated.body);
+      assert.equal(updated.json<Student>().studentNumber, '');
+      assert.equal(updated.json<Student>().notes, '');
+      assert.equal(updated.json<Student>().name, '新姓名');
+      const renamed = await app.inject({
+        method: 'PATCH',
+        url: `/api/classes/${classroom.id}`,
+        headers,
+        payload: { name: '新班名' },
+      });
+      assert.equal(renamed.statusCode, 200, renamed.body);
+      assert.equal(renamed.json<Classroom>().name, '新班名');
+      assert.equal(renamed.json<Classroom>().studentCount, 2);
+      const removed = await app.inject({
+        method: 'DELETE',
+        url: `/api/classes/${classroom.id}/students/${blank.id}`,
+        headers,
+      });
+      assert.equal(removed.statusCode, 200, removed.body);
+      const remaining = await app.inject({ url: `/api/classes/${classroom.id}`, headers });
+      assert.equal(remaining.json<Classroom>().studentCount, 1);
+      const deleted = await app.inject({
+        method: 'DELETE',
+        url: `/api/classes/${classroom.id}`,
+        headers,
+      });
+      assert.equal(deleted.statusCode, 200, deleted.body);
+      assert.equal(
+        (await app.inject({ url: `/api/classes/${classroom.id}`, headers })).statusCode,
+        404,
+      );
+      const stored = await pool.query<{ id: string }>('SELECT id FROM students ORDER BY id');
+      assert.deepEqual(
+        stored.rows.map((row) => row.id),
+        [survivor.id],
+      );
+    });
+
+    it('rejects invalid names, oversized fields, forged ownership and malformed class/student queries', async () => {
+      const headers = { ...writeHeaders, cookie: adminCookie };
+      const classroom = await makeClass(adminCookie);
+      const student = await makeStudent(adminCookie, classroom.id);
+      for (const payload of [
+        {},
+        { name: '' },
+        { name: ' \n ' },
+        { name: 'x'.repeat(61) },
+        { name: '\0' },
+        { name: '班级', ownerId: adminAccount.id },
+      ]) {
+        for (const method of ['POST', 'PATCH'] as const) {
+          const response = await app.inject({
+            method,
+            url: method === 'POST' ? '/api/classes' : `/api/classes/${classroom.id}`,
+            headers,
+            payload,
+          });
+          assert.equal(response.statusCode, 400, response.body);
+        }
+      }
+      for (const payload of [
+        {},
+        { name: '' },
+        { name: '  ' },
+        { name: 'x'.repeat(61) },
+        { name: '小明', studentNumber: 'x'.repeat(41) },
+        { name: '小明', notes: 'x'.repeat(501) },
+        { name: '小明', notes: '\0' },
+        { name: '小明', classId: classroom.id },
+        { name: '小明', ownerId: adminAccount.id },
+      ]) {
+        for (const method of ['POST', 'PATCH'] as const) {
+          const response = await app.inject({
+            method,
+            url: `/api/classes/${classroom.id}/students${method === 'PATCH' ? `/${student.id}` : ''}`,
+            headers,
+            payload,
+          });
+          assert.equal(response.statusCode, 400, response.body);
+        }
+      }
+      for (const path of ['/api/classes', `/api/classes/${classroom.id}/students`]) {
+        for (const query of [
+          'ownerId=other',
+          'search=a&search=b',
+          'search=%00',
+          `search=${'x'.repeat(201)}`,
+        ]) {
+          assert.equal((await app.inject({ url: `${path}?${query}`, headers })).statusCode, 400);
+        }
+      }
+      for (const url of [
+        '/api/classes/not-a-uuid',
+        `/api/classes/${classroom.id}/students/not-a-uuid`,
+      ]) {
+        assert.equal((await app.inject({ url, headers })).statusCode, 400);
+      }
+    });
+
+    it('applies class menu grants/revocations immediately and preserves revocations when reseeding', async () => {
+      await makeAccount('class-teacher');
+      const cookie = (await login('class-teacher')).cookie;
+      const classroom = await makeClass(cookie);
+      const student = await makeStudent(cookie, classroom.id);
+      const revoked = await app.inject({
+        method: 'PUT',
+        url: `/api/roles/${teacherRole.id}/menus`,
+        headers: { ...writeHeaders, cookie: adminCookie },
+        payload: { menuIds: ['workspace'] },
+      });
+      assert.equal(revoked.statusCode, 200);
+      await seedDatabase(databaseUrl!, 'admin', password);
+      for (const url of [
+        '/api/classes',
+        `/api/classes/${classroom.id}`,
+        `/api/classes/${classroom.id}/students`,
+        `/api/classes/${classroom.id}/students/${student.id}`,
+      ]) {
+        assert.equal((await app.inject({ url, headers: { cookie } })).statusCode, 403);
+      }
+      for (const url of ['/api/classes', `/api/classes/${classroom.id}/students`]) {
+        assert.equal(
+          (
+            await app.inject({
+              method: 'POST',
+              url,
+              headers: { ...writeHeaders, cookie },
+              payload: { name: '未授权' },
+            })
+          ).statusCode,
+          403,
+        );
+      }
+      for (const url of [
+        `/api/classes/${classroom.id}`,
+        `/api/classes/${classroom.id}/students/${student.id}`,
+      ]) {
+        for (const method of ['PATCH', 'DELETE'] as const) {
+          assert.equal(
+            (
+              await app.inject({
+                method,
+                url,
+                headers: { ...writeHeaders, cookie },
+                ...(method === 'PATCH' ? { payload: { name: '未授权' } } : {}),
+              })
+            ).statusCode,
+            403,
+          );
+        }
+      }
+      const granted = await app.inject({
+        method: 'PUT',
+        url: `/api/roles/${teacherRole.id}/menus`,
+        headers: { ...writeHeaders, cookie: adminCookie },
+        payload: { menuIds: ['workspace', 'classes'] },
+      });
+      assert.equal(granted.statusCode, 200);
+      const visible = await app.inject({ url: '/api/classes', headers: { cookie } });
+      assert.deepEqual(
+        visible.json<Classroom[]>().map((item) => item.id),
+        [classroom.id],
+      );
     });
 
     it('rate-limits password guessing', async () => {

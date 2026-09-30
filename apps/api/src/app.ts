@@ -16,6 +16,10 @@ import {
   grantMenusSchema,
   resetPasswordSchema,
   changePasswordSchema,
+  classSchema,
+  studentSchema,
+  listClassesQuerySchema,
+  listStudentsQuerySchema,
   type Permission,
   type SessionUser,
 } from '@halfacre/contracts';
@@ -24,6 +28,7 @@ import { createDatabase, type Transaction } from './db/client.js';
 import { accounts, accountRoles, roles, roleMenus, sessions } from './db/schema.js';
 import { ApiFailure, forbidden, notFound } from './errors.js';
 import { hashPassword, verifyPassword, hashToken } from './password.js';
+import * as classStore from './classes.js';
 import {
   assertActiveAdministrator,
   assertAssignableRoles,
@@ -43,6 +48,7 @@ const SESSION_SECONDS = 12 * 60 * 60;
 const COOKIE_NAME = 'hm_session';
 const success = { ok: true } as const;
 const idSchema = z.object({ id: z.string().uuid() });
+const studentIdSchema = idSchema.extend({ studentId: z.string().uuid() });
 
 export function buildApp(config: AppConfig, options: { logger?: boolean } = {}) {
   const { db, pool } = createDatabase(config.databaseUrl);
@@ -199,6 +205,71 @@ export function buildApp(config: AppConfig, options: { logger?: boolean } = {}) 
         clearSession(reply);
         return success;
       },
+    );
+
+    app.get('/api/classes', async (request) => {
+      const user = await readUser(request, 'classes.read');
+      return classStore.listClasses(db, user.id, listClassesQuerySchema.parse(request.query));
+    });
+    app.get('/api/classes/:id', async (request) => {
+      const user = await readUser(request, 'classes.read');
+      const { id } = idSchema.parse(request.params);
+      return classStore.findClass(db, user.id, id);
+    });
+    app.post('/api/classes', async (request, reply) => {
+      const result = await mutate(request, ['classes.manage'], (tx, user) =>
+        classStore.createClass(tx, user.id, classSchema.parse(request.body)),
+      );
+      return reply.status(201).send(result);
+    });
+    app.patch('/api/classes/:id', async (request) =>
+      mutate(request, ['classes.manage'], (tx, user) => {
+        const { id } = idSchema.parse(request.params);
+        return classStore.updateClass(tx, user.id, id, classSchema.parse(request.body));
+      }),
+    );
+    app.delete('/api/classes/:id', async (request) =>
+      mutate(request, ['classes.manage'], async (tx, user) => {
+        const { id } = idSchema.parse(request.params);
+        await classStore.deleteClass(tx, user.id, id);
+        return success;
+      }),
+    );
+    app.get('/api/classes/:id/students', async (request) => {
+      const user = await readUser(request, 'classes.read');
+      const { id } = idSchema.parse(request.params);
+      return classStore.listStudents(db, user.id, id, listStudentsQuerySchema.parse(request.query));
+    });
+    app.get('/api/classes/:id/students/:studentId', async (request) => {
+      const user = await readUser(request, 'classes.read');
+      const { id, studentId } = studentIdSchema.parse(request.params);
+      return classStore.findStudent(db, user.id, id, studentId);
+    });
+    app.post('/api/classes/:id/students', async (request, reply) => {
+      const result = await mutate(request, ['classes.manage'], (tx, user) => {
+        const { id } = idSchema.parse(request.params);
+        return classStore.createStudent(tx, user.id, id, studentSchema.parse(request.body));
+      });
+      return reply.status(201).send(result);
+    });
+    app.patch('/api/classes/:id/students/:studentId', async (request) =>
+      mutate(request, ['classes.manage'], (tx, user) => {
+        const { id, studentId } = studentIdSchema.parse(request.params);
+        return classStore.updateStudent(
+          tx,
+          user.id,
+          id,
+          studentId,
+          studentSchema.parse(request.body),
+        );
+      }),
+    );
+    app.delete('/api/classes/:id/students/:studentId', async (request) =>
+      mutate(request, ['classes.manage'], async (tx, user) => {
+        const { id, studentId } = studentIdSchema.parse(request.params);
+        await classStore.deleteStudent(tx, user.id, id, studentId);
+        return success;
+      }),
     );
 
     app.get('/api/accounts', async (request) => {

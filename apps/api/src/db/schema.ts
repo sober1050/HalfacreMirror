@@ -1,4 +1,5 @@
 import { sql } from 'drizzle-orm';
+import type { MenuId } from '@halfacre/contracts';
 import {
   pgTable,
   uuid,
@@ -57,15 +58,13 @@ export const roleMenus = pgTable(
     roleId: uuid('role_id')
       .notNull()
       .references(() => roles.id, { onDelete: 'cascade' }),
-    menuId: varchar('menu_id', { length: 40 })
-      .$type<'workspace' | 'accounts' | 'roles' | 'authorization'>()
-      .notNull(),
+    menuId: varchar('menu_id', { length: 40 }).$type<MenuId>().notNull(),
   },
   (table) => [
     primaryKey({ columns: [table.roleId, table.menuId] }),
     check(
       'role_menus_menu_id_check',
-      sql`${table.menuId} IN ('workspace', 'accounts', 'roles', 'authorization')`,
+      sql`${table.menuId} IN ('workspace', 'classes', 'accounts', 'roles', 'authorization')`,
     ),
   ],
 );
@@ -82,5 +81,40 @@ export const sessions = pgTable(
   (table) => [
     index('sessions_account_idx').on(table.accountId),
     index('sessions_expiration_idx').on(table.expiresAt),
+  ],
+);
+
+export const classes = pgTable(
+  'classes',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    ownerId: uuid('owner_id')
+      .notNull()
+      .references(() => accounts.id, { onDelete: 'cascade' }),
+    name: varchar('name', { length: 60 }).notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    index('classes_owner_idx').on(table.ownerId),
+    check('classes_name_check', sql`length(trim(${table.name})) > 0`),
+  ],
+);
+
+// Students inherit account ownership exclusively through their class.
+export const students = pgTable(
+  'students',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    classId: uuid('class_id')
+      .notNull()
+      .references(() => classes.id, { onDelete: 'cascade' }),
+    studentNumber: varchar('student_number', { length: 40 }).notNull().default(''),
+    name: varchar('name', { length: 60 }).notNull(),
+    notes: varchar('notes', { length: 500 }).notNull().default(''),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    index('students_class_idx').on(table.classId),
+    check('students_name_check', sql`length(trim(${table.name})) > 0`),
   ],
 );

@@ -1,0 +1,228 @@
+import { test, expect, type Page } from '@playwright/test';
+import type { Classroom, Student } from '../../packages/contracts/src/index';
+
+const writeHeaders = {
+  Origin: process.env.APP_ORIGIN ?? 'http://localhost:5173',
+  'X-Requested-With': 'HalfacreMirror',
+};
+const classList = (page: Page) => page.getByRole('navigation', { name: '班级列表' });
+const dialog = (page: Page) => page.getByRole('dialog');
+
+async function login(page: Page) {
+  if (!process.env.ADMIN_PASSWORD) throw new Error('请配置 ADMIN_PASSWORD。');
+  await page.goto('/login');
+  await page.getByLabel('登录名', { exact: true }).fill(process.env.ADMIN_USERNAME ?? 'admin');
+  await page.getByLabel('密码', { exact: true }).fill(process.env.ADMIN_PASSWORD);
+  const authenticated = page.waitForResponse(
+    (response) =>
+      new URL(response.url()).pathname === '/api/auth/login' &&
+      response.request().method() === 'POST',
+  );
+  await page.getByRole('button', { name: '登录工作空间' }).click();
+  const response = await authenticated;
+  if (!response.ok()) await page.getByLabel('密码', { exact: true }).fill('');
+  expect(response.status(), '管理员凭据须与当前数据库匹配').toBe(200);
+  await page
+    .getByRole('navigation', { name: '主导航' })
+    .getByRole('link', { name: '班级管理', exact: true })
+    .click();
+  await expect(classList(page)).toBeVisible();
+}
+
+test.afterEach(async ({ page }, testInfo) => {
+  await page.unrouteAll({ behavior: 'wait' });
+  const prefix = testInfo.annotations.find(
+    (item) => item.type === 'temporary-classes',
+  )?.description;
+  if (prefix) {
+    const response = await page.request.get(
+      `/api/classes?${new URLSearchParams({ search: prefix })}`,
+    );
+    expect(response.status()).toBe(200);
+    for (const classroom of (await response.json()) as Classroom[]) {
+      if (!classroom.name.startsWith(prefix)) continue;
+      const deleted = await page.request.delete(`/api/classes/${classroom.id}`, {
+        headers: writeHeaders,
+      });
+      expect(deleted.ok()).toBe(true);
+    }
+  }
+  await page.request.post('/api/auth/logout', { headers: writeHeaders });
+});
+
+test('左侧班级、学生增删改查、持久化与移动端布局', async ({ page }, testInfo) => {
+  const prefix = `班级验收${Date.now()}`;
+  const first = `${prefix}一班`;
+  const second = `${prefix}二班`;
+  const renamed = `${prefix}新一班`;
+  const errors: string[] = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  await login(page);
+  testInfo.annotations.push({ type: 'temporary-classes', description: prefix });
+
+  async function createClass(name: string) {
+    await page.getByRole('button', { name: '创建班级', exact: true }).click();
+    await dialog(page).getByLabel('班级名称', { exact: true }).fill(name);
+    await dialog(page).getByRole('button', { name: '创建班级', exact: true }).click();
+    await expect(dialog(page)).not.toBeVisible();
+    await expect(page.getByRole('heading', { name, exact: true })).toBeVisible();
+  }
+  await createClass(first);
+  const firstId = new URL(page.url()).searchParams.get('class')!;
+  await createClass(second);
+  await classList(page)
+    .getByRole('button', { name: `${first} 0 人`, exact: true })
+    .click();
+  await expect(page.getByRole('heading', { name: first, exact: true })).toBeVisible();
+  const left = await page.getByRole('complementary', { name: '我的班级' }).boundingBox();
+  const right = await page.getByRole('region', { name: '班级详情' }).boundingBox();
+  expect(left!.x + left!.width).toBeLessThanOrEqual(right!.x);
+
+  await page.getByRole('button', { name: '添加学生', exact: true }).click();
+  await dialog(page).getByLabel('姓名', { exact: true }).fill('只填姓名');
+  await dialog(page).getByRole('button', { name: '添加学生', exact: true }).click();
+  await expect(dialog(page)).not.toBeVisible();
+  await expect(page.getByRole('grid').getByText('只填姓名', { exact: true })).toBeVisible();
+  await expect(
+    classList(page).getByRole('button', { name: `${first} 1 人`, exact: true }),
+  ).toBeVisible();
+
+  await page.getByRole('button', { name: '添加学生', exact: true }).click();
+  await dialog(page).getByLabel('姓名', { exact: true }).fill('完整信息');
+  await dialog(page).getByLabel('学号', { exact: true }).fill('001');
+  await dialog(page).getByLabel('备注', { exact: true }).fill('喜欢阅读\n数学小组');
+  await dialog(page).getByRole('button', { name: '添加学生', exact: true }).click();
+  await expect(dialog(page)).not.toBeVisible();
+  await expect(page.getByRole('grid').getByText('001', { exact: true })).toBeVisible();
+  await expect(
+    classList(page).getByRole('button', { name: `${first} 2 人`, exact: true }),
+  ).toBeVisible();
+
+  await page.getByLabel('搜索学生', { exact: true }).fill('数学小组');
+  await page.getByRole('button', { name: '查询学生', exact: true }).click();
+  await expect(page.getByRole('grid').getByText('完整信息', { exact: true })).toBeVisible();
+  await expect(page.getByRole('grid').getByText('只填姓名', { exact: true })).toHaveCount(0);
+  await page.getByRole('button', { name: '重置搜索条件', exact: true }).click();
+  await expect(page.getByRole('grid').getByText('只填姓名', { exact: true })).toBeVisible();
+
+  await page.getByRole('button', { name: '编辑学生完整信息', exact: true }).click();
+  await dialog(page).getByLabel('姓名', { exact: true }).fill('已修改姓名');
+  await dialog(page).getByLabel('学号', { exact: true }).fill('');
+  await dialog(page).getByLabel('备注', { exact: true }).fill('');
+  await dialog(page).getByRole('button', { name: '保存修改', exact: true }).click();
+  await expect(dialog(page)).not.toBeVisible();
+  await expect(page.getByRole('grid').getByText('已修改姓名', { exact: true })).toBeVisible();
+  await expect(page.getByRole('grid').getByText('001', { exact: true })).toHaveCount(0);
+
+  await page.getByRole('button', { name: '编辑班级', exact: true }).click();
+  await dialog(page).getByLabel('班级名称', { exact: true }).fill(renamed);
+  await dialog(page).getByRole('button', { name: '保存修改', exact: true }).click();
+  await expect(dialog(page)).not.toBeVisible();
+  await expect(page.getByRole('heading', { name: renamed, exact: true })).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole('heading', { name: renamed, exact: true })).toBeVisible();
+  await expect(page.getByRole('grid').getByText('已修改姓名', { exact: true })).toBeVisible();
+  const studentsResponse = await page.request.get(`/api/classes/${firstId}/students`);
+  const students = (await studentsResponse.json()) as Student[];
+  expect(students.find((student) => student.name === '已修改姓名')).toMatchObject({
+    studentNumber: '',
+    notes: '',
+  });
+  await page.screenshot({ path: testInfo.outputPath('classes-desktop.png') });
+
+  await classList(page)
+    .getByRole('button', { name: `${second} 0 人`, exact: true })
+    .click();
+  await expect(page.getByRole('grid').getByText('暂无学生，点击「添加学生」开始')).toBeVisible();
+  await expect(page.getByRole('grid').getByText('只填姓名', { exact: true })).toHaveCount(0);
+  await classList(page)
+    .getByRole('button', { name: `${renamed} 2 人`, exact: true })
+    .click();
+  await expect(page.getByRole('grid').getByText('只填姓名', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: '删除学生只填姓名', exact: true }).click();
+  await dialog(page).getByRole('button', { name: '取消', exact: true }).click();
+  await expect(page.getByRole('grid').getByText('只填姓名', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: '删除学生只填姓名', exact: true }).click();
+  await dialog(page).getByRole('button', { name: '确认删除', exact: true }).click();
+  await expect(dialog(page)).not.toBeVisible();
+  await expect(
+    classList(page).getByRole('button', { name: `${renamed} 1 人`, exact: true }),
+  ).toBeVisible();
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.getByRole('grid').scrollIntoViewIfNeeded();
+  await page.screenshot({ path: testInfo.outputPath('classes-mobile.png') });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await page.getByRole('button', { name: '删除班级', exact: true }).click();
+  await expect(dialog(page)).toContainText('班内全部学生将一并删除');
+  await dialog(page).getByRole('button', { name: '确认删除', exact: true }).click();
+  await expect(dialog(page)).not.toBeVisible();
+  await expect(classList(page).getByRole('button', { name: new RegExp(renamed) })).toHaveCount(0);
+  expect(
+    (await page.request.get(`/api/classes/${firstId}/students/${students[0]!.id}`)).status(),
+  ).toBe(404);
+  expect(errors).toEqual([]);
+});
+
+test('切换班级丢弃迟到的学生响应，读取失败可以重试', async ({ page }, testInfo) => {
+  const prefix = `切换验收${Date.now()}`;
+  await login(page);
+  testInfo.annotations.push({ type: 'temporary-classes', description: prefix });
+  const created: Classroom[] = [];
+  for (const suffix of ['甲班', '乙班']) {
+    const result = await page.request.post('/api/classes', {
+      headers: writeHeaders,
+      data: { name: `${prefix}${suffix}` },
+    });
+    expect(result.status()).toBe(201);
+    const classroom = (await result.json()) as Classroom;
+    created.push(classroom);
+    const student = await page.request.post(`/api/classes/${classroom.id}/students`, {
+      headers: writeHeaders,
+      data: { name: `${suffix}的学生` },
+    });
+    expect(student.status()).toBe(201);
+  }
+  const [first, second] = created as [Classroom, Classroom];
+  let release!: () => void;
+  let finish!: () => void;
+  const gate = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const finished = new Promise<void>((resolve) => {
+    finish = resolve;
+  });
+  await page.route(`**/api/classes/${first.id}/students`, async (route) => {
+    const response = await route.fetch();
+    await gate;
+    try {
+      await route.fulfill({ response });
+    } finally {
+      finish();
+    }
+  });
+  try {
+    const requested = page.waitForRequest(`**/api/classes/${first.id}/students`);
+    await page.goto(`/classes?class=${first.id}`);
+    await requested;
+    await classList(page)
+      .getByRole('button', { name: `${second.name} 1 人`, exact: true })
+      .click();
+    await expect(page.getByRole('grid').getByText('乙班的学生', { exact: true })).toBeVisible();
+    release();
+    await finished;
+    await expect(page.getByRole('grid').getByText('甲班的学生', { exact: true })).toHaveCount(0);
+    await expect(page.getByRole('grid').getByText('乙班的学生', { exact: true })).toBeVisible();
+  } finally {
+    release();
+    await page.unrouteAll({ behavior: 'wait' });
+  }
+  await page.route(`**/api/classes/${second.id}/students`, async (route) => {
+    await route.fulfill({ status: 503, json: { code: 'UNAVAILABLE', message: '测试读取失败' } });
+  });
+  await page.reload();
+  await expect(page.getByRole('alert')).toContainText('测试读取失败');
+  await page.unroute(`**/api/classes/${second.id}/students`);
+  await page.getByRole('button', { name: '重试', exact: true }).click();
+  await expect(page.getByRole('grid').getByText('乙班的学生', { exact: true })).toBeVisible();
+});

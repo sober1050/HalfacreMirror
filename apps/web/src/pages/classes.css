@@ -1,0 +1,202 @@
+.classes-layout {
+  display: grid;
+  grid-template-columns: 248px minmax(0, 1fr);
+  align-items: start;
+  gap: 20px;
+}
+
+.class-picker {
+  min-width: 0;
+  padding: 16px 12px;
+}
+
+.class-picker-heading,
+.class-detail-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.class-picker-heading {
+  padding: 0 4px 12px;
+}
+
+.class-picker-heading h2,
+.class-detail-heading h2 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.class-picker-heading > span,
+.class-detail-heading p,
+.class-privacy-note {
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.class-picker .list-toolbar {
+  padding: 0;
+  gap: 10px;
+}
+
+.class-picker .list-toolbar-filters {
+  flex-basis: 100%;
+  flex-wrap: nowrap;
+}
+
+.class-picker .list-search {
+  flex: 1;
+}
+
+.class-picker .list-toolbar-actions,
+.class-picker .list-toolbar-actions > .button {
+  width: 100%;
+}
+
+.class-picker-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 14px;
+}
+
+.class-choice.button {
+  width: 100%;
+  height: auto;
+  min-height: 46px;
+  justify-content: flex-start;
+  padding: 10px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  gap: 8px;
+}
+
+.class-choice.selected {
+  color: #266458;
+  background: #edf6f0;
+  border-color: #d3e7db;
+}
+
+.class-choice > svg {
+  flex-shrink: 0;
+}
+
+.class-choice-name {
+  flex: 1;
+  text-align: left;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+
+.class-choice-count {
+  flex-shrink: 0;
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.class-privacy-note {
+  text-align: center;
+  border-top: 1px solid #e7ebe4;
+  padding-top: 14px;
+  margin: 16px 0 0;
+}
+
+.class-picker-loading {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 14px 4px 0;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.class-picker > .error-notice {
+  margin-top: 12px;
+  flex-wrap: wrap;
+}
+
+.class-detail {
+  min-width: 0;
+}
+
+.class-detail-heading {
+  flex-wrap: wrap;
+  margin-bottom: 16px;
+  padding: 18px 20px;
+}
+
+.class-detail-heading > div:first-child {
+  flex: 1 1 150px;
+  min-width: 0;
+}
+
+.class-detail-heading p {
+  margin: 6px 0 0;
+}
+
+.class-detail .table-scroll {
+  max-width: 100%;
+}
+
+.student-number,
+.student-name {
+  display: block;
+  max-width: 180px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.student-notes {
+  display: block;
+  min-width: 120px;
+  max-width: 360px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.class-welcome {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 340px;
+  padding: 32px;
+  text-align: center;
+  color: var(--muted);
+}
+
+.class-welcome h2 {
+  margin: 18px 0 8px;
+  font-size: 16px;
+  color: var(--foreground);
+}
+
+.class-welcome p {
+  font-size: 12px;
+}
+
+@media (max-width: 1100px) {
+  .classes-layout {
+    grid-template-columns: 210px minmax(0, 1fr);
+    gap: 14px;
+  }
+}
+
+@media (max-width: 720px) {
+  .classes-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .class-picker-list {
+    max-height: 240px;
+    overflow-y: auto;
+  }
+
+  .class-detail-heading {
+    padding: 16px;
+  }
+}

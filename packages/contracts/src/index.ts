@@ -1,9 +1,15 @@
 import { z } from 'zod';
 
-export const menuIds = ['workspace', 'accounts', 'roles', 'authorization'] as const;
+export const menuIds = ['workspace', 'classes', 'accounts', 'roles', 'authorization'] as const;
 export type MenuId = (typeof menuIds)[number];
 export type Permission =
-  'accounts.read' | 'accounts.manage' | 'roles.read' | 'roles.manage' | 'roles.grant';
+  | 'classes.read'
+  | 'classes.manage'
+  | 'accounts.read'
+  | 'accounts.manage'
+  | 'roles.read'
+  | 'roles.manage'
+  | 'roles.grant';
 
 export interface MenuDefinition {
   id: MenuId;
@@ -24,6 +30,14 @@ export const MENU_DEFINITIONS: MenuDefinition[] = [
     description: '教师工具入口与个人账户概览',
     group: '工作空间',
     permissions: [],
+  },
+  {
+    id: 'classes',
+    label: '班级管理',
+    path: '/classes',
+    description: '管理自己的班级与学生名册',
+    group: '工作空间',
+    permissions: ['classes.read', 'classes.manage'],
   },
   {
     id: 'accounts',
@@ -73,6 +87,20 @@ export const listRolesQuerySchema = z.strictObject({ search: listSearchSchema })
 export const listAccountsQuerySchema = listRolesQuerySchema.extend({
   status: z.enum(['active', 'disabled']).optional(),
 });
+const classTextSchema = z
+  .string()
+  .trim()
+  .refine((value) => !value.includes('\0'), '包含无效字符');
+export const classSchema = z.strictObject({
+  name: classTextSchema.pipe(z.string().min(1, '请输入班级名称').max(60, '班级名称最多 60 字')),
+});
+export const studentSchema = z.strictObject({
+  name: classTextSchema.pipe(z.string().min(1, '请输入学生姓名').max(60, '姓名最多 60 字')),
+  studentNumber: classTextSchema.pipe(z.string().max(40, '学号最多 40 字')).default(''),
+  notes: classTextSchema.pipe(z.string().max(500, '备注最多 500 字')).default(''),
+});
+export const listClassesQuerySchema = z.strictObject({ search: listSearchSchema });
+export const listStudentsQuerySchema = z.strictObject({ search: listSearchSchema });
 export const createAccountSchema = z.object({
   username: usernameSchema,
   displayName: z.string().trim().min(1).max(60),
@@ -108,6 +136,25 @@ export type ListRolesQuery = z.infer<typeof listRolesQuerySchema>;
 export type UpdateAccountInput = z.infer<typeof updateAccountSchema>;
 export type CreateRoleInput = z.infer<typeof createRoleSchema>;
 export type UpdateRoleInput = z.infer<typeof updateRoleSchema>;
+export type ClassInput = z.infer<typeof classSchema>;
+export type StudentInput = z.infer<typeof studentSchema>;
+export type ListClassesQuery = z.infer<typeof listClassesQuerySchema>;
+export type ListStudentsQuery = z.infer<typeof listStudentsQuerySchema>;
+
+export interface Classroom {
+  id: string;
+  name: string;
+  studentCount: number;
+  createdAt: string;
+}
+export interface Student {
+  id: string;
+  classId: string;
+  studentNumber: string;
+  name: string;
+  notes: string;
+  createdAt: string;
+}
 
 export interface Role {
   id: string;
