@@ -1,0 +1,422 @@
+import { after, afterEach, before, beforeEach, describe, it } from 'node:test';
+import assert from 'node:assert/strict';
+import pg from 'pg';
+import type { FastifyInstance } from 'fastify';
+import type { Account, Role, SessionUser } from '@halfacre/contracts';
+import '../src/config.js';
+import { buildApp } from '../src/app.js';
+import { migrateDatabase } from '../src/db/migrate.js';
+import { seedDatabase } from '../src/db/seed.js';
+
+const databaseUrl = process.env.TEST_DATABASE_URL;
+const origin = 'http://localhost:5173';
+const password = 'Test-password-2026!';
+const writeHeaders = { origin, 'x-requested-with': 'HalfacreMirror' };
+
+describe(
+  'PostgreSQL authentication and authorization',
+  { skip: !databaseUrl ? 'TEST_DATABASE_URL 未设置，真实 PostgreSQL 集成测试未执行。' : false },
+  () => {
+    let app: FastifyInstance;
+    let pool: pg.Pool;
+    let adminCookie: string;
+    let adminRole: Role;
+    let teacherRole: Role;
+    let adminAccount: Account;
+
+    async function login(username: string, suppliedPassword = password) {
+      const response = await app.inject({
+        method: 'POST',
+        url: '/api/auth/login',
+        headers: writeHeaders,
+        payload: { username, password: suppliedPassword },
+      });
+      assert.equal(response.statusCode, 200, response.body);
+      const rawCookie = response.headers['set-cookie'];
+      assert.equal(typeof rawCookie, 'string');
+      return {
+        cookie: (rawCookie as string).split(';')[0]!,
+        user: response.json<SessionUser>(),
+        rawCookie: rawCookie as string,
+      };
+    }
+    async function makeRole(code: string, menuIds: Role['menuIds'] = ['workspace']): Promise<Role> {
+      const created = await app.inject({
+        method: 'POST',
+        url: '/api/roles',
+        headers: { ...writeHeaders, cookie: adminCookie },
+        payload: { code, name: code, description: '' },
+      });
+      assert.equal(created.statusCode, 201, created.body);
+      const role = created.json<Role>();
+      const granted = await app.inject({
+        method: 'PUT',
+        url: `/api/roles/${role.id}/menus`,
+        headers: { ...writeHeaders, cookie: adminCookie },
+        payload: { menuIds },
+      });
+      assert.equal(granted.statusCode, 200, granted.body);
+      return granted.json<Role>();
+    }
+    async function makeAccount(username: string, roleIds = [teacherRole.id]): Promise<Account> {
+      const response = await app.inject({
+        method: 'POST',
+        url: '/api/accounts',
+        headers: { ...writeHeaders, cookie: adminCookie },
+        payload: { username, displayName: username, password, roleIds },
+      });
+      assert.equal(response.statusCode, 201, response.body);
+      assert.ok(!response.body.includes('passwordHash'));
+      return response.json<Account>();
+    }
+    before(async () => {
+      assert.ok(databaseUrl);
+      assert.ok(
+        new URL(databaseUrl).pathname.endsWith('_test'),
+        'TEST_DATABASE_URL 必须指向名称以 _test 结尾的独立测试数据库。',
+      );
+      await migrateDatabase(databaseUrl);
+      await migrateDatabase(databaseUrl); // Reapplying tracked migrations is safe.
+      pool = new pg.Pool({ connectionString: databaseUrl });
+    });
+    beforeEach(async () => {
+      await pool.query('TRUNCATE sessions, account_roles, role_menus, accounts, roles CASCADE');
+      await seedDatabase(databaseUrl!, 'admin', password);
+      app = buildApp({
+        databaseUrl: databaseUrl!,
+        appOrigin: origin,
+        production: false,
+        port: 3001,
+        host: '127.0.0.1',
+      });
+      await app.ready();
+      adminCookie = (await login('admin')).cookie;
+      const rolesResponse = await app.inject({
+        url: '/api/roles',
+        headers: { cookie: adminCookie },
+      });
+      const roleList = rolesResponse.json<Role[]>();
+      adminRole = roleList.find((role) => role.code === 'admin')!;
+      teacherRole = roleList.find((role) => role.code === 'teacher')!;
+      const accountsResponse = await app.inject({
+        url: '/api/accounts',
+        headers: { cookie: adminCookie },
+      });
+      adminAccount = accountsResponse.json<Account[]>()[0]!;
+    });
+    afterEach(async () => {
+      await app?.close();
+    });
+    after(async () => {
+      await pool?.end();
+    });
+
+    it('enforces same-origin writes, opaque HttpOnly cookies and server-side permissions', async () => {
+      const noHeader = await app.inject({
+        method: 'POST',
+        url: '/api/auth/login',
+        headers: { origin },
+        payload: { username: 'admin', password },
+      });
+      assert.equal(noHeader.statusCode, 403);
+      const foreign = await app.inject({
+        method: 'POST',
+        url: '/api/auth/login',
+        headers: { ...writeHeaders, origin: 'https://evil.example' },
+        payload: { username: 'admin', password },
+      });
+      assert.equal(foreign.statusCode, 403);
+      const noOrigin = await app.inject({
+        method: 'POST',
+        url: '/api/auth/logout',
+        headers: { 'x-requested-with': 'HalfacreMirror', cookie: adminCookie },
+      });
+      assert.equal(noOrigin.statusCode, 403);
+      const authenticated = await login('admin');
+      assert.match(authenticated.rawCookie, /HttpOnly/);
+      assert.match(authenticated.rawCookie, /SameSite=Strict/);
+      assert.match(authenticated.cookie, /^hm_session=[a-f0-9]{64}$/);
+      const stored = await pool.query<{ token_hash: string }>('SELECT token_hash FROM sessions');
+      assert.ok(stored.rows.every((row) => !authenticated.cookie.includes(row.token_hash)));
+      await makeAccount('teacher');
+      const teacher = await login('teacher');
+      assert.deepEqual(teacher.user.menuIds, ['workspace']);
+      assert.equal(
+        (await app.inject({ url: '/api/accounts', headers: { cookie: teacher.cookie } }))
+          .statusCode,
+        403,
+      );
+      assert.equal(
+        (await app.inject({ url: '/api/roles', headers: { cookie: teacher.cookie } })).statusCode,
+        403,
+      );
+      assert.equal((await app.inject({ url: '/api/accounts' })).statusCode, 401);
+      assert.equal((await app.inject({ url: '/api/health' })).statusCode, 200);
+    });
+
+    it('reflects role grants and revocations on the next request, including multiple roles', async () => {
+      const managerRole = await makeRole('manager', ['accounts']);
+      await makeAccount('manager', [teacherRole.id, managerRole.id]);
+      const manager = await login('manager');
+      assert.ok(manager.user.permissions.includes('accounts.manage'));
+      assert.equal(
+        (await app.inject({ url: '/api/roles', headers: { cookie: manager.cookie } })).statusCode,
+        200,
+      );
+      assert.equal(
+        (await app.inject({ url: '/api/accounts', headers: { cookie: manager.cookie } }))
+          .statusCode,
+        200,
+      );
+      const changed = await app.inject({
+        method: 'PUT',
+        url: `/api/roles/${managerRole.id}/menus`,
+        headers: { ...writeHeaders, cookie: adminCookie },
+        payload: { menuIds: [] },
+      });
+      assert.equal(changed.statusCode, 200, changed.body);
+      assert.deepEqual(changed.json<Role>().menuIds, ['workspace']);
+      assert.equal(
+        (await app.inject({ url: '/api/accounts', headers: { cookie: manager.cookie } }))
+          .statusCode,
+        403,
+      );
+      const me = await app.inject({ url: '/api/auth/me', headers: { cookie: manager.cookie } });
+      assert.deepEqual(me.json<SessionUser>().menuIds, ['workspace']);
+    });
+
+    it('prevents delegated managers from elevating roles or changing administrators', async () => {
+      const delegatedRole = await makeRole('delegated', ['accounts', 'authorization']);
+      const powerfulRole = await makeRole('powerful', ['accounts', 'roles', 'authorization']);
+      const delegatedAccount = await makeAccount('delegated', [delegatedRole.id]);
+      const delegated = await login('delegated');
+      const headers = { ...writeHeaders, cookie: delegated.cookie };
+      for (const roleId of [adminRole.id, powerfulRole.id]) {
+        const elevated = await app.inject({
+          method: 'PATCH',
+          url: `/api/accounts/${delegatedAccount.id}`,
+          headers,
+          payload: { displayName: 'delegated', status: 'active', roleIds: [roleId] },
+        });
+        assert.equal(elevated.statusCode, 403, elevated.body);
+      }
+      const updateAdmin = await app.inject({
+        method: 'PATCH',
+        url: `/api/accounts/${adminAccount.id}`,
+        headers,
+        payload: { displayName: 'changed', status: 'disabled', roleIds: [] },
+      });
+      assert.equal(updateAdmin.statusCode, 403);
+      const resetAdmin = await app.inject({
+        method: 'POST',
+        url: `/api/accounts/${adminAccount.id}/reset-password`,
+        headers,
+        payload: { password: 'Different-password-2026!' },
+      });
+      assert.equal(resetAdmin.statusCode, 403);
+      const grantMissingMenu = await app.inject({
+        method: 'PUT',
+        url: `/api/roles/${teacherRole.id}/menus`,
+        headers,
+        payload: { menuIds: ['roles'] },
+      });
+      assert.equal(grantMissingMenu.statusCode, 403);
+      const modifyHigherRole = await app.inject({
+        method: 'PUT',
+        url: `/api/roles/${powerfulRole.id}/menus`,
+        headers,
+        payload: { menuIds: [] },
+      });
+      assert.equal(modifyHigherRole.statusCode, 403);
+      const modifyAdminRole = await app.inject({
+        method: 'PUT',
+        url: `/api/roles/${adminRole.id}/menus`,
+        headers,
+        payload: { menuIds: [] },
+      });
+      assert.equal(modifyAdminRole.statusCode, 403);
+    });
+
+    it('serializes concurrent demotions and preserves one active administrator', async () => {
+      const secondAdmin = await makeAccount('second-admin', [adminRole.id]);
+      const secondLogin = await login('second-admin');
+      const results = await Promise.all([
+        app.inject({
+          method: 'PATCH',
+          url: `/api/accounts/${adminAccount.id}`,
+          headers: { ...writeHeaders, cookie: adminCookie },
+          payload: { displayName: 'admin', status: 'disabled', roleIds: [adminRole.id] },
+        }),
+        app.inject({
+          method: 'PATCH',
+          url: `/api/accounts/${secondAdmin.id}`,
+          headers: { ...writeHeaders, cookie: secondLogin.cookie },
+          payload: { displayName: 'second', status: 'disabled', roleIds: [adminRole.id] },
+        }),
+      ]);
+      assert.deepEqual(results.map((result) => result.statusCode).sort(), [200, 409]);
+      assert.equal(
+        results.find((result) => result.statusCode === 409)!.json<{ code: string }>().code,
+        'LAST_ADMIN',
+      );
+      const remaining = await pool.query<{ count: string }>(
+        "SELECT count(*) FROM accounts a JOIN account_roles ar ON a.id = ar.account_id JOIN roles r ON r.id = ar.role_id WHERE a.status = 'active' AND r.code = 'admin'",
+      );
+      assert.equal(remaining.rows[0]!.count, '1');
+    });
+
+    it('rolls back a last-administrator role removal', async () => {
+      const result = await app.inject({
+        method: 'PATCH',
+        url: `/api/accounts/${adminAccount.id}`,
+        headers: { ...writeHeaders, cookie: adminCookie },
+        payload: { displayName: 'admin', status: 'active', roleIds: [teacherRole.id] },
+      });
+      assert.equal(result.statusCode, 409);
+      const me = await app.inject({ url: '/api/auth/me', headers: { cookie: adminCookie } });
+      assert.equal(me.json<SessionUser>().isAdmin, true);
+    });
+
+    it('revokes logout and disabled-account sessions without resurrecting them on re-enable', async () => {
+      const account = await makeAccount('teacher');
+      const first = await login('teacher');
+      const second = await login('teacher');
+      const logout = await app.inject({
+        method: 'POST',
+        url: '/api/auth/logout',
+        headers: { ...writeHeaders, cookie: first.cookie },
+      });
+      assert.equal(logout.statusCode, 200);
+      assert.equal(
+        (await app.inject({ url: '/api/auth/me', headers: { cookie: first.cookie } })).statusCode,
+        401,
+      );
+      const update = (status: 'disabled' | 'active') =>
+        app.inject({
+          method: 'PATCH',
+          url: `/api/accounts/${account.id}`,
+          headers: { ...writeHeaders, cookie: adminCookie },
+          payload: { displayName: account.displayName, status, roleIds: account.roleIds },
+        });
+      assert.equal((await update('disabled')).statusCode, 200);
+      assert.equal(
+        (await app.inject({ url: '/api/auth/me', headers: { cookie: second.cookie } })).statusCode,
+        401,
+      );
+      const disabledLogin = await app.inject({
+        method: 'POST',
+        url: '/api/auth/login',
+        headers: writeHeaders,
+        payload: { username: 'teacher', password },
+      });
+      assert.equal(disabledLogin.statusCode, 401);
+      assert.equal((await update('active')).statusCode, 200);
+      assert.equal(
+        (await app.inject({ url: '/api/auth/me', headers: { cookie: second.cookie } })).statusCode,
+        401,
+      );
+    });
+
+    it('password changes and administrator resets revoke every session', async () => {
+      const account = await makeAccount('teacher');
+      const first = await login('teacher');
+      const second = await login('teacher');
+      const wrong = await app.inject({
+        method: 'POST',
+        url: '/api/auth/change-password',
+        headers: { ...writeHeaders, cookie: first.cookie },
+        payload: { currentPassword: 'wrong', newPassword: 'New-password-2026!' },
+      });
+      assert.equal(wrong.statusCode, 400);
+      const changed = await app.inject({
+        method: 'POST',
+        url: '/api/auth/change-password',
+        headers: { ...writeHeaders, cookie: first.cookie },
+        payload: { currentPassword: password, newPassword: 'New-password-2026!' },
+      });
+      assert.equal(changed.statusCode, 200, changed.body);
+      for (const cookie of [first.cookie, second.cookie])
+        assert.equal(
+          (await app.inject({ url: '/api/auth/me', headers: { cookie } })).statusCode,
+          401,
+        );
+      const third = await login('teacher', 'New-password-2026!');
+      const reset = await app.inject({
+        method: 'POST',
+        url: `/api/accounts/${account.id}/reset-password`,
+        headers: { ...writeHeaders, cookie: adminCookie },
+        payload: { password: 'Reset-password-2026!' },
+      });
+      assert.equal(reset.statusCode, 200);
+      assert.equal(
+        (await app.inject({ url: '/api/auth/me', headers: { cookie: third.cookie } })).statusCode,
+        401,
+      );
+      await login('teacher', 'Reset-password-2026!');
+    });
+
+    it('rejects expired sessions and protects builtin/in-use roles', async () => {
+      await pool.query("UPDATE sessions SET expires_at = now() - interval '1 second'");
+      assert.equal(
+        (await app.inject({ url: '/api/auth/me', headers: { cookie: adminCookie } })).statusCode,
+        401,
+      );
+      adminCookie = (await login('admin')).cookie;
+      const builtin = await app.inject({
+        method: 'DELETE',
+        url: `/api/roles/${teacherRole.id}`,
+        headers: { ...writeHeaders, cookie: adminCookie },
+      });
+      assert.equal(builtin.statusCode, 403);
+      const renameBuiltin = await app.inject({
+        method: 'PATCH',
+        url: `/api/roles/${teacherRole.id}`,
+        headers: { ...writeHeaders, cookie: adminCookie },
+        payload: { name: 'changed', description: '' },
+      });
+      assert.equal(renameBuiltin.statusCode, 403);
+      const role = await makeRole('assigned');
+      await makeAccount('assigned-teacher', [role.id]);
+      const inUse = await app.inject({
+        method: 'DELETE',
+        url: `/api/roles/${role.id}`,
+        headers: { ...writeHeaders, cookie: adminCookie },
+      });
+      assert.equal(inUse.statusCode, 409);
+      const unused = await makeRole('unused');
+      assert.equal(
+        (
+          await app.inject({
+            method: 'DELETE',
+            url: `/api/roles/${unused.id}`,
+            headers: { ...writeHeaders, cookie: adminCookie },
+          })
+        ).statusCode,
+        200,
+      );
+    });
+
+    it('keeps initialization idempotent without overwriting credentials or memberships', async () => {
+      assert.equal(await seedDatabase(databaseUrl!, 'admin', 'Ignored-password-2026!'), 'existing');
+      await login('admin');
+      const rolesResponse = await app.inject({
+        url: '/api/roles',
+        headers: { cookie: adminCookie },
+      });
+      assert.equal(rolesResponse.json<Role[]>().length, 2);
+    });
+
+    it('rate-limits password guessing', async () => {
+      let response;
+      for (let index = 0; index < 11; index++)
+        response = await app.inject({
+          method: 'POST',
+          url: '/api/auth/login',
+          headers: writeHeaders,
+          payload: { username: 'nobody', password: 'bad-password' },
+        });
+      assert.equal(response?.statusCode, 429);
+      assert.equal(response?.json<{ code: string }>().code, 'RATE_LIMITED');
+    });
+  },
+);

@@ -1,0 +1,25 @@
+{
+  "name": "halfacre-mirror",
+  "private": true,
+  "version": "0.1.0",
+  "packageManager": "pnpm@12.5.1",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "dev": "pnpm --parallel --filter './apps/*' dev",
+    "build": "pnpm --filter @halfacre/api build && pnpm --filter @halfacre/web build",
+    "typecheck": "pnpm -r typecheck",
+    "test": "pnpm --filter @halfacre/api test",
+    "test:browser": "playwright test",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "db:migrate": "pnpm --filter @halfacre/api db:migrate",
+    "db:seed": "pnpm --filter @halfacre/api db:seed",
+    "check": "pnpm typecheck && pnpm test && pnpm build"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.63.0",
+    "prettier": "3.9.9"
+  }
+}

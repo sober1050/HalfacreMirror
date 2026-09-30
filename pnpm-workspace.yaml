@@ -1,0 +1,8 @@
+packages:
+  - apps/*
+  - packages/*
+saveExact: true
+allowBuilds:
+  esbuild: true
+minimumReleaseAgeExclude:
+  - lucide-react@1.49.0
