@@ -40,12 +40,16 @@ describe(
         rawCookie: rawCookie as string,
       };
     }
-    async function makeRole(code: string, menuIds: Role['menuIds'] = ['workspace']): Promise<Role> {
+    async function makeRole(
+      code: string,
+      menuIds: Role['menuIds'] = ['workspace'],
+      details: Partial<Pick<Role, 'name' | 'description'>> = {},
+    ): Promise<Role> {
       const created = await app.inject({
         method: 'POST',
         url: '/api/roles',
         headers: { ...writeHeaders, cookie: adminCookie },
-        payload: { code, name: code, description: '' },
+        payload: { code, name: code, description: '', ...details },
       });
       assert.equal(created.statusCode, 201, created.body);
       const role = created.json<Role>();
@@ -58,12 +62,16 @@ describe(
       assert.equal(granted.statusCode, 200, granted.body);
       return granted.json<Role>();
     }
-    async function makeAccount(username: string, roleIds = [teacherRole.id]): Promise<Account> {
+    async function makeAccount(
+      username: string,
+      roleIds = [teacherRole.id],
+      displayName = username,
+    ): Promise<Account> {
       const response = await app.inject({
         method: 'POST',
         url: '/api/accounts',
         headers: { ...writeHeaders, cookie: adminCookie },
-        payload: { username, displayName: username, password, roleIds },
+        payload: { username, displayName, password, roleIds },
       });
       assert.equal(response.statusCode, 201, response.body);
       assert.ok(!response.body.includes('passwordHash'));
@@ -109,6 +117,125 @@ describe(
     });
     after(async () => {
       await pool?.end();
+    });
+
+    it('searches accounts in PostgreSQL with literal text and combined status filters', async () => {
+      const first = await makeAccount('search-first', [teacherRole.id], 'Math 100%_!\\ Exact');
+      const second = await makeAccount('search-second', [teacherRole.id], 'Math 100abcX Exact');
+      const disabled = await app.inject({
+        method: 'PATCH',
+        url: `/api/accounts/${second.id}`,
+        headers: { ...writeHeaders, cookie: adminCookie },
+        payload: { displayName: second.displayName, status: 'disabled', roleIds: second.roleIds },
+      });
+      assert.equal(disabled.statusCode, 200, disabled.body);
+      async function search(query: Record<string, string>) {
+        const response = await app.inject({
+          url: `/api/accounts?${new URLSearchParams(query)}`,
+          headers: { cookie: adminCookie },
+        });
+        assert.equal(response.statusCode, 200, response.body);
+        assert.ok(!response.body.includes('passwordHash'));
+        return response.json<Account[]>();
+      }
+      const ids = async (query: Record<string, string>) =>
+        (await search(query)).map((account) => account.id).sort();
+
+      assert.deepEqual(await ids({ search: '  SEARCH-FIRST  ' }), [first.id]);
+      assert.deepEqual(await ids({ search: 'MaTh' }), [first.id, second.id].sort());
+      assert.deepEqual(await ids({ search: 'search-first Math' }), [first.id]);
+      for (const literal of ['%', '_', '!', '\\', '100%_!\\'])
+        assert.deepEqual(await ids({ search: literal }), [first.id], literal);
+      assert.deepEqual(await ids({ search: 'Math', status: 'active' }), [first.id]);
+      assert.deepEqual(await ids({ search: 'Math', status: 'disabled' }), [second.id]);
+      assert.deepEqual(await ids({ search: 'SEARCH-FIRST', status: 'disabled' }), []);
+      assert.deepEqual(await ids({ status: 'disabled' }), [second.id]);
+      assert.deepEqual(await ids({ search: '   ' }), await ids({}));
+      assert.deepEqual(await ids({ search: '' }), await ids({}));
+      assert.deepEqual(await ids({ search: "' OR 1=1 --" }), []);
+      const [matched] = await search({ search: 'search-first' });
+      assert.deepEqual(matched?.roleIds, [teacherRole.id]);
+      assert.deepEqual(matched?.roleNames, [teacherRole.name]);
+    });
+
+    it('searches role names, codes and descriptions while preserving role metadata', async () => {
+      const first = await makeRole('science-team', ['workspace', 'accounts'], {
+        name: 'Science Group',
+        description: 'Assessments 100%_!\\ Exact',
+      });
+      const second = await makeRole('science-observers', ['workspace'], {
+        name: 'Planning Group',
+        description: 'Assessments 100abcX Exact',
+      });
+      await makeAccount('science-user', [first.id]);
+      async function search(value?: string) {
+        const response = await app.inject({
+          url: `/api/roles${value === undefined ? '' : `?${new URLSearchParams({ search: value })}`}`,
+          headers: { cookie: adminCookie },
+        });
+        assert.equal(response.statusCode, 200, response.body);
+        return response.json<Role[]>();
+      }
+      const ids = async (value?: string) => (await search(value)).map((role) => role.id).sort();
+
+      assert.deepEqual(await ids('  SCIENCE GROUP  '), [first.id]);
+      assert.deepEqual(await ids('SCIENCE-TEAM'), [first.id]);
+      assert.deepEqual(await ids('aSsessments'), [first.id, second.id].sort());
+      assert.deepEqual(await ids('Group science-team Assessments'), [first.id]);
+      for (const literal of ['%', '_', '!', '\\', '100%_!\\'])
+        assert.deepEqual(await ids(literal), [first.id], literal);
+      assert.deepEqual(await ids('missing role'), []);
+      assert.deepEqual(await ids('   '), await ids());
+      assert.deepEqual(await ids(''), await ids());
+      const [matched] = await search('science-team');
+      assert.deepEqual(matched?.menuIds, ['workspace', 'accounts']);
+      assert.equal(matched?.accountCount, 1);
+    });
+
+    it('validates list queries and applies the original permissions to filtered requests', async () => {
+      for (const path of ['/api/accounts', '/api/roles']) {
+        for (const query of [
+          'search=one&search=two',
+          `search=${'x'.repeat(201)}`,
+          'search=%00',
+          'unknown=value',
+          'status=all',
+        ]) {
+          const response = await app.inject({
+            url: `${path}?${query}`,
+            headers: { cookie: adminCookie },
+          });
+          assert.equal(response.statusCode, 400, `${path}?${query}: ${response.body}`);
+          assert.equal(response.json<{ code: string }>().code, 'INVALID_INPUT');
+        }
+        assert.equal((await app.inject({ url: `${path}?search=admin` })).statusCode, 401);
+      }
+      const duplicateStatus = await app.inject({
+        url: '/api/accounts?status=active&status=disabled',
+        headers: { cookie: adminCookie },
+      });
+      assert.equal(duplicateStatus.statusCode, 400);
+      await makeAccount('search-teacher');
+      const teacher = await login('search-teacher');
+      for (const path of ['/api/accounts', '/api/roles'])
+        for (const query of ['search=admin', 'status=invalid'])
+          assert.equal(
+            (await app.inject({ url: `${path}?${query}`, headers: { cookie: teacher.cookie } }))
+              .statusCode,
+            403,
+          );
+
+      const managerRole = await makeRole('search-manager', ['accounts']);
+      await makeAccount('search-manager', [managerRole.id]);
+      const manager = await login('search-manager');
+      for (const path of ['/api/accounts', '/api/roles']) {
+        const response = await app.inject({
+          url: `${path}?search=search-manager`,
+          headers: { cookie: manager.cookie },
+        });
+        assert.equal(response.statusCode, 200, response.body);
+        assert.equal(response.json<Account[] | Role[]>().length, 1);
+      }
     });
 
     it('enforces same-origin writes, opaque HttpOnly cookies and server-side permissions', async () => {

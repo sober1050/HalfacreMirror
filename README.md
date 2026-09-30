@@ -74,13 +74,39 @@ TEST_DATABASE_URL=postgresql://halfacre:halfacre_local@127.0.0.1:55436/halfacre_
 ```text
 apps/
   api/                  服务端、数据库迁移、种子数据和权限测试
-  web/                  页面、交互、会话状态和明亮主题
+  web/src/
+    framework/          固定导航与顶栏、业务页容器、版权和公共列表
+    hooks/              远程列表查询与请求生命周期
+    pages/              业务内容、表格列、表单与业务操作
+    Application.tsx     路由、登录入口与页面权限检查
 packages/
   contracts/            输入校验、响应类型、菜单及权限目录
 compose.yaml            本地 PostgreSQL
 ```
 
 前端通过 `/api` 请求后端，不直接访问数据库。共享契约不包含密码摘要、数据库连接或服务器实现。
+
+## 前端页面接入
+
+`AppShell` 统一维护侧栏、52px 顶栏、账户菜单和移动端导航。主框架占满视口，只有 `BusinessPage` 的 `main#main-content` 滚动；业务内容不足一屏时版权位于底部，超出一屏时版权跟随内容滚动。`SidebarFooter` 封装侧栏介绍与版权，桌面和移动端共用；`Copyright` 统一显示 Sober 版权。
+
+新增业务页只需在 `pages/` 实现业务内容，并在 `Application.tsx` 的 `AppShell` 路由下接入。框架自动提供 `BusinessPage`、背景色、内容边距和底部版权，不需要业务页重复包装，也不添加页面中英文标题或描述区。受权限控制的页面应同时登记共享菜单、包裹 `ProtectedPage`，并在服务端检查权限。
+
+列表页使用 `framework/DataTable.tsx`：
+
+- `DataTable` 统一表面样式、横向滚动、加载、错误重试、分页和底部说明。业务页传入 `Table.Header` 与 `Table.Body` 定义列及行，参见 `AccountsPage.tsx` 和 `RolesPage.tsx`。
+- `ListToolbar` 统一搜索框、清空、附加筛选、结果数量和手动查询。搜索按钮紧跟筛选项；点击搜索或在输入框按回车时调用 `onSearch`，输入、清空与状态变化只修改待提交条件。表格传入 `onReset` 提供重置按钮，重置全部条件后立即查询。操作通过 `actions.create`、`actions.import`、`actions.selection`、`actions.bulkDelete`、`actions.extra` 插槽接入。未传入的操作不显示；导入、多选及批量删除目前只预留布局接口，实际业务行为由后续页面提供。
+- 非表格列表也可直接复用 `ListToolbar`。菜单授权页把搜索按钮放在角色搜索框右侧，输入框内提供清空按钮，不提供重置；清空后仍需点击搜索或按回车提交。
+- `useRemoteList<T>(initialPath)` 挂载时加载一次初始查询，负责请求取消、错误状态和旧响应保护。输入草稿由页面维护，提交时用 `URLSearchParams` 组装条件并调用 `search(path)`；相同条件再次提交也会重新请求。新增、修改、删除或错误重试调用 `reload()`，只重查最后提交的条件，不读取尚未提交的输入。查询与重置才将表格分页归回第一页。
+
+现有搜索接口均返回原有数组结构：
+
+| 接口                | 查询条件                            | 搜索范围                                     |
+| ------------------- | ----------------------------------- | -------------------------------------------- |
+| `GET /api/accounts` | `search`、`status=active\|disabled` | 姓名、登录名，并与账户状态组合筛选           |
+| `GET /api/roles`    | `search`                            | 角色名称、标识、说明；角色管理与菜单授权共用 |
+
+省略 `status` 表示全部状态；`search` 最长 200 字符，去除首尾空白后为空则不搜索。服务端校验参数并在 PostgreSQL 中进行不区分大小写的字面子串查询，`%`、`_` 等字符不作为通配符。禁止前端通过字符串过滤实现搜索；当前表格仅对服务端返回的结果做每页 10 条的展示分页。菜单授权页的选中角色与未保存草稿独立于搜索结果，搜索或刷新角色列表不会清空草稿。
 
 ## 权限规则
 

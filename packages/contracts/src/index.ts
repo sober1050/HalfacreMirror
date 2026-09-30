@@ -63,6 +63,16 @@ export const loginSchema = z.object({
   username: usernameSchema,
   password: z.string().min(1).max(128),
 });
+const listSearchSchema = z
+  .string()
+  .trim()
+  .max(200, '搜索内容最多 200 字')
+  .refine((value) => !value.includes('\0'), '搜索内容包含无效字符')
+  .optional();
+export const listRolesQuerySchema = z.strictObject({ search: listSearchSchema });
+export const listAccountsQuerySchema = listRolesQuerySchema.extend({
+  status: z.enum(['active', 'disabled']).optional(),
+});
 export const createAccountSchema = z.object({
   username: usernameSchema,
   displayName: z.string().trim().min(1).max(60),
@@ -93,6 +103,8 @@ export const changePasswordSchema = z.object({
 });
 
 export type CreateAccountInput = z.infer<typeof createAccountSchema>;
+export type ListAccountsQuery = z.infer<typeof listAccountsQuerySchema>;
+export type ListRolesQuery = z.infer<typeof listRolesQuerySchema>;
 export type UpdateAccountInput = z.infer<typeof updateAccountSchema>;
 export type CreateRoleInput = z.infer<typeof createRoleSchema>;
 export type UpdateRoleInput = z.infer<typeof updateRoleSchema>;

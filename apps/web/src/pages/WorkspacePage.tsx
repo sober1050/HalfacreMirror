@@ -1,8 +1,8 @@
-import { ArrowRight, CircleCheck, Compass, ShieldCheck, UserRound } from 'lucide-react';
+import { ArrowRight, CircleCheck, Compass, UserRound } from 'lucide-react';
 import { Avatar, Card, Chip } from '@heroui/react';
 import { Link } from 'react-router-dom';
 import { MENU_DEFINITIONS } from '@halfacre/contracts';
-import { menuIcons, PageHeading } from '../components';
+import { menuIcons } from '../components';
 import { useSession } from '../session';
 
 export function WorkspacePage() {
@@ -11,67 +11,11 @@ export function WorkspacePage() {
   const entries = MENU_DEFINITIONS.filter(
     (menu) => menu.id !== 'workspace' && user.menuIds.includes(menu.id),
   );
-  const date = new Intl.DateTimeFormat('zh-CN', {
-    month: 'long',
-    day: 'numeric',
-    weekday: 'long',
-  }).format(new Date());
   return (
-    <div className="page workspace-page">
-      <PageHeading
-        eyebrow="MY WORKSPACE"
-        title="我的工作台"
-        description="把事务安放妥当，把时间留给教学。"
-        action={<span className="date-label">{date}</span>}
-      />
-      <section className="welcome-banner">
-        <div className="welcome-copy">
-          <span className="soft-label">
-            <span className="live-dot" />
-            一方明净，自在耕耘
-          </span>
-          <h2>
-            你好，{user.displayName}
-            <span className="welcome-wave"> ☀</span>
-          </h2>
-          <p>
-            欢迎来到半亩方塘。
-            <br />
-            从一个清晰有序的工作空间，开始今天的日常。
-          </p>
-          <div className="welcome-role">
-            <ShieldCheck size={17} aria-hidden="true" />
-            <span>
-              {user.roles.length ? user.roles.map((role) => role.name).join(' · ') : '暂未分配角色'}
-            </span>
-          </div>
-        </div>
-        <div className="welcome-art" aria-hidden="true">
-          <div className="art-sun" />
-          <div className="art-back-card">
-            <div />
-            <div />
-            <div />
-          </div>
-          <div className="art-front-card">
-            <span>半亩方塘</span>
-            <div className="art-book">
-              <div />
-              <div />
-            </div>
-            <i />
-          </div>
-          <div className="art-ring ring-a" />
-          <div className="art-ring ring-b" />
-          <div className="art-flower">✳</div>
-        </div>
-      </section>
+    <div className="workspace-page">
       <div className="section-heading">
         <div>
-          <h2>
-            常用入口 <span>YOUR SHORTCUTS</span>
-          </h2>
-          <p>根据你的角色，已开放以下功能。</p>
+          <h2>常用入口</h2>
         </div>
         <span className="entry-count">{entries.length} 个可用入口</span>
       </div>

@@ -18,7 +18,7 @@ export class RequestError extends Error {
 
 export async function request<T>(
   path: string,
-  options: { method?: string; body?: unknown } = {},
+  options: { method?: string; body?: unknown; signal?: AbortSignal } = {},
 ): Promise<T> {
   const requestGeneration = sessionGeneration;
   let response: Response;
@@ -26,6 +26,7 @@ export async function request<T>(
     response = await fetch(`/api${path}`, {
       method: options.method ?? 'GET',
       credentials: 'same-origin',
+      signal: options.signal,
       headers: {
         ...(options.body !== undefined ? { 'Content-Type': 'application/json' } : {}),
         ...(options.method && options.method !== 'GET'
@@ -34,7 +35,8 @@ export async function request<T>(
       },
       body: options.body !== undefined ? JSON.stringify(options.body) : undefined,
     });
-  } catch {
+  } catch (cause) {
+    if (options.signal?.aborted) throw cause;
     throw new RequestError('暂时无法连接服务，请检查网络后重试。', 0, 'NETWORK_ERROR');
   }
   const data: unknown = await response.json().catch(() => null);

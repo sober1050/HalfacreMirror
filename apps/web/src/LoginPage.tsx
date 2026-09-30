@@ -5,6 +5,7 @@ import type { SessionUser } from '@halfacre/contracts';
 import { Brand, ErrorNotice } from './components';
 import { errorMessage, request } from './api';
 import { useSession } from './session';
+import { Copyright } from './framework/Copyright';
 
 export function LoginPage() {
   const { authenticate } = useSession();
@@ -38,17 +39,6 @@ export function LoginPage() {
       <section className="login-brand-panel">
         <Brand />
         <div className="login-story">
-          <span className="soft-label">给日常教学，留一点从容</span>
-          <h1>
-            耕耘半亩方塘，
-            <br />
-            映照每一份热爱。
-          </h1>
-          <p>
-            一个属于教师的轻盈工作空间。
-            <br />
-            让事务井然有序，让更多时间回到教学。
-          </p>
           <div className="pond-art" aria-hidden="true">
             <div className="pond-sun" />
             <div className="pond-hill hill-one" />
@@ -68,9 +58,6 @@ export function LoginPage() {
           <Brand />
         </div>
         <div className="login-form-wrap">
-          <div className="eyebrow">WELCOME BACK</div>
-          <h2>欢迎回到方塘</h2>
-          <p className="login-subtitle">登录账户，开启你的教师工作空间。</p>
           {error && (
             <div className="form-alert">
               <ErrorNotice message={error} />
@@ -112,7 +99,7 @@ export function LoginPage() {
           </div>
         </div>
         <footer>
-          半亩方塘 <span>·</span> HalfacreMirror
+          <Copyright />
         </footer>
       </section>
     </main>

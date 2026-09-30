@@ -7,6 +7,8 @@ import { z } from 'zod';
 import {
   MENU_DEFINITIONS,
   loginSchema,
+  listAccountsQuerySchema,
+  listRolesQuerySchema,
   createAccountSchema,
   updateAccountSchema,
   createRoleSchema,
@@ -201,7 +203,7 @@ export function buildApp(config: AppConfig, options: { logger?: boolean } = {}) 
 
     app.get('/api/accounts', async (request) => {
       await readUser(request, 'accounts.read');
-      return listAccounts(db);
+      return listAccounts(db, listAccountsQuerySchema.parse(request.query));
     });
     app.post('/api/accounts', async (request, reply) => {
       const input = createAccountSchema.parse(request.body);
@@ -251,7 +253,7 @@ export function buildApp(config: AppConfig, options: { logger?: boolean } = {}) 
 
     app.get('/api/roles', async (request) => {
       await readUser(request, 'roles.read', 'accounts.manage');
-      return listRoles(db);
+      return listRoles(db, listRolesQuerySchema.parse(request.query));
     });
     app.post('/api/roles', async (request, reply) => {
       const input = createRoleSchema.parse(request.body);

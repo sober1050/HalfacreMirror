@@ -1,20 +1,13 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { Alert, Button, Checkbox, Chip, Input, Spinner, toast } from '@heroui/react';
-import {
-  CircleCheck,
-  Info,
-  LockKeyhole,
-  RotateCcw,
-  Save,
-  Search,
-  ShieldCheck,
-  X,
-} from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { Alert, Button, Checkbox, Chip, Spinner, toast } from '@heroui/react';
+import { CircleCheck, LockKeyhole, RotateCcw, Save, ShieldCheck } from 'lucide-react';
 import type { MenuDefinition, MenuId, Role } from '@halfacre/contracts';
 import { useSearchParams } from 'react-router-dom';
 import { errorMessage, request } from '../api';
-import { AppModal, EmptyState, ErrorNotice, menuIcons, PageHeading } from '../components';
+import { AppModal, EmptyState, ErrorNotice, menuIcons } from '../components';
 import { useSession } from '../session';
+import { ListToolbar } from '../framework/DataTable';
+import { useRemoteList } from '../hooks/useRemoteList';
 
 const capabilityDescriptions: Record<MenuId, string> = {
   workspace: '查看个人账户信息与已开通的功能入口。所有账户均可访问。',
@@ -28,45 +21,22 @@ export function AuthorizationPage() {
   const { user, refresh } = useSession();
   const [params, setParams] = useSearchParams();
   const initialRole = useRef(params.get('role'));
-  const [roles, setRoles] = useState<Role[]>([]);
-  const [menus, setMenus] = useState<MenuDefinition[]>([]);
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [selected, setSelected] = useState<Role | null>(null);
+  const selectedId = selected?.id ?? null;
   const [selectedMenus, setSelectedMenus] = useState<MenuId[]>(['workspace']);
   const [search, setSearch] = useState('');
-  const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
-  const [error, setError] = useState<string | null>(null);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [pendingRole, setPendingRole] = useState<Role | null>(null);
-  const generation = useRef(0);
-  const load = useCallback(async () => {
-    const current = ++generation.current;
-    setLoading(true);
-    setError(null);
-    try {
-      const [nextRoles, nextMenus] = await Promise.all([
-        request<Role[]>('/roles'),
-        request<MenuDefinition[]>('/menus'),
-      ]);
-      if (generation.current !== current) return;
-      setRoles(nextRoles);
-      setMenus(nextMenus);
-      const next = nextRoles.find((role) => role.id === initialRole.current) ?? nextRoles[0];
-      setSelectedId(next?.id ?? null);
-      setSelectedMenus(normalize(next?.menuIds ?? []));
-    } catch (cause) {
-      if (generation.current === current) setError(errorMessage(cause));
-    } finally {
-      if (generation.current === current) setLoading(false);
-    }
-  }, []);
-  useEffect(() => {
-    void load();
-    return () => {
-      generation.current += 1;
-    };
-  }, [load]);
-  const selected = roles.find((role) => role.id === selectedId);
+  const roleList = useRemoteList<Role>('/roles');
+  const menuList = useRemoteList<MenuDefinition>('/menus');
+  const roles = roleList.items;
+  const menus = menuList.items;
+  const loading = roleList.loading || menuList.loading;
+  const error = roleList.error ?? menuList.error;
+  const selectionInitialized = useRef(false);
+  const processedRoles = useRef<Role[] | null>(null);
+  const load = () => Promise.all([roleList.reload(), menuList.reload()]);
   const isAdminRole = selected?.code === 'admin';
   const withinScope = Boolean(
     selected &&
@@ -78,13 +48,29 @@ export function AuthorizationPage() {
     selected &&
     JSON.stringify(normalize(selected.menuIds)) !== JSON.stringify(normalize(selectedMenus)),
   );
+  useEffect(() => {
+    if (!roleList.hasLoaded || processedRoles.current === roles) return;
+    // Consume each successful response once, including responses skipped while editing.
+    // Saving or restoring a draft must not reapply an older list snapshot.
+    processedRoles.current = roles;
+    if (!selectionInitialized.current) {
+      const next = roles.find((role) => role.id === initialRole.current) ?? roles[0];
+      selectionInitialized.current = Boolean(next);
+      setSelected(next ?? null);
+      setSelectedMenus(normalize(next?.menuIds ?? []));
+      return;
+    }
+    if (dirty || !selected) return;
+    const next = roles.find((role) => role.id === selected.id);
+    if (next) {
+      setSelected(next);
+      setSelectedMenus(normalize(next.menuIds));
+    }
+  }, [roles, roleList.hasLoaded, selected, dirty]);
   const grantable = menus.filter(
     (menu) => menu.id === 'workspace' || user?.isAdmin || user?.menuIds.includes(menu.id),
   );
   const allChecked = grantable.every((menu) => selectedMenus.includes(menu.id));
-  const filtered = roles.filter((role) =>
-    `${role.name} ${role.code}`.toLowerCase().includes(search.trim().toLowerCase()),
-  );
   useEffect(() => {
     if (!dirty) return;
     const warn = (event: BeforeUnloadEvent) => {
@@ -93,8 +79,13 @@ export function AuthorizationPage() {
     window.addEventListener('beforeunload', warn);
     return () => window.removeEventListener('beforeunload', warn);
   }, [dirty]);
+  function searchRoles() {
+    const query = new URLSearchParams();
+    if (search.trim()) query.set('search', search.trim());
+    void roleList.search(query.size ? `/roles?${query}` : '/roles');
+  }
   function applyRole(role: Role) {
-    setSelectedId(role.id);
+    setSelected(role);
     setSelectedMenus(normalize(role.menuIds));
     setSaveError(null);
     setParams({ role: role.id }, { replace: true });
@@ -119,9 +110,10 @@ export function AuthorizationPage() {
         method: 'PUT',
         body: { menuIds: normalize(selectedMenus) },
       });
-      setRoles((current) => current.map((role) => (role.id === updated.id ? updated : role)));
+      setSelected(updated);
       setSelectedMenus(normalize(updated.menuIds));
       toast.success('菜单授权已保存，关联账户的权限立即生效。');
+      await roleList.reload();
       await refresh();
     } catch (cause) {
       setSaveError(errorMessage(cause));
@@ -130,19 +122,7 @@ export function AuthorizationPage() {
     }
   }
   return (
-    <div className="page">
-      <PageHeading
-        eyebrow="MENU AUTHORIZATION"
-        title="菜单授权"
-        description="选择一个角色，为它打开恰当的功能入口。"
-      />
-      <div className="inline-info">
-        <Info size={19} aria-hidden="true" />
-        <div>
-          <strong>菜单与功能权限一起授予</strong>
-          <span>勾选菜单后，角色将获得该模块列出的查看与管理能力。多个角色的权限合并生效。</span>
-        </div>
-      </div>
+    <>
       {error && (
         <div className="section-error">
           <ErrorNotice message={error} retry={() => void load()} />
@@ -158,31 +138,22 @@ export function AuthorizationPage() {
         <section className="surface role-picker">
           <div className="role-picker-heading">
             <h2>选择角色</h2>
-            <span>{roles.length}</span>
           </div>
-          <div className="role-search">
-            <Search size={17} aria-hidden="true" />
-            <Input
-              fullWidth
-              placeholder="搜索角色"
-              aria-label="搜索待授权角色"
-              value={search}
-              onChange={(event) => setSearch(event.target.value)}
-            />
-            {search && (
-              <Button
-                size="sm"
-                variant="ghost"
-                isIconOnly
-                aria-label="清空角色搜索"
-                onPress={() => setSearch('')}
-              >
-                <X size={15} />
-              </Button>
-            )}
-          </div>
+          <ListToolbar
+            className="role-picker-toolbar"
+            search={{
+              label: '搜索待授权角色',
+              placeholder: '搜索角色名称、标识或说明',
+              value: search,
+              onChange: setSearch,
+            }}
+            summary={<span>共 {roles.length} 个角色</span>}
+            onSearch={searchRoles}
+            searchLabel="查询待授权角色"
+            loading={roleList.loading}
+          />
           <div className="role-picker-list">
-            {filtered.map((role) => (
+            {roles.map((role) => (
               <Button
                 type="button"
                 variant="ghost"
@@ -207,7 +178,7 @@ export function AuthorizationPage() {
                 )}
               </Button>
             ))}
-            {!filtered.length && !loading && <EmptyState description="没有找到角色" />}
+            {!roles.length && !loading && <EmptyState description="没有找到角色" />}
           </div>
         </section>
         <section className="surface authorization-panel">
@@ -373,6 +344,6 @@ export function AuthorizationPage() {
           </Button>
         </div>
       </AppModal>
-    </div>
+    </>
   );
 }

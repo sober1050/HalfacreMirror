@@ -1,25 +1,16 @@
-import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
+import { useState, type FormEvent } from 'react';
 import {
   Button,
   Chip,
   Description,
   Input,
   Label,
-  Spinner,
   Table,
   TextArea,
   TextField,
   toast,
 } from '@heroui/react';
-import {
-  ChevronLeft,
-  ChevronRight,
-  Pencil,
-  Plus,
-  RefreshCw,
-  ShieldCheck,
-  Trash2,
-} from 'lucide-react';
+import { ChevronLeft, ChevronRight, Pencil, Plus, ShieldCheck, Trash2 } from 'lucide-react';
 import {
   MENU_DEFINITIONS,
   createRoleSchema,
@@ -29,17 +20,16 @@ import {
 } from '@halfacre/contracts';
 import { Link } from 'react-router-dom';
 import { errorMessage, request } from '../api';
-import { AppModal, EmptyState, ErrorNotice, PageHeading } from '../components';
+import { AppModal, EmptyState, ErrorNotice } from '../components';
 import { useSession } from '../session';
+import { DataTable, ListToolbar } from '../framework/DataTable';
+import { useRemoteList } from '../hooks/useRemoteList';
 
 const emptyRole: CreateRoleInput = { code: '', name: '', description: '' };
 const pageSize = 10;
 
 export function RolesPage() {
   const { user, refresh } = useSession();
-  const [roles, setRoles] = useState<Role[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
   const [search, setSearch] = useState('');
   const [page, setPage] = useState(1);
   const [editing, setEditing] = useState<Role | 'new' | null>(null);
@@ -47,40 +37,28 @@ export function RolesPage() {
   const [deleteTarget, setDeleteTarget] = useState<Role | null>(null);
   const [pending, setPending] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
-  const generation = useRef(0);
-  const load = useCallback(async () => {
-    const current = ++generation.current;
-    setLoading(true);
-    setError(null);
-    try {
-      const next = await request<Role[]>('/roles');
-      if (generation.current === current) setRoles(next);
-    } catch (cause) {
-      if (generation.current === current) setError(errorMessage(cause));
-    } finally {
-      if (generation.current === current) setLoading(false);
-    }
-  }, []);
-  useEffect(() => {
-    void load();
-    return () => {
-      generation.current += 1;
-    };
-  }, [load]);
+  const roleList = useRemoteList<Role>('/roles');
+  const { items: roles, loading, error, reload: load } = roleList;
   const withinScope = (role: Role) =>
     Boolean(
       user?.isAdmin ||
       (role.code !== 'admin' &&
         role.menuIds.every((id) => id === 'workspace' || user?.menuIds.includes(id))),
     );
-  const filtered = roles.filter((role) =>
-    `${role.name} ${role.code} ${role.description}`
-      .toLowerCase()
-      .includes(search.trim().toLowerCase()),
-  );
-  const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
+  const totalPages = Math.max(1, Math.ceil(roles.length / pageSize));
   const currentPage = Math.min(page, totalPages);
-  const visibleRoles = filtered.slice((currentPage - 1) * pageSize, currentPage * pageSize);
+  const visibleRoles = roles.slice((currentPage - 1) * pageSize, currentPage * pageSize);
+  function searchRoles() {
+    const query = new URLSearchParams();
+    if (search.trim()) query.set('search', search.trim());
+    setPage(1);
+    void roleList.search(query.size ? `/roles?${query}` : '/roles');
+  }
+  function resetSearch() {
+    setSearch('');
+    setPage(1);
+    void roleList.search('/roles');
+  }
   function edit(role: Role | 'new') {
     setEditing(role);
     setFormError(null);
@@ -132,163 +110,40 @@ export function RolesPage() {
     }
   }
   return (
-    <div className="page">
-      <PageHeading
-        eyebrow="ROLE MANAGEMENT"
-        title="角色管理"
-        description="按团队分工设置角色，让每个人拥有恰到好处的工作空间。"
-        action={
-          <Button onPress={() => edit('new')}>
-            <Plus size={17} />
-            创建角色
-          </Button>
-        }
-      />
-      <div className="inline-info">
-        <ShieldCheck size={20} />
-        <div>
-          <strong>先定义角色，再配置功能</strong>
-          <span>角色创建后默认拥有工作台入口。前往「菜单授权」，为角色开放相应功能。</span>
-        </div>
-      </div>
-      <section className="surface management-surface">
-        <div className="table-toolbar">
-          <TextField
-            className="search-input"
-            aria-label="搜索角色"
-            value={search}
-            onChange={(value) => {
-              setSearch(value);
-              setPage(1);
+    <>
+      <DataTable
+        label="角色列表"
+        loading={loading}
+        error={error}
+        onRetry={() => void load()}
+        toolbar={
+          <ListToolbar
+            search={{
+              label: '搜索角色',
+              placeholder: '搜索角色名称、标识或说明',
+              value: search,
+              onChange: setSearch,
             }}
-          >
-            <Input type="search" placeholder="搜索角色名称、标识或说明" />
-          </TextField>
-          <div className="toolbar-summary">
-            <span>共 {roles.length} 个角色</span>
-            <Button
-              variant="tertiary"
-              isIconOnly
-              aria-label="刷新角色列表"
-              onPress={() => void load()}
-              isPending={loading}
-            >
-              <RefreshCw size={17} />
-            </Button>
-          </div>
-        </div>
-        {error && (
-          <div className="table-alert">
-            <ErrorNotice message={error} retry={() => void load()} />
-          </div>
-        )}
-        {loading && (
-          <div className="table-loading" role="status">
-            <Spinner size="sm" />
-            正在加载角色…
-          </div>
-        )}
-        <Table variant="secondary">
-          <Table.ScrollContainer className="table-scroll">
-            <Table.Content aria-label="角色列表" aria-busy={loading}>
-              <Table.Header>
-                <Table.Column isRowHeader>角色</Table.Column>
-                <Table.Column>角色说明</Table.Column>
-                <Table.Column>可访问菜单</Table.Column>
-                <Table.Column>关联账户</Table.Column>
-                <Table.Column>操作</Table.Column>
-              </Table.Header>
-              <Table.Body
-                items={visibleRoles}
-                renderEmptyState={() => (
-                  <EmptyState
-                    description={
-                      loading
-                        ? '正在读取角色'
-                        : search
-                          ? '没有找到匹配的角色'
-                          : '暂无角色，点击「创建角色」开始'
-                    }
-                  />
-                )}
-              >
-                {(role) => (
-                  <Table.Row id={role.id}>
-                    <Table.Cell>
-                      <div className="role-name-cell">
-                        <strong>
-                          {role.name}
-                          {role.builtIn && (
-                            <Chip size="sm" variant="soft" className="builtin-tag">
-                              内建
-                            </Chip>
-                          )}
-                        </strong>
-                        <span>{role.code}</span>
-                      </div>
-                    </Table.Cell>
-                    <Table.Cell>
-                      {role.description || <span className="muted">未填写说明</span>}
-                    </Table.Cell>
-                    <Table.Cell>
-                      <div className="chip-list">
-                        {MENU_DEFINITIONS.filter(
-                          (menu) => menu.id === 'workspace' || role.menuIds.includes(menu.id),
-                        ).map((menu) => (
-                          <Chip key={menu.id} size="sm" variant="soft">
-                            {menu.label}
-                          </Chip>
-                        ))}
-                      </div>
-                    </Table.Cell>
-                    <Table.Cell>
-                      <span className="numeric-text">{role.accountCount} 人</span>
-                    </Table.Cell>
-                    <Table.Cell>
-                      <div className="role-actions">
-                        <div className="row-actions">
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            isDisabled={role.builtIn || !withinScope(role)}
-                            onPress={() => edit(role)}
-                          >
-                            <Pencil size={14} />
-                            编辑
-                          </Button>
-                          <Button
-                            variant="danger-soft"
-                            size="sm"
-                            isIconOnly
-                            aria-label={`删除${role.name}`}
-                            isDisabled={role.builtIn || role.accountCount > 0 || !withinScope(role)}
-                            onPress={() => {
-                              setDeleteTarget(role);
-                              setFormError(null);
-                            }}
-                          >
-                            <Trash2 size={15} />
-                          </Button>
-                        </div>
-                        {user?.menuIds.includes('authorization') && (
-                          <Link
-                            className="authorization-link"
-                            to={`/authorization?role=${role.id}`}
-                          >
-                            菜单授权 →
-                          </Link>
-                        )}
-                      </div>
-                    </Table.Cell>
-                  </Table.Row>
-                )}
-              </Table.Body>
-            </Table.Content>
-          </Table.ScrollContainer>
-          {totalPages > 1 && (
-            <Table.Footer className="table-pagination">
+            actions={{
+              create: (
+                <Button onPress={() => edit('new')}>
+                  <Plus size={17} />
+                  创建角色
+                </Button>
+              ),
+            }}
+            summary={<span>共 {roles.length} 个角色</span>}
+            onSearch={searchRoles}
+            searchLabel="查询角色"
+            onReset={resetSearch}
+            loading={loading}
+          />
+        }
+        pagination={
+          totalPages > 1 && (
+            <>
               <span>
-                共 {filtered.length} 条 · 第 {currentPage} / {totalPages} 页
+                共 {roles.length} 条 · 第 {currentPage} / {totalPages} 页
               </span>
               <div className="row-actions">
                 <Button
@@ -310,14 +165,106 @@ export function RolesPage() {
                   <ChevronRight size={16} />
                 </Button>
               </div>
-            </Table.Footer>
+            </>
+          )
+        }
+        footnote={
+          <>
+            <ShieldCheck size={16} />
+            内建角色保留名称与标识；教师角色的菜单可继续配置。
+          </>
+        }
+      >
+        <Table.Header>
+          <Table.Column isRowHeader>角色</Table.Column>
+          <Table.Column>角色说明</Table.Column>
+          <Table.Column>可访问菜单</Table.Column>
+          <Table.Column>关联账户</Table.Column>
+          <Table.Column>操作</Table.Column>
+        </Table.Header>
+        <Table.Body
+          items={visibleRoles}
+          renderEmptyState={() => (
+            <EmptyState
+              description={
+                loading
+                  ? '正在读取角色'
+                  : roleList.submittedPath !== '/roles'
+                    ? '没有找到匹配的角色'
+                    : '暂无角色，点击「创建角色」开始'
+              }
+            />
           )}
-        </Table>
-        <div className="table-footnote">
-          <ShieldCheck size={16} />
-          内建角色保留名称与标识；教师角色的菜单可继续配置。
-        </div>
-      </section>
+        >
+          {(role) => (
+            <Table.Row id={role.id}>
+              <Table.Cell>
+                <div className="role-name-cell">
+                  <strong>
+                    {role.name}
+                    {role.builtIn && (
+                      <Chip size="sm" variant="soft" className="builtin-tag">
+                        内建
+                      </Chip>
+                    )}
+                  </strong>
+                  <span>{role.code}</span>
+                </div>
+              </Table.Cell>
+              <Table.Cell>
+                {role.description || <span className="muted">未填写说明</span>}
+              </Table.Cell>
+              <Table.Cell>
+                <div className="chip-list">
+                  {MENU_DEFINITIONS.filter(
+                    (menu) => menu.id === 'workspace' || role.menuIds.includes(menu.id),
+                  ).map((menu) => (
+                    <Chip key={menu.id} size="sm" variant="soft">
+                      {menu.label}
+                    </Chip>
+                  ))}
+                </div>
+              </Table.Cell>
+              <Table.Cell>
+                <span className="numeric-text">{role.accountCount} 人</span>
+              </Table.Cell>
+              <Table.Cell>
+                <div className="role-actions">
+                  <div className="row-actions">
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      isDisabled={role.builtIn || !withinScope(role)}
+                      onPress={() => edit(role)}
+                    >
+                      <Pencil size={14} />
+                      编辑
+                    </Button>
+                    <Button
+                      variant="danger-soft"
+                      size="sm"
+                      isIconOnly
+                      aria-label={`删除${role.name}`}
+                      isDisabled={role.builtIn || role.accountCount > 0 || !withinScope(role)}
+                      onPress={() => {
+                        setDeleteTarget(role);
+                        setFormError(null);
+                      }}
+                    >
+                      <Trash2 size={15} />
+                    </Button>
+                  </div>
+                  {user?.menuIds.includes('authorization') && (
+                    <Link className="authorization-link" to={`/authorization?role=${role.id}`}>
+                      菜单授权 →
+                    </Link>
+                  )}
+                </div>
+              </Table.Cell>
+            </Table.Row>
+          )}
+        </Table.Body>
+      </DataTable>
       <AppModal
         title={editing === 'new' ? '创建角色' : '编辑角色'}
         open={editing !== null}
@@ -387,6 +334,6 @@ export function RolesPage() {
           </Button>
         </div>
       </AppModal>
-    </div>
+    </>
   );
 }

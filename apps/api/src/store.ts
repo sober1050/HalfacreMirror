@@ -3,6 +3,8 @@ import {
   MENU_DEFINITIONS,
   menuIds,
   type Account,
+  type ListAccountsQuery,
+  type ListRolesQuery,
   type MenuId,
   type Role,
   type SessionUser,
@@ -17,8 +19,24 @@ export async function lockSecurity(connection: Connection): Promise<void> {
   await connection.execute(sql`SELECT pg_advisory_xact_lock(184371, 1)`);
 }
 
-export async function listRoles(connection: Connection): Promise<Role[]> {
-  const rows = await connection.select().from(roles).orderBy(asc(roles.code));
+function literalSearchPattern(search: string): string {
+  // Use an explicit escape character so user input stays a literal substring.
+  return `%${search.replace(/[!%_]/g, '!$&')}%`;
+}
+
+export async function listRoles(
+  connection: Connection,
+  query: ListRolesQuery = {},
+): Promise<Role[]> {
+  const rows = await connection
+    .select()
+    .from(roles)
+    .where(
+      query.search
+        ? sql`concat_ws(' ', ${roles.name}, ${roles.code}, ${roles.description}) ILIKE ${literalSearchPattern(query.search)} ESCAPE '!'`
+        : undefined,
+    )
+    .orderBy(asc(roles.code));
   const menus = await connection.select().from(roleMenus);
   const links = await connection.select().from(accountRoles);
   return rows.map((row) => ({
@@ -38,7 +56,10 @@ export async function findRole(connection: Connection, id: string): Promise<Role
   return (await listRoles(connection)).find((role) => role.id === id) ?? notFound('角色');
 }
 
-export async function listAccounts(connection: Connection): Promise<Account[]> {
+export async function listAccounts(
+  connection: Connection,
+  query: ListAccountsQuery = {},
+): Promise<Account[]> {
   const rows = await connection
     .select({
       id: accounts.id,
@@ -48,6 +69,14 @@ export async function listAccounts(connection: Connection): Promise<Account[]> {
       createdAt: accounts.createdAt,
     })
     .from(accounts)
+    .where(
+      and(
+        query.search
+          ? sql`concat_ws(' ', ${accounts.username}, ${accounts.displayName}) ILIKE ${literalSearchPattern(query.search)} ESCAPE '!'`
+          : undefined,
+        query.status ? eq(accounts.status, query.status) : undefined,
+      ),
+    )
     .orderBy(asc(accounts.createdAt));
   const links = await connection
     .select({ accountId: accountRoles.accountId, roleId: roles.id, roleName: roles.name })

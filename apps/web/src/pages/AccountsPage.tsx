@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
+import { useState, type FormEvent } from 'react';
 import {
   Avatar,
   Button,
@@ -9,12 +9,11 @@ import {
   Label,
   ListBox,
   Select,
-  Spinner,
   Table,
   TextField,
   toast,
 } from '@heroui/react';
-import { ChevronLeft, ChevronRight, KeyRound, Pencil, Plus, RefreshCw, Users } from 'lucide-react';
+import { ChevronLeft, ChevronRight, KeyRound, Pencil, Plus, Users } from 'lucide-react';
 import {
   createAccountSchema,
   resetPasswordSchema,
@@ -25,8 +24,10 @@ import {
   type UpdateAccountInput,
 } from '@halfacre/contracts';
 import { errorMessage, request } from '../api';
-import { AppModal, EmptyState, ErrorNotice, PageHeading } from '../components';
+import { AppModal, EmptyState, ErrorNotice } from '../components';
 import { useSession } from '../session';
+import { DataTable, ListToolbar } from '../framework/DataTable';
+import { useRemoteList } from '../hooks/useRemoteList';
 
 type AccountValues = CreateAccountInput & Pick<UpdateAccountInput, 'status'>;
 const emptyAccount: AccountValues = {
@@ -40,10 +41,6 @@ const pageSize = 10;
 
 export function AccountsPage() {
   const { user, refresh } = useSession();
-  const [accounts, setAccounts] = useState<Account[]>([]);
-  const [roles, setRoles] = useState<Role[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
   const [search, setSearch] = useState('');
   const [status, setStatus] = useState('all');
   const [page, setPage] = useState(1);
@@ -54,32 +51,13 @@ export function AccountsPage() {
   const [statusTarget, setStatusTarget] = useState<Account | null>(null);
   const [pending, setPending] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
-  const generation = useRef(0);
-  const load = useCallback(async () => {
-    const current = ++generation.current;
-    setLoading(true);
-    setError(null);
-    try {
-      const [nextAccounts, nextRoles] = await Promise.all([
-        request<Account[]>('/accounts'),
-        request<Role[]>('/roles'),
-      ]);
-      if (current === generation.current) {
-        setAccounts(nextAccounts);
-        setRoles(nextRoles);
-      }
-    } catch (cause) {
-      if (current === generation.current) setError(errorMessage(cause));
-    } finally {
-      if (current === generation.current) setLoading(false);
-    }
-  }, []);
-  useEffect(() => {
-    void load();
-    return () => {
-      generation.current += 1;
-    };
-  }, [load]);
+  const accountList = useRemoteList<Account>('/accounts');
+  const roleList = useRemoteList<Role>('/roles');
+  const accounts = accountList.items;
+  const roles = roleList.items;
+  const loading = accountList.loading || roleList.loading;
+  const error = accountList.error ?? roleList.error;
+  const load = () => Promise.all([accountList.reload(), roleList.reload()]);
   const assignable = roles.filter(
     (role) =>
       user?.isAdmin ||
@@ -90,16 +68,23 @@ export function AccountsPage() {
     Boolean(
       user?.isAdmin || account.roleIds.every((id) => assignable.some((role) => role.id === id)),
     );
-  const filtered = accounts.filter(
-    (account) =>
-      (status === 'all' || account.status === status) &&
-      `${account.username} ${account.displayName}`
-        .toLowerCase()
-        .includes(search.trim().toLowerCase()),
-  );
-  const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
+  const totalPages = Math.max(1, Math.ceil(accounts.length / pageSize));
   const currentPage = Math.min(page, totalPages);
-  const visibleAccounts = filtered.slice((currentPage - 1) * pageSize, currentPage * pageSize);
+  const visibleAccounts = accounts.slice((currentPage - 1) * pageSize, currentPage * pageSize);
+
+  function searchAccounts() {
+    const query = new URLSearchParams();
+    if (search.trim()) query.set('search', search.trim());
+    if (status !== 'all') query.set('status', status);
+    setPage(1);
+    void accountList.search(query.size ? `/accounts?${query}` : '/accounts');
+  }
+  function resetSearch() {
+    setSearch('');
+    setStatus('all');
+    setPage(1);
+    void accountList.search('/accounts');
+  }
 
   function edit(account: Account | 'new') {
     setEditing(account);
@@ -197,197 +182,69 @@ export function AccountsPage() {
   }
 
   return (
-    <div className="page">
-      <PageHeading
-        eyebrow="ACCOUNT MANAGEMENT"
-        title="账户管理"
-        description="为每一位教师开通工作空间，让团队协作有序开始。"
-        action={
-          <Button onPress={() => edit('new')}>
-            <Plus size={17} />
-            创建账户
-          </Button>
-        }
-      />
-      <section className="surface management-surface">
-        <div className="table-toolbar">
-          <div className="toolbar-filters">
-            <TextField
-              aria-label="搜索姓名或登录名"
-              value={search}
-              onChange={(value) => {
-                setSearch(value);
-                setPage(1);
-              }}
-              className="search-input"
-            >
-              <Input type="search" placeholder="搜索姓名或登录名" />
-            </TextField>
-            <Select
-              aria-label="账户状态"
-              value={status}
-              onChange={(value) => {
-                setStatus(String(value ?? 'all'));
-                setPage(1);
-              }}
-              className="status-filter"
-            >
-              <Select.Trigger>
-                <Select.Value />
-                <Select.Indicator />
-              </Select.Trigger>
-              <Select.Popover>
-                <ListBox>
-                  <ListBox.Item id="all" textValue="全部状态">
-                    全部状态
-                    <ListBox.ItemIndicator />
-                  </ListBox.Item>
-                  <ListBox.Item id="active" textValue="正常">
-                    正常
-                    <ListBox.ItemIndicator />
-                  </ListBox.Item>
-                  <ListBox.Item id="disabled" textValue="已停用">
-                    已停用
-                    <ListBox.ItemIndicator />
-                  </ListBox.Item>
-                </ListBox>
-              </Select.Popover>
-            </Select>
-          </div>
-          <div className="toolbar-summary">
-            <span>共 {accounts.length} 个账户</span>
-            <Button
-              variant="tertiary"
-              isIconOnly
-              aria-label="刷新账户列表"
-              onPress={() => void load()}
-              isPending={loading}
-            >
-              <RefreshCw size={17} />
-            </Button>
-          </div>
-        </div>
-        {error && (
-          <div className="table-alert">
-            <ErrorNotice message={error} retry={() => void load()} />
-          </div>
-        )}
-        {loading && (
-          <div className="table-loading" role="status">
-            <Spinner size="sm" />
-            正在加载账户…
-          </div>
-        )}
-        <Table variant="secondary">
-          <Table.ScrollContainer className="table-scroll">
-            <Table.Content aria-label="教师账户列表" aria-busy={loading}>
-              <Table.Header>
-                <Table.Column isRowHeader>教师</Table.Column>
-                <Table.Column>角色</Table.Column>
-                <Table.Column>状态</Table.Column>
-                <Table.Column>创建日期</Table.Column>
-                <Table.Column>操作</Table.Column>
-              </Table.Header>
-              <Table.Body
-                items={visibleAccounts}
-                renderEmptyState={() => (
-                  <EmptyState
-                    description={
-                      loading
-                        ? '正在读取账户'
-                        : search || status !== 'all'
-                          ? '没有找到符合条件的账户'
-                          : '还没有教师账户，点击「创建账户」开始'
-                    }
-                  />
-                )}
+    <>
+      <DataTable
+        label="教师账户列表"
+        loading={loading}
+        error={error}
+        onRetry={() => void load()}
+        toolbar={
+          <ListToolbar
+            search={{
+              label: '搜索姓名或登录名',
+              placeholder: '搜索姓名或登录名',
+              value: search,
+              onChange: setSearch,
+            }}
+            filters={
+              <Select
+                aria-label="账户状态"
+                value={status}
+                onChange={(value) => setStatus(String(value ?? 'all'))}
+                className="status-filter"
               >
-                {(account) => (
-                  <Table.Row id={account.id}>
-                    <Table.Cell>
-                      <div className="table-person">
-                        <Avatar size="sm" color="success">
-                          <Avatar.Fallback>{account.displayName.slice(0, 1)}</Avatar.Fallback>
-                        </Avatar>
-                        <div>
-                          <strong>
-                            {account.displayName}
-                            {account.id === user?.id && <span className="self-label">我</span>}
-                          </strong>
-                          <span>@{account.username}</span>
-                        </div>
-                      </div>
-                    </Table.Cell>
-                    <Table.Cell>
-                      {account.roleNames.length ? (
-                        <div className="chip-list">
-                          {account.roleNames.map((name, index) => (
-                            <Chip key={account.roleIds[index]} size="sm" variant="soft">
-                              {name}
-                            </Chip>
-                          ))}
-                        </div>
-                      ) : (
-                        <span className="muted">暂未分配</span>
-                      )}
-                    </Table.Cell>
-                    <Table.Cell>
-                      <span
-                        className={`status-label ${account.status === 'disabled' ? 'is-disabled' : ''}`}
-                      >
-                        <i />
-                        {account.status === 'active' ? '正常' : '已停用'}
-                      </span>
-                    </Table.Cell>
-                    <Table.Cell>
-                      {new Intl.DateTimeFormat('zh-CN').format(new Date(account.createdAt))}
-                    </Table.Cell>
-                    <Table.Cell>
-                      <div className="row-actions">
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          isDisabled={!canManage(account)}
-                          onPress={() => edit(account)}
-                        >
-                          <Pencil size={14} />
-                          编辑
-                        </Button>
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          isDisabled={!canManage(account)}
-                          onPress={() => {
-                            setResetTarget(account);
-                            setResetPasswordValue('');
-                            setFormError(null);
-                          }}
-                        >
-                          <KeyRound size={14} />
-                          重置密码
-                        </Button>
-                        <Button
-                          size="sm"
-                          variant={account.status === 'active' ? 'danger-soft' : 'secondary'}
-                          isDisabled={!canManage(account) || account.id === user?.id}
-                          onPress={() => {
-                            setStatusTarget(account);
-                            setFormError(null);
-                          }}
-                        >
-                          {account.status === 'active' ? '停用账户' : '启用账户'}
-                        </Button>
-                      </div>
-                    </Table.Cell>
-                  </Table.Row>
-                )}
-              </Table.Body>
-            </Table.Content>
-          </Table.ScrollContainer>
-          {totalPages > 1 && (
-            <Table.Footer className="table-pagination">
+                <Select.Trigger>
+                  <Select.Value />
+                  <Select.Indicator />
+                </Select.Trigger>
+                <Select.Popover>
+                  <ListBox>
+                    <ListBox.Item id="all" textValue="全部状态">
+                      全部状态
+                      <ListBox.ItemIndicator />
+                    </ListBox.Item>
+                    <ListBox.Item id="active" textValue="正常">
+                      正常
+                      <ListBox.ItemIndicator />
+                    </ListBox.Item>
+                    <ListBox.Item id="disabled" textValue="已停用">
+                      已停用
+                      <ListBox.ItemIndicator />
+                    </ListBox.Item>
+                  </ListBox>
+                </Select.Popover>
+              </Select>
+            }
+            actions={{
+              create: (
+                <Button onPress={() => edit('new')}>
+                  <Plus size={17} />
+                  创建账户
+                </Button>
+              ),
+            }}
+            summary={<span>共 {accounts.length} 个账户</span>}
+            onSearch={searchAccounts}
+            searchLabel="查询账户"
+            onReset={resetSearch}
+            loading={loading}
+          />
+        }
+        pagination={
+          totalPages > 1 && (
+            <>
               <span>
-                共 {filtered.length} 条 · 第 {currentPage} / {totalPages} 页
+                共 {accounts.length} 条 · 第 {currentPage} / {totalPages} 页
               </span>
               <div className="row-actions">
                 <Button
@@ -409,14 +266,118 @@ export function AccountsPage() {
                   <ChevronRight size={16} />
                 </Button>
               </div>
-            </Table.Footer>
+            </>
+          )
+        }
+        footnote={
+          <>
+            <Users size={16} />
+            账户由管理员统一创建；停用账户会立即撤销其登录会话。
+          </>
+        }
+      >
+        <Table.Header>
+          <Table.Column isRowHeader>教师</Table.Column>
+          <Table.Column>角色</Table.Column>
+          <Table.Column>状态</Table.Column>
+          <Table.Column>创建日期</Table.Column>
+          <Table.Column>操作</Table.Column>
+        </Table.Header>
+        <Table.Body
+          items={visibleAccounts}
+          renderEmptyState={() => (
+            <EmptyState
+              description={
+                loading
+                  ? '正在读取账户'
+                  : accountList.submittedPath !== '/accounts'
+                    ? '没有找到符合条件的账户'
+                    : '还没有教师账户，点击「创建账户」开始'
+              }
+            />
           )}
-        </Table>
-        <div className="table-footnote">
-          <Users size={16} />
-          账户由管理员统一创建；停用账户会立即撤销其登录会话。
-        </div>
-      </section>
+        >
+          {(account) => (
+            <Table.Row id={account.id}>
+              <Table.Cell>
+                <div className="table-person">
+                  <Avatar size="sm" color="success">
+                    <Avatar.Fallback>{account.displayName.slice(0, 1)}</Avatar.Fallback>
+                  </Avatar>
+                  <div>
+                    <strong>
+                      {account.displayName}
+                      {account.id === user?.id && <span className="self-label">我</span>}
+                    </strong>
+                    <span>@{account.username}</span>
+                  </div>
+                </div>
+              </Table.Cell>
+              <Table.Cell>
+                {account.roleNames.length ? (
+                  <div className="chip-list">
+                    {account.roleNames.map((name, index) => (
+                      <Chip key={account.roleIds[index]} size="sm" variant="soft">
+                        {name}
+                      </Chip>
+                    ))}
+                  </div>
+                ) : (
+                  <span className="muted">暂未分配</span>
+                )}
+              </Table.Cell>
+              <Table.Cell>
+                <span
+                  className={`status-label ${account.status === 'disabled' ? 'is-disabled' : ''}`}
+                >
+                  <i />
+                  {account.status === 'active' ? '正常' : '已停用'}
+                </span>
+              </Table.Cell>
+              <Table.Cell>
+                {new Intl.DateTimeFormat('zh-CN').format(new Date(account.createdAt))}
+              </Table.Cell>
+              <Table.Cell>
+                <div className="row-actions">
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    isDisabled={!canManage(account)}
+                    onPress={() => edit(account)}
+                  >
+                    <Pencil size={14} />
+                    编辑
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    isDisabled={!canManage(account)}
+                    onPress={() => {
+                      setResetTarget(account);
+                      setResetPasswordValue('');
+                      setFormError(null);
+                    }}
+                  >
+                    <KeyRound size={14} />
+                    重置密码
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant={account.status === 'active' ? 'danger-soft' : 'secondary'}
+                    isDisabled={!canManage(account) || account.id === user?.id}
+                    onPress={() => {
+                      setStatusTarget(account);
+                      setFormError(null);
+                    }}
+                  >
+                    {account.status === 'active' ? '停用账户' : '启用账户'}
+                  </Button>
+                </div>
+              </Table.Cell>
+            </Table.Row>
+          )}
+        </Table.Body>
+      </DataTable>
 
       <AppModal
         title={editing === 'new' ? '创建教师账户' : '编辑账户'}
@@ -633,6 +594,6 @@ export function AccountsPage() {
           </Button>
         </div>
       </AppModal>
-    </div>
+    </>
   );
 }
