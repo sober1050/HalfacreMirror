@@ -2,13 +2,15 @@
 
 [返回文档导航](../README.md) · [组件目录](README.md)
 
+## 职责与边界
+
 `useRemoteList<T>` 为返回 JSON 数组的读取接口管理首次加载、已提交查询、刷新、错误、取消和迟到响应。输入草稿、筛选控件、页码、编辑弹窗及写请求属于调用页面。
 
 源码：[`hooks/useRemoteList.ts`](../../apps/web/src/hooks/useRemoteList.ts)。依赖：[`request`、`errorMessage`](session-http.md)。实际消费者：AccountsPage、RolesPage、AuthorizationPage、ClassesPage、ClassStudents、AttendancePage，源码链接见[组件目录](README.md)。
 
 不适用于单对象详情、服务端分页信封、需要流式响应的接口或写入队列。点名详情使用自己的对象读取生命周期，见[出勤点名模块](../modules/attendance.md)。
 
-## 参数和返回值
+## 公开接口
 
 ```ts
 useRemoteList<T>(initialPath: string)
@@ -28,17 +30,7 @@ useRemoteList<T>(initialPath: string)
 
 `search` 与 `reload` 在 Hook 未挂载/已卸载时直接返回。它们内部捕获读取失败并设置 `error`，一般不会用 Promise rejection 通知请求失败；调用者通过返回状态呈现结果。
 
-## 查询生命周期
-
-1. 挂载后设置 active 并调用 `reload()`。开发模式 React StrictMode 可能触发 effect 的重建，清理会取消前一次读取。
-2. 新读取先取消旧 AbortController，创建新的 controller，递增 generation，捕获本次 path，然后清 error 并设置 loading。
-3. 响应仅在“仍挂载、未取消、generation 一致、提交路径未变”全部成立时更新状态。
-4. 有效成功替换 `items` 并置 `hasLoaded=true`；有效失败保存 `errorMessage(cause)`。过时或取消的失败不显示错误。
-5. 有效请求结束后关闭 loading。卸载会置 inactive、递增 generation 并取消当前读取。
-
-`initialPath` 只初始化首次挂载的 ref 和 state。父组件变更参数时，使用 `search(newPath)` 明确提交，或让持有 Hook 的子组件按资源身份重挂载。例如班级页实际使用 `<ClassStudents key={selected.id} ... />`，避免上一个班级的查询草稿和表单留到新班级。
-
-## 可理解的调用示例
+## 使用示例
 
 以下为概念示例，未经独立执行；假定文件位于 `apps/web/src/pages/`。它演示“编辑草稿不查询、提交才查询、保存后刷新”的读取部分，实际完整列表见 [`ClassesPage.tsx`](../../apps/web/src/pages/ClassesPage.tsx)。
 
@@ -88,12 +80,48 @@ export function ClassPickerExample() {
 }
 ```
 
-## 修改、失败与数据归属
+## 状态与副作用
+
+### 查询生命周期
+
+1. 挂载后设置 active 并调用 `reload()`。开发模式 React StrictMode 可能触发 effect 的重建，清理会取消前一次读取。
+2. 新读取先取消旧 AbortController，创建新的 controller，递增 generation，捕获本次 path，然后清 error 并设置 loading。
+3. 响应仅在“仍挂载、未取消、generation 一致、提交路径未变”全部成立时更新状态。
+4. 有效成功替换 `items` 并置 `hasLoaded=true`；有效失败保存 `errorMessage(cause)`。过时或取消的失败不显示错误。
+5. 有效请求结束后关闭 loading。卸载会置 inactive、递增 generation 并取消当前读取。
+
+`initialPath` 只初始化首次挂载的 ref 和 state。父组件变更参数时，使用 `search(newPath)` 明确提交，或让持有 Hook 的子组件按资源身份重挂载。例如班级页实际使用 `<ClassStudents key={selected.id} ... />`，避免上一个班级的查询草稿和表单留到新班级。
+
+### 修改、失败与数据归属
 
 写请求成功后可以 `await list.reload()` 保留当前已提交查询。若创建/重命名后必须显示被旧查询排除的对象，应像 `ClassesPage` 一样清除输入草稿，再 `search('/classes')`。Hook 不决定该产品行为，也不自动回到第一页。
 
 它不提供 `setItems`、乐观更新、共享缓存或页面写入锁。写请求完成后的 toast、关闭弹窗和其他列表刷新，仍需由页面确认自己仍挂载且属于原资源。会话 generation 也不会代替这种业务响应保护，见[会话与 HTTP](session-http.md)。
 
-## 修改检查
+## 真实消费者
 
-运行 Web 类型检查，并验证首次成功/失败、失败后重试、同一查询重复提交、旧请求晚于新请求、切班/卸载中取消。现有行为测试见 [`workspace.spec.ts`](../../tests/browser/workspace.spec.ts) 的迟到查询、[`classes.spec.ts`](../../tests/browser/classes.spec.ts) 的切班响应和重试，以及 [`attendance.spec.ts`](../../tests/browser/attendance.spec.ts)。确认草稿变化没有请求、清空输入没有隐式提交、reset 的行为由调用页面清晰定义。
+- [`AccountsPage.tsx`](../../apps/web/src/pages/AccountsPage.tsx)、[`RolesPage.tsx`](../../apps/web/src/pages/RolesPage.tsx) 持有搜索草稿，仅提交后调用 search。
+- [`AuthorizationPage.tsx`](../../apps/web/src/pages/AuthorizationPage.tsx) 同时读取角色和菜单，并独立持有授权草稿。
+- [`ClassesPage.tsx`](../../apps/web/src/pages/ClassesPage.tsx) 与 [`ClassStudents.tsx`](../../apps/web/src/pages/ClassStudents.tsx) 按班级隔离查询和表单。
+- [`AttendancePage.tsx`](../../apps/web/src/pages/AttendancePage.tsx) 使用它读取可点名班级及历史数组；单对象详情不使用本 Hook。
+
+## 验证方式
+
+[`workspace.spec.ts`](../../tests/browser/workspace.spec.ts) 检查提交查询与迟到结果，[`classes.spec.ts`](../../tests/browser/classes.spec.ts) 检查切班读取与失败重试；点名消费者另见 [`attendance.spec.ts`](../../tests/browser/attendance.spec.ts)。以下覆盖查询提交路径。
+
+按受影响的消费者执行以下命令；浏览器用例验证实际消费流程，不是各组件的独立单元测试。
+
+```bash
+pnpm --filter @halfacre/web typecheck
+pnpm --filter @halfacre/web build
+PLAYWRIGHT_CHANNEL=chrome pnpm exec playwright test tests/browser/workspace.spec.ts
+```
+
+浏览器验收需要已启动的应用、对应数据库和有效管理员凭据；连续登录可能受限流影响。具体准备、分批执行及跳过项报告见[测试指南](../development/testing.md)。文中概念示例未经独立执行。
+
+## 维护清单
+
+1. 验证首次成功/失败、失败后重试、重复提交相同查询以及旧响应晚于新响应。
+2. 资源改变时显式 search 或 key 重挂载，保留 abort/generation/active/path 四项有效性条件。
+3. 确认草稿变化、清空输入与实际提交仍分离；reset 与保存后的查询策略由业务决定。
+4. 保留失败时的旧 items 与 hasLoaded 语义；需要改变返回形状时同步所有消费者。

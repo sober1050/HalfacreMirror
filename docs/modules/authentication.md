@@ -2,13 +2,42 @@
 
 [文档首页](../README.md) · [模块目录](README.md) · [后端授权](../backend/authorization.md)
 
-## 职责与真实入口
+## 职责与边界
+
+本模块建立和撤销服务器会话，确认账户状态，并把当前角色、菜单和权限提供给浏览器。凭据验证与 Cookie 由服务端负责，浏览器会话状态只用于展示和调用；业务资源的归属仍由各 API 校验。当前没有公开注册、OAuth 或 refresh token 接口。
+
+## 代码入口
+
+### 职责与真实入口
 
 服务端 [app.ts](../../apps/api/src/app.ts) 拥有登录、Cookie 和会话写入流程；[store.ts](../../apps/api/src/store.ts) 的 `authenticate` / `userForAccount` 从数据库确认会话、账户状态、角色与当前权限；[password.ts](../../apps/api/src/password.ts) 只负责密码和 token 摘要。
 
 Web 的 [LoginPage](../../apps/web/src/LoginPage.tsx) 提交凭据；[SessionProvider](../../apps/web/src/session.tsx) 拥有浏览器中的 `user/loading/error`；[AppShell](../../apps/web/src/framework/AppShell.tsx) 内的 `ChangePassword` 和 `logout` 消费改密/退出接口。没有自助注册或找回密码接口，忘记密码由有账户管理权限者重置。
 
-## API 与校验
+## 业务规则与流程
+
+### 服务端会话生命周期
+
+1. 登录进入数据库事务，取得 `lockSecurity` 全局事务锁后读取账户。未知账户也执行固定 dummy 摘要校验，避免直接跳过密码派生。
+2. 密码不匹配、账户不存在或被停用，统一返回 `401 INVALID_CREDENTIALS`。
+3. 成功时生成 32 随机字节的十六进制 token；数据库 `sessions.token_hash` 仅保存其 SHA-256。删除已过期会话及当前浏览器提交的旧 token，再插入新会话。
+4. Cookie 名为 `hm_session`，`HttpOnly`、`SameSite=Strict`、`Path=/`，生产环境额外设置 `Secure`；有效期为 12 小时。服务器同时检查 `expires_at`，没有滑动续期或 refresh token 流程。
+5. 后续请求只接受 64 位小写十六进制 Cookie，摘要后查询未到期会话，并重新计算启用账户的角色/菜单/权限。权限不固化在 Cookie 中。
+6. 退出只删除请求 token 对应的一条会话；改密和管理员重置密码删除该账户的全部会话。停用也删除全部会话，重新启用不会恢复旧登录。
+
+密码摘要格式是 `scrypt:<salt>:<hash>`，salt 为 16 随机字节，派生长度为 64 字节；校验使用 `timingSafeEqual`。不能将其改写成“前端加密后保存”或 JWT。
+
+### Web 请求与会话状态
+
+[request](../../apps/web/src/api.ts) 使用同源凭据、JSON body 和写请求安全头，网络异常包装为 `RequestError`。非登录接口收到属于当前 `sessionGeneration` 的 `401` 时触发 `session-expired`；旧代请求的 `401` 不清除新登录。
+
+`SessionProvider` 的 `revision` 防止旧 `/auth/me` 响应覆盖新登录、退出或后发刷新；首次挂载及窗口 focus 都触发刷新。`authenticate` 和 `clear` 同时推进客户端会话代数。这个代数只约束失效事件，`request<T>` 不会自动屏蔽所有旧的成功响应；业务页面仍需自己的取消、代数或卸载保护。
+
+登录成功写入 SessionProvider，再由路由从 `/login` 转到 `/`。改密成功和退出成功调用 `clear()`。`Application` 在首次连接失败时展示重试页；已有会话刷新遇到非 401 错误时保留用户并显示连接提示。
+
+## 数据与接口
+
+### API 与校验
 
 下面的写接口都经过公共来源检查，即使登录或退出不要求有效会话，也不能省略可信 `Origin` 和 `X-Requested-With`。
 
@@ -26,35 +55,43 @@ Web 的 [LoginPage](../../apps/web/src/LoginPage.tsx) 提交凭据；[SessionPro
 - 这些认证 body 使用 `z.object`，未知字段会从解析结果移除；不能描述为拒绝所有未知字段。
 - `SessionUser` 的完整字段见 [工作台](workspace.md#api-与数据输入)。密码摘要与服务器 token 摘要均不返回。
 
-## 服务端会话生命周期
+## 权限与异常
 
-1. 登录进入数据库事务，取得 `lockSecurity` 全局事务锁后读取账户。未知账户也执行固定 dummy 摘要校验，避免直接跳过密码派生。
-2. 密码不匹配、账户不存在或被停用，统一返回 `401 INVALID_CREDENTIALS`。
-3. 成功时生成 32 随机字节的十六进制 token；数据库 `sessions.token_hash` 仅保存其 SHA-256。删除已过期会话及当前浏览器提交的旧 token，再插入新会话。
-4. Cookie 名为 `hm_session`，`HttpOnly`、`SameSite=Strict`、`Path=/`，生产环境额外设置 `Secure`；有效期为 12 小时。服务器同时检查 `expires_at`，没有滑动续期或 refresh token 流程。
-5. 后续请求只接受 64 位小写十六进制 Cookie，摘要后查询未到期会话，并重新计算启用账户的角色/菜单/权限。权限不固化在 Cookie 中。
-6. 退出只删除请求 token 对应的一条会话；改密和管理员重置密码删除该账户的全部会话。停用也删除全部会话，重新启用不会恢复旧登录。
-
-密码摘要格式是 `scrypt:<salt>:<hash>`，salt 为 16 随机字节，派生长度为 64 字节；校验使用 `timingSafeEqual`。不能将其改写成“前端加密后保存”或 JWT。
-
-## 改密、事务和错误
+### 改密、事务和错误
 
 改密先认证，再计算新密码摘要，随后通过 `mutate` 取得锁并重新认证，在事务中验证旧密码、更新摘要、删除所有会话。旧密码错误返回 `400 WRONG_PASSWORD`，事务不提交。锁和撤权竞态详见 [后端授权](../backend/authorization.md)。
 
 公共错误还包括 `400 INVALID_INPUT`、`403 FORBIDDEN`（来源检查）、`401 UNAUTHENTICATED`、`429 RATE_LIMITED`。退出不检查账户状态，因此即使 token 过期也可以清 Cookie；它直接删除会话，不使用 `mutate` 的全局锁。
 
-## Web 请求与会话状态
+## 使用与扩展
 
-[request](../../apps/web/src/api.ts) 使用同源凭据、JSON body 和写请求安全头，网络异常包装为 `RequestError`。非登录接口收到属于当前 `sessionGeneration` 的 `401` 时触发 `session-expired`；旧代请求的 `401` 不清除新登录。
-
-`SessionProvider` 的 `revision` 防止旧 `/auth/me` 响应覆盖新登录、退出或后发刷新；首次挂载及窗口 focus 都触发刷新。`authenticate` 和 `clear` 同时推进客户端会话代数。这个代数只约束失效事件，`request<T>` 不会自动屏蔽所有旧的成功响应；业务页面仍需自己的取消、代数或卸载保护。
-
-登录成功写入 SessionProvider，再由路由从 `/login` 转到 `/`。改密成功和退出成功调用 `clear()`。`Application` 在首次连接失败时展示重试页；已有会话刷新遇到非 401 错误时保留用户并显示连接提示。
-
-## 扩展与已有测试
+### 扩展与已有测试
 
 改变有效期、Cookie 或密码策略时，同时检查 `app.ts`、`password.ts`、共享 schema、`LoginPage`、`AppShell.ChangePassword`、账户重置密码和 seed；不要仅修改表单的输入限制。
 
+页面通过 `useSession` 消费会话，通过 `request` 发起 JSON 请求；登录、改密和退出的完整实际调用分别见 `LoginPage` 与 `AppShell`。新业务读取的资源 key、AbortController 和写回调保护由调用页面承担，不能用 SessionProvider 的代数替代。
+
+### 成功接入与边界场景
+
+以下为说明性调用流程，不是独立可执行示例；HTTP 写入沿用本页的会话、权限和来源检查要求。
+
+| 场景     | 真实调用与结果                                                                                                                                                                                                                             |
+| -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 成功登录 | `LoginPage` 使用 `request('/auth/login', { method: 'POST', body: { username, password } })` 提交有效凭据，底层调用 `POST /api/auth/login`。收到 `200 SessionUser` 后才调用 `authenticate(user)`，浏览器保留服务端 Cookie，路由进入工作台。 |
+| 密码错误 | 相同接口收到错误密码时返回 `401 INVALID_CREDENTIALS`，`request` 抛出 `RequestError`，登录页保留错误提示。调用者不把错误体传给 `authenticate`，也不将登录失败当作新会话建立。                                                               |
+
+## 验证方式
+
 [password.test.ts](../../apps/api/test/password.test.ts) 检查随机 salt、Unicode 密码与校验；[integration.test.ts](../../apps/api/test/integration.test.ts) 包含同源写保护、Cookie、退出/停用、改密/重置后所有会话撤销、过期会话与登录限流；[workspace.spec.ts](../../tests/browser/workspace.spec.ts) 包含真实浏览器登录/退出与框架导航。这是已读测试的覆盖说明，执行要求见 [测试指南](../development/testing.md)。
+
+命令：`pnpm --filter @halfacre/api test` 执行密码与认证测试；`PLAYWRIGHT_CHANNEL=chrome pnpm exec playwright test tests/browser/workspace.spec.ts` 执行浏览器登录/退出流程。运行数据库用例前，按[测试指南](../development/testing.md)设置名称以 `_test` 结尾的专用 `TEST_DATABASE_URL`；该组测试会清表，未配置会跳过。浏览器用例需要已启动服务和有效测试凭据。
+
+现有 API 用例不覆盖每一种浏览器焦点刷新与旧成功响应交错时序；此类客户端变更应单独补充针对性验证。
+
+## 维护清单
+
+- 会话规则变更同步 `app.ts`、`store.ts`、`password.ts`、SessionProvider、request 与受影响页面的失效/重试行为。
+- 密码字段或策略变更同步共享 schema、登录/改密/重置表单、账户创建和 seed；保留密码不 trim 的既有语义。
+- Cookie、时间、错误码、撤销范围或权限刷新变化同步本页、[后端授权](../backend/authorization.md)及认证集成测试。
 
 [返回模块目录](README.md) · [返回文档首页](../README.md) · [账户管理](accounts.md)

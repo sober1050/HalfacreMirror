@@ -25,6 +25,328 @@ async function fixture(t, additions = {}) {
   return root;
 }
 
+const moduleSections = [
+  '职责与边界',
+  '代码入口',
+  '业务规则与流程',
+  '数据与接口',
+  '权限与异常',
+  '使用与扩展',
+  '验证方式',
+  '维护清单',
+];
+const capabilitySections = [
+  '职责与边界',
+  '公开接口',
+  '使用示例',
+  '状态与副作用',
+  '真实消费者',
+  '验证方式',
+  '维护清单',
+];
+
+function standardBody(sections, { links, body = '这里说明该节的实际行为。' } = {}) {
+  return [
+    '# 功能说明',
+    '',
+    links ??
+      '[文档入口](../README.md) · [分类目录](README.md) · [源码](../../src/feature.ts) · [测试](../../tests/feature.test.ts)',
+    '',
+    ...sections.flatMap((title) => [`## ${title}`, '', body, '']),
+  ].join('\n');
+}
+
+async function standardFixture(t, category, body, additions = {}) {
+  return fixture(t, {
+    'docs/README.md': `# 文档\n\n[普通文档](module.md) · [分类目录](${category}/README.md)\n`,
+    [`docs/${category}/README.md`]: '# 分类目录\n\n[功能](feature.md)\n',
+    [`docs/${category}/feature.md`]: body,
+    'src/feature.ts': 'export const feature = true;\n',
+    'tests/feature.test.ts': 'import { test } from "node:test";\n',
+    ...additions,
+  });
+}
+
+test('a new module document requires all eight top-level H2 sections', async (t) => {
+  const root = await standardFixture(t, 'modules', standardBody([]));
+  const result = await checkDocumentation(root, { sourceRoots: ['src'] });
+  const missing = result.errors.filter((issue) => issue.code === 'required-section');
+  assert.equal(missing.length, 8);
+  for (const title of moduleSections) {
+    assert.ok(
+      missing.some(
+        (issue) => issue.file === 'docs/modules/feature.md' && issue.message.includes(title),
+      ),
+    );
+  }
+});
+
+test('required sections reject duplicate H2s and report the duplicate heading line', async (t) => {
+  const body = `${standardBody(moduleSections)}\n## 验证方式\n\n重复说明。\n`;
+  const root = await standardFixture(t, 'modules', body);
+  const result = await checkDocumentation(root, { sourceRoots: ['src'] });
+  const duplicates = result.errors.filter((issue) => issue.code === 'duplicate-section');
+  assert.equal(duplicates.length, 1);
+  assert.match(duplicates[0].message, /验证方式/);
+  assert.equal(duplicates[0].line, body.split('\n').lastIndexOf('## 验证方式') + 1);
+});
+
+for (const [name, empty] of [
+  ['blank body', '   '],
+  ['HTML comments', '<!-- 留待补充 -->\n\n<!-- 第二个注释 -->'],
+  ['empty fenced code', '```ts\n \n```'],
+  ['header-only table', '| 字段 | 说明 |\n| --- | --- |'],
+  ['empty table row', '| 字段 | 说明 |\n| --- | --- |\n| | |'],
+  ['subheading-only body', '### 只有子标题'],
+]) {
+  test(`required sections need substance: ${name}`, async (t) => {
+    const body = standardBody(capabilitySections).replace(
+      '## 公开接口\n\n这里说明该节的实际行为。',
+      `## 公开接口\n\n${empty}`,
+    );
+    const root = await standardFixture(t, 'components', body);
+    const result = await checkDocumentation(root, { sourceRoots: ['src'] });
+    const emptySections = result.errors.filter((issue) => issue.code === 'empty-section');
+    assert.equal(emptySections.length, 1);
+    assert.match(emptySections[0].message, /公开接口/);
+  });
+}
+
+for (const [name, fake] of [
+  ['H3', '### 公开接口'],
+  ['blockquote', '> ## 公开接口'],
+  ['list item', '- ## 公开接口'],
+]) {
+  test(`required H2s cannot be replaced by ${name} headings`, async (t) => {
+    const body = standardBody(capabilitySections).replace('## 公开接口', fake);
+    const root = await standardFixture(t, 'backend', body);
+    const result = await checkDocumentation(root, { sourceRoots: ['src'] });
+    const missing = result.errors.filter((issue) => issue.code === 'required-section');
+    assert.equal(missing.length, 1);
+    assert.match(missing[0].message, /公开接口/);
+  });
+}
+
+test('capability documents reject template tokens even inside code fences', async (t) => {
+  const body = `${standardBody(capabilitySections)}\n\`\`\`ts\nconst name = '{{DOC_TITLE}}';\n\`\`\`\n`;
+  const root = await standardFixture(t, 'components', body);
+  const result = await checkDocumentation(root, { sourceRoots: ['src'] });
+  const tokens = result.errors.filter((issue) => issue.code === 'template-token');
+  assert.equal(tokens.length, 1);
+  assert.equal(
+    tokens[0].line,
+    body.split('\n').findIndex((line) => line.includes('{{DOC_TITLE}}')) + 1,
+  );
+});
+
+for (const [name, links, expected, message] of [
+  [
+    'documentation index',
+    '[分类](README.md) [源码](../../src/feature.ts) [测试](../../tests/feature.test.ts)',
+    'required-navigation',
+    'docs/README.md',
+  ],
+  [
+    'category index',
+    '[入口](../README.md) [源码](../../src/feature.ts) [测试](../../tests/feature.test.ts)',
+    'required-navigation',
+    'docs/modules/README.md',
+  ],
+  [
+    'source evidence',
+    '[入口](../README.md) [分类](README.md) [测试](../../tests/feature.test.ts)',
+    'required-source',
+    '源码',
+  ],
+  [
+    'test evidence',
+    '[入口](../README.md) [分类](README.md) [源码](../../src/feature.ts)',
+    'required-test',
+    '测试',
+  ],
+]) {
+  test(`standard documents require a direct ${name} link`, async (t) => {
+    const root = await standardFixture(t, 'modules', standardBody(moduleSections, { links }));
+    const result = await checkDocumentation(root, { sourceRoots: ['src'] });
+    const issues = result.errors.filter((issue) => issue.code === expected);
+    assert.equal(issues.length, 1);
+    assert.ok(issues[0].message.includes(message));
+  });
+}
+
+for (const [name, links] of [
+  [
+    'images',
+    '![入口](../README.md) ![分类](README.md) ![源码](../../src/feature.ts) ![测试](../../tests/feature.test.ts)',
+  ],
+  [
+    'unused references',
+    '[入口]: ../README.md\n[分类]: README.md\n[源码]: ../../src/feature.ts\n[测试]: ../../tests/feature.test.ts',
+  ],
+  [
+    'HTML comments',
+    '<!-- [入口](../README.md) [分类](README.md) [源码](../../src/feature.ts) [测试](../../tests/feature.test.ts) -->',
+  ],
+  [
+    'fenced code',
+    '```md\n[入口](../README.md) [分类](README.md) [源码](../../src/feature.ts) [测试](../../tests/feature.test.ts)\n```',
+  ],
+]) {
+  test(`standard document evidence cannot come from ${name}`, async (t) => {
+    const root = await standardFixture(
+      t,
+      'components',
+      standardBody(capabilitySections, { links }),
+    );
+    const result = await checkDocumentation(root, { sourceRoots: ['src'] });
+    assert.equal(result.errors.filter((issue) => issue.code === 'required-navigation').length, 2);
+    assert.equal(result.errors.filter((issue) => issue.code === 'required-source').length, 1);
+    assert.equal(result.errors.filter((issue) => issue.code === 'required-test').length, 1);
+  });
+}
+
+test('source evidence must belong to configured roots, and test evidence must be an existing test file', async (t) => {
+  const links =
+    '[入口](../README.md) [分类](README.md) [错位置源码](../../outside.ts) [普通文件](../../tests/helper.ts) [不存在测试](../../tests/missing.spec.mjs)';
+  const root = await standardFixture(t, 'backend', standardBody(capabilitySections, { links }), {
+    'outside.ts': 'export const outside = true;\n',
+    'tests/helper.ts': 'export const helper = true;\n',
+  });
+  const result = await checkDocumentation(root, { sourceRoots: ['src'] });
+  assert.ok(result.errors.some((issue) => issue.code === 'required-source'));
+  assert.ok(result.errors.some((issue) => issue.code === 'required-test'));
+  assert.ok(result.errors.some((issue) => issue.code === 'missing-target'));
+});
+
+for (const [category, sections] of [
+  ['modules', moduleSections],
+  ['components', capabilitySections],
+  ['backend', capabilitySections],
+]) {
+  test(`complete ${category} documentation passes with used references and additional sections`, async (t) => {
+    const links =
+      '[入口][index] [分类][category] [源码][source] [测试][test]\n\n[index]: ../README.md\n[category]: README.md\n[source]: ../../src/feature.ts\n[test]: ../../tests/feature.test.ts';
+    const body = `${standardBody(sections, { links, body: '### 细节\n\n真实说明。' })}\n## 其他内容\n\n| 项目 | 行为 |\n| --- | --- |\n| 示例 | 实际数据 |\n`;
+    const root = await standardFixture(t, category, body);
+    assert.deepEqual((await checkDocumentation(root, { sourceRoots: ['src'] })).errors, []);
+  });
+}
+
+test('templates and category README indexes are exempt from capability sections and tokens', async (t) => {
+  const root = await fixture(t, {
+    'docs/README.md':
+      '# 文档\n\n[普通文档](module.md) [模板](templates/module.md) [分类](modules/README.md)\n',
+    'docs/templates/module.md': '# {{DOC_TITLE}}\n\n{{DOC_BODY}}\n',
+    'docs/modules/README.md': '# 分类\n\n{{DOC_INDEX_NOTE}}\n',
+  });
+  assert.deepEqual((await checkDocumentation(root, { sourceRoots: [] })).errors, []);
+});
+
+async function promoteTemplate(t, template, category, filename, values) {
+  const path = fileURLToPath(new URL(`../docs/templates/${template}.md`, import.meta.url));
+  const ast = await parsers.markdown.parse(await readFile(path, 'utf8'));
+  const blocks = ast.children.filter((node) => node.type === 'code' && node.lang === 'markdown');
+  assert.equal(blocks.length, 1, `${template} must provide one copyable Markdown template`);
+  const used = new Set();
+  const promoted = blocks[0].value.replace(/\{\{(DOC_[A-Z_]+)\}\}/g, (_, token) => {
+    assert.ok(Object.hasOwn(values, token), `Provide an explicit fixture value for ${token}`);
+    used.add(token);
+    return values[token];
+  });
+  assert.deepEqual(
+    [...used].sort(),
+    Object.keys(values).sort(),
+    'Keep fixture values aligned with actual template tokens',
+  );
+  assert.doesNotMatch(promoted, /\{\{DOC_/);
+  const root = await fixture(t, {
+    'docs/README.md': `# 文档\n\n[普通文档](module.md) [分类](${category}/README.md)\n`,
+    [`docs/${category}/README.md`]: `# 分类目录\n\n[新文档](${filename})\n`,
+    [`docs/${category}/${filename}`]: promoted,
+    'src/thing.ts':
+      'export function normalizeName(value: string): string { return value.trim(); }\n',
+    'tests/thing.test.ts':
+      'import { test } from "node:test";\nimport assert from "node:assert/strict";\nimport { normalizeName } from "../src/thing.ts";\ntest("trims names", () => assert.equal(normalizeName(" 小明 "), "小明"));\n',
+  });
+  // This proves template-to-checker compatibility, not the business semantics of a filled page.
+  assert.deepEqual((await checkDocumentation(root, { sourceRoots: ['src'] })).errors, []);
+}
+
+test('the actual module template can be filled and promoted into a checked module document', async (t) => {
+  await promoteTemplate(t, 'module', 'modules', 'new-feature.md', {
+    DOC_MODULE_NAME: '姓名整理模块',
+    DOC_USERS_AND_PURPOSE: '调用方提供姓名字符串，模块删除首尾空白并返回结果。',
+    DOC_OWNERSHIP_AND_EXCLUSIONS: '调用方持有原值；模块不读写账户、班级或数据库。',
+    DOC_CONTRACT_SOURCE: 'src/thing.ts',
+    DOC_CONTRACT_ROLE: '通过函数参数和返回类型约定字符串输入输出。',
+    DOC_WEB_SOURCE: 'src/thing.ts',
+    DOC_WEB_ROLE: '本测试夹具仅提供纯函数，尚无页面消费者。',
+    DOC_SERVER_SOURCE: 'src/thing.ts',
+    DOC_SERVER_ROLE: '本测试夹具未接入服务端，源码链接仍指向实际函数。',
+    DOC_FLOW_START: '调用方传入需要整理的姓名字符串。',
+    DOC_FLOW_WRITE_AND_READ: '函数调用 trim() 得到去除首尾空白的新字符串。',
+    DOC_FLOW_COMPLETE: '函数返回字符串，由调用方决定是否保存。',
+    DOC_INVARIANTS_STATES_AND_RETRY: '原字符串不变，无持久状态，重复调用结果一致。',
+    DOC_MODEL_FIELDS_DEFAULTS_CONSTRAINTS_AND_DELETION:
+      'value 为必传字符串，返回值为字符串；没有默认值或删除操作。',
+    DOC_METHOD_AND_ROUTE: '无 HTTP 路由；调用 normalizeName(value)',
+    DOC_PERMISSION: '不涉及账户权限',
+    DOC_INPUT: 'value: string',
+    DOC_OUTPUT: '去除首尾空白的 string',
+    DOC_QUERY_SORT_AND_PAGINATION: '不提供列表查询、排序或分页。',
+    DOC_AUTHENTICATION_OWNERSHIP_AND_VISIBILITY: '该纯函数不读取会话，调用方负责业务资源访问权限。',
+    DOC_FAILURE_CASE: '从 JavaScript 传入非字符串',
+    DOC_ERROR_CONTRACT: '可能抛出 TypeError，不转换为业务错误码',
+    DOC_RECOVERY: '调用方先校验类型，修正输入后重试；无数据写入',
+    DOC_SUCCESS_EXAMPLE_WITH_CONTEXT:
+      '导入 normalizeName 后，调用 normalizeName(" 小明 ") 得到 "小明"。',
+    DOC_FAILURE_OR_BOUNDARY_EXAMPLE: '仅空白字符串返回空字符串，必填姓名规则由调用方另行校验。',
+    DOC_EXTENSION_POINTS_AND_COMPATIBILITY:
+      '扩展校验前先检查是否会改变现有调用方依赖的空字符串行为。',
+    DOC_TEST_FILE: 'tests/thing.test.ts',
+    DOC_TEST_COMMAND: 'node --test tests/thing.test.ts',
+    DOC_TEST_COVERAGE_AND_LIMITS: '夹具测试断言删除首尾空白，不覆盖页面交互或权限。',
+    DOC_TEST_ENVIRONMENT_CLEANUP_AND_EXAMPLE_STATUS:
+      '测试文件置于临时目录，测试结束删除；本晋升测试只执行结构检查，不执行夹具业务测试。',
+    DOC_CONTRACT_AND_CONSUMER_UPDATES: '修改参数或返回值时同步调用说明。',
+    DOC_SCHEMA_MIGRATION_AND_DATA_UPDATES: '当前无数据库；若增加持久化，应补充数据迁移说明。',
+    DOC_UI_PERMISSION_AND_STATE_UPDATES: '若接入页面，补充其状态和权限责任。',
+    DOC_TEST_DOCUMENTATION_AND_INDEX_UPDATES: '更新测试并将本页登记到模块目录。',
+  });
+});
+
+test('the actual capability template can be filled and promoted into a checked capability document', async (t) => {
+  await promoteTemplate(t, 'capability', 'components', 'new-capability.md', {
+    DOC_CAPABILITY_NAME: '姓名整理函数',
+    DOC_PURPOSE_OWNERSHIP_AND_LIMITS: 'normalizeName 只删除字符串首尾空白，不校验姓名是否合法。',
+    DOC_SOURCE_FILE: 'src/thing.ts',
+    DOC_PUBLIC_SYMBOL: 'normalizeName(value)',
+    DOC_TYPE: '(value: string) => string',
+    DOC_REQUIRED_OR_DEFAULT: 'value 必填，无默认值',
+    DOC_INTERFACE_BEHAVIOR: '返回去除首尾空白的新字符串；调用者保证输入为字符串。',
+    DOC_MINIMAL_EXAMPLE_IMPORTS_CONTEXT_AND_RESULT:
+      '从 src/thing.ts 导入 normalizeName，normalizeName(" 小明 ") 返回 "小明"。',
+    DOC_EXAMPLE_VERIFICATION_LEVEL_AND_EVIDENCE:
+      '对应断言写在下方链接的夹具测试文件；本晋升测试只验证文档结构。',
+    DOC_STATE_OWNER_LIFECYCLE_AND_SIDE_EFFECTS:
+      '函数无状态和外部副作用，输入与返回值由调用方持有。',
+    DOC_LOADING_FAILURE_CANCEL_RETRY_AND_CLEANUP:
+      '同步完成，没有加载、取消或资源清理；输入类型错误由调用方修正。',
+    DOC_RESOURCE_OR_ACCOUNT_SWITCH_BOUNDARY: '函数不持有资源或账户标识，切换资源不影响返回规则。',
+    DOC_CONSUMER_NAME: '姓名整理测试',
+    DOC_CONSUMER_SOURCE: 'tests/thing.test.ts',
+    DOC_CONSUMER_RESPONSIBILITY: '调用真实函数并断言返回值，不代替页面接入验证。',
+    DOC_TEST_FILE: 'tests/thing.test.ts',
+    DOC_TEST_COMMAND: 'node --test tests/thing.test.ts',
+    DOC_TEST_COVERAGE_AND_LIMITS: '夹具包含首尾空白断言；没有页面、数据库或网络覆盖。',
+    DOC_TEST_ENVIRONMENT_AND_SIDE_EFFECTS:
+      '临时源码和测试文件由晋升用例建立并清理，不执行夹具业务测试。',
+    DOC_INTERFACE_DEFAULTS_AND_EXAMPLES_UPDATE: '接口变化时同步参数说明及调用示例。',
+    DOC_ALL_CONSUMERS_AND_SHARED_BEHAVIOR_CHECK: '修改 trim 行为前检查所有真实调用方预期。',
+    DOC_TESTS_DOCUMENTATION_AND_INDEX_UPDATE: '补充对应行为测试并更新能力目录链接。',
+  });
+});
+
 test('Markdown AST checks real links, references, images, Chinese and duplicate heading anchors', async (t) => {
   const root = await fixture(t, {
     'docs/module.md': [

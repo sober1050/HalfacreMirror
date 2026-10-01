@@ -2,9 +2,15 @@
 
 [文档入口](../README.md) · [模块目录](README.md)
 
+## 职责与边界
+
 本模块把姓名文本或 Excel 转成已校验的学生输入，并把学生名册转成可下载的 Excel。业务入口负责选择班级、预览确认、权限校验和整批追加；文件转换函数本身不发送请求，也不决定学生归属。
 
-## 从哪里接入
+原始文件只在浏览器转换，服务端仍需重新校验结构化学生数据。模块不提供通用文件上传、通用工作簿编辑或导入幂等能力；不能把预览通过或客户端取消当作服务器写入保证。
+
+## 代码入口
+
+### 从哪里接入
 
 | 需求                         | 入口与真实消费者                                                                               | 责任边界                                                     |
 | ---------------------------- | ---------------------------------------------------------------------------------------------- | ------------------------------------------------------------ |
@@ -17,11 +23,23 @@
 
 `AppModal`、`ListToolbar` 等通用界面能力见[公共组件目录](../components/README.md)。`StudentImportModal` 已包含学生契约、班级接口和成功提示，不适合作为其他业务的通用文件上传组件。
 
-## 公开接口与数据
+## 业务规则与流程
+
+### 业务组件与服务端写入
+
+`StudentImportModal({ classroom, onClose, onImported })` 的 `classroom` 为完整 `Classroom`，`onClose(): void` 由父组件关闭弹窗，`onImported(): Promise<void>` 用于刷新名册与班级人数。组件自身管理 `excel` / `names` 模式、预览、错误、读取、模板下载及提交状态。切换模式、更换文件或卸载会取消已有处理；提交期间禁用操作及关闭，避免重复点击。
+
+插入顺序由[学生排序迁移](../../apps/api/migrations/0003_student_import_order.sql)及服务端 `sortOrder` 排序维持；内部序号不出现在 `Student` 响应。成功后弹窗关闭，`ClassStudents` 清空搜索、回到第一页并刷新班级人数。
+
+导出没有独立服务端接口。`ClassStudents` 重新请求不带搜索条件的 `GET /api/classes/:id/students`，取得当前班级全部学生后调用 `downloadRoster`，因此不受当前搜索或每页 10 条展示分页影响。离开当前班级会取消列表请求和文件处理。
+
+## 数据与接口
+
+### 公开接口与数据
 
 字段和限额以[共享契约](../../packages/contracts/src/index.ts)为准。`StudentInput` 包含 `name`、`studentNumber`、`notes`；`studentSchema` 去除首尾空白，拒绝 NUL 字符，姓名为 1–60 字符，学号最多 40 字符，备注最多 500 字符。学号与备注省略时补为空字符串。`MAX_STUDENT_IMPORT_ROWS` 为 1000；`importStudentsSchema` 要求 `students` 数组为 1–1000 项，拒绝额外字段。`ImportStudentsResult` 为 `{ importedCount: number }`。
 
-### 预览与命名
+#### 预览与命名
 
 以下接口均从 [import-preview.ts](../../apps/web/src/students/import-preview.ts) 导入。
 
@@ -34,7 +52,7 @@
 | `previewNames(text: string): ImportPreview`     | 按 CRLF、LF、CR 分行，去首尾空白、忽略空行，再调用 `previewRows`                               | 学号和备注置空；保留同名项与原始行号；函数不负责界面的字符输入上限             |
 | `rosterFilename(className: string): string`     | 返回 `班级名学生名册.xlsx`                                                                     | 把文件名禁用字符与控制字符换成 `_`，移除结尾点和空格；清理后为空时用「班级」   |
 
-### 同步工作簿转换
+#### 同步工作簿转换
 
 以下接口均从 [workbook.ts](../../apps/web/src/students/workbook.ts) 导入。
 
@@ -45,7 +63,7 @@
 
 导出单元格按文本写入，学号前导零、超长数字文本和换行备注保持原值。以 `=`、`+` 等开头的输入仍为文本，不生成公式。文件设置列宽和自动筛选。导出可以超过 1000 人，但此类文件不能整份重新导入，需先分批。
 
-### Worker 与下载
+#### Worker 与下载
 
 以下接口均从 [workbook-job.ts](../../apps/web/src/students/workbook-job.ts) 导入。
 
@@ -62,7 +80,13 @@
 
 `downloadRoster` 在生成结果后再次检查取消信号；生成的 Blob URL 在触发点击后约 1 秒撤销。文件读取前的 `File.arrayBuffer()` 本身不能中断，弹窗在它返回后检查取消信号，避免旧文件继续进入 Worker。
 
-## Excel 格式与安全边界
+### HTTP 导入契约
+
+确认导入调用 `POST /api/classes/:id/students/import`，请求体为 `{ students: StudentInput[] }`，成功返回 HTTP 201 与 `{ importedCount }`。路由实现见 [app.ts](../../apps/api/src/app.ts)，数据访问实现见 [classes.ts](../../apps/api/src/classes.ts)。请求最多 2 MiB，超过时返回 413；无合法会话返回 401，无 `classes.manage` 权限或写请求安全标识不符返回 403；不属于当前账户的班级返回 404，管理员也无跨账户例外。
+
+## 权限与异常
+
+### Excel 格式与安全边界
 
 | 检查位置       | 当前行为                                                                                                                                               |
 | -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -77,25 +101,19 @@
 
 姓名换行输入框另有 120000 字符上限，预览仅显示前 8 人、错误列表仅显示前 10 项；这只限制展示，确认后提交全部合法预览。任何预览错误都会禁用确认按钮。
 
-## 业务组件与服务端写入
-
-`StudentImportModal({ classroom, onClose, onImported })` 的 `classroom` 为完整 `Classroom`，`onClose(): void` 由父组件关闭弹窗，`onImported(): Promise<void>` 用于刷新名册与班级人数。组件自身管理 `excel` / `names` 模式、预览、错误、读取、模板下载及提交状态。切换模式、更换文件或卸载会取消已有处理；提交期间禁用操作及关闭，避免重复点击。
-
-确认导入调用 `POST /api/classes/:id/students/import`，请求体为 `{ students: StudentInput[] }`，成功返回 HTTP 201 与 `{ importedCount }`。路由实现见 [app.ts](../../apps/api/src/app.ts)，数据访问实现见 [classes.ts](../../apps/api/src/classes.ts)。请求最多 2 MiB，超过时返回 413；无合法会话返回 401，无 `classes.manage` 权限或写请求安全标识不符返回 403；不属于当前账户的班级返回 404，管理员也无跨账户例外。
+### 服务端事务与重试边界
 
 路由在 `mutate` 事务内校验整批输入，再调用 `importStudents(connection, ownerId, classId, input): Promise<ImportStudentsResult>`。该存储函数先检查班级归属，再一次插入全部学生；它本身不创建事务、不重新解析输入，内部调用者应复用路由级校验和事务边界。字段错误返回 400，整批不写入；同名、同学号保留，不覆盖或自动合并原学生。
 
-插入顺序由[学生排序迁移](../../apps/api/migrations/0003_student_import_order.sql)及服务端 `sortOrder` 排序维持；内部序号不出现在 `Student` 响应。成功后弹窗关闭，`ClassStudents` 清空搜索、回到第一页并刷新班级人数。
-
 导入接口没有幂等键：再次发起一批相同数据会追加新学生。前端禁用按钮只防止该弹窗的重复点击；客户端取消 HTTP 请求也不能保证撤销已经提交的数据库事务。响应丢失时应先刷新名册确认结果，再决定是否重新导入。
 
-导出没有独立服务端接口。`ClassStudents` 重新请求不带搜索条件的 `GET /api/classes/:id/students`，取得当前班级全部学生后调用 `downloadRoster`，因此不受当前搜索或每页 10 条展示分页影响。离开当前班级会取消列表请求和文件处理。
+## 使用与扩展
 
-## 可执行的纯函数示例
+### 可执行的纯函数示例
 
 以下两个代码块是本文件中的真实测试输入；[文档检查测试](../../tests/docs-check.test.mjs)通过 Markdown AST 提取指定代码块并在仓库根目录执行。运行 `pnpm test:docs` 会验证它们。导入路径按仓库根目录书写，应用内调用可改成对应相对路径。
 
-### 姓名预览与行错误
+#### 姓名预览与行错误
 
 ```js verify=student-preview
 import assert from 'node:assert/strict';
@@ -118,7 +136,7 @@ assert.equal(rosterFilename('三/一班'), '三_一班学生名册.xlsx');
 assert.equal(MAX_WORKBOOK_BYTES, 5 * 1024 * 1024);
 ```
 
-### Excel 往返与文本保留
+#### Excel 往返与文本保留
 
 ```js verify=student-workbook
 import assert from 'node:assert/strict';
@@ -135,7 +153,7 @@ assert.equal(preview.sheetName, '学生名册');
 assert.ok(writeStudentWorkbook([]).byteLength > 0);
 ```
 
-## 浏览器接入示例
+### 浏览器接入示例
 
 下面是浏览器调用说明，**未作为独立代码块执行**。实际消费者为 [StudentImportModal](../../apps/web/src/pages/StudentImportModal.tsx) 与 [ClassStudents](../../apps/web/src/pages/ClassStudents.tsx)。调用者提供用户选择的 `file: File`，保留控制器以便在切换文件、关闭弹窗或卸载时取消；只有确认无预览错误后才允许进入业务提交。
 
@@ -153,7 +171,11 @@ if (result.kind === 'preview') {
 // 对应的生命周期清理函数调用 controller.abort()。
 ```
 
-## 验证入口与当前覆盖
+扩展输入字段先调整共享学生契约，再同步纯函数、工作簿表头/列顺序、导入预览和服务端落库。新增来源应先得到完整 `ImportPreview`，保留错误行号与“整批有错不提交”的规则；不要绕过现有预览直接提交合法子集。
+
+## 验证方式
+
+### 验证入口与当前覆盖
 
 | 验证入口                                                                                                                                    | 已编写的行为断言                                                                                                           | 边界                                                                    |
 | ------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
@@ -163,3 +185,14 @@ if (result.kind === 'preview') {
 | [docs-check.test.mjs](../../tests/docs-check.test.mjs)，`pnpm test:docs`                                                                    | 从本文提取并执行两个纯函数示例，同时验证文档检查器行为                                                                     | 浏览器示例仍只是接入说明                                                |
 
 以上描述测试文件包含的覆盖范围，不把历史运行结果当作当前版本通过证明；实际执行结果以本次命令输出为准。
+
+数据库测试的 `TEST_DATABASE_URL` 必须指向名称以 `_test` 结尾的专用库，运行时会清表；浏览器场景需先按[测试指南](../development/testing.md)配置服务及管理员凭据。纯函数和文档示例未覆盖 Worker 的每条加载失败、取消和超时路径；浏览器接入片段也未独立执行。
+
+## 维护清单
+
+- 学生字段、长度或行数限制变化同步共享契约、纯函数预览、工作簿读写、模板、Web 表单与后端导入路由。
+- 文件规则变化同步签名/表头/公式/行列检查、Worker 协议和取消/超时处理，并更新纯函数与浏览器测试。
+- 修改本文两个 `verify=student-preview` / `verify=student-workbook` 示例时，同时运行提取真实代码块的 `pnpm test:docs`；浏览器示例继续明确未独立执行的边界。
+- 导入/导出流程变化同步[班级与学生](classes-students.md)、接口权限/事务说明和当前页的字段、错误、恢复策略。
+
+[返回模块目录](README.md) · [返回文档首页](../README.md)

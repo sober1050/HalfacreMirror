@@ -2,11 +2,13 @@
 
 [返回文档导航](../README.md) · [组件目录](README.md)
 
+## 职责与边界
+
 `AppModal` 统一 HeroUI 弹窗的标题、说明、内容、关闭入口与忙碌时的关闭限制。父组件持有开关、业务草稿、保存锁、请求及错误；复杂的导入流程和点名更正继续留在业务组件。
 
 源码：[`components.tsx`](../../apps/web/src/components.tsx)。实际消费者：[`AppShell`](../../apps/web/src/framework/AppShell.tsx) 的改密，Accounts/Roles/Authorization 的管理表单与确认框，[`ClassesPage`](../../apps/web/src/pages/ClassesPage.tsx)、[`ClassStudents`](../../apps/web/src/pages/ClassStudents.tsx)、[`StudentImportModal`](../../apps/web/src/pages/StudentImportModal.tsx)、[`AttendanceSession`](../../apps/web/src/pages/AttendanceSession.tsx)。
 
-## Props
+## 公开接口
 
 | 参数          | 类型 / 默认值           | 用途                                       |
 | ------------- | ----------------------- | ------------------------------------------ |
@@ -19,7 +21,7 @@
 
 固定布局为 HeroUI `Modal.Container size="md" placement="center" scroll="inside"`，统一使用 `.app-modal`。需要不同大小、复杂分栏或其他定位时，先判断是否应扩展公共能力，避免在业务 CSS 中随意改公共弹窗尺寸。
 
-## 调用示例
+## 使用示例
 
 以下为概念示例，未经独立执行，假定文件位于 `apps/web/src/pages/`。`save` 由上层注入持久化操作；实际请求型调用见 [`ClassStudents.tsx`](../../apps/web/src/pages/ClassStudents.tsx) 和 [`AttendanceSession.tsx`](../../apps/web/src/pages/AttendanceSession.tsx)。
 
@@ -90,7 +92,7 @@ export function NoteDialogExample({
 
 本例采用“打开时挂载，关闭时卸载”的调用方式，父组件例如 `{open && <NoteDialogExample ... />}`。需要保留弹窗组件实例时，由父组件或业务组件在开始编辑时初始化草稿和清除旧错误。
 
-## 状态、错误与取消
+## 状态与副作用
 
 - `busy=false` 时提供关闭图标，允许 backdrop/键盘关闭；收到 `onOpenChange(false)` 时调用 `onClose`。
 - `busy=true` 时隐藏关闭图标，设置 `isDismissable=false` 与 `isKeyboardDismissDisabled=true`，同时忽略 backdrop 的关闭回调。
@@ -99,6 +101,30 @@ export function NoteDialogExample({
 - 关闭或卸载不自动取消请求。可取消的读取使用 AbortController；已发出的写入即使页面离开也可能提交，调用者应隔离迟到响应，并按业务提供恢复或幂等策略。
 - 组件依赖 HeroUI 的 overlay 生命周期管理焦点。业务页面有全局快捷键时，仍需显式避开 dialog、输入框和组合输入状态，参考点名模块。
 
-## 修改检查
+## 真实消费者
 
-运行 Web 类型检查，验证打开、取消、Esc、点击 backdrop、提交中禁用、失败保留内容、成功关闭和重新打开的草稿。移动端检查长表单内部滚动。具体业务的调用覆盖见 [`classes.spec.ts`](../../tests/browser/classes.spec.ts)、[`attendance.spec.ts`](../../tests/browser/attendance.spec.ts) 与 [`workspace.spec.ts`](../../tests/browser/workspace.spec.ts)；组件本身没有提供通用网络取消测试。
+- [`AppShell.tsx`](../../apps/web/src/framework/AppShell.tsx) 的 `ChangePassword` 用 busy 保护改密提交。
+- [`ClassesPage.tsx`](../../apps/web/src/pages/ClassesPage.tsx) / [`ClassStudents.tsx`](../../apps/web/src/pages/ClassStudents.tsx) 管理班级和学生的编辑/删除弹窗。
+- [`StudentImportModal.tsx`](../../apps/web/src/pages/StudentImportModal.tsx) 组合导入流程；[`AttendanceSession.tsx`](../../apps/web/src/pages/AttendanceSession.tsx) 组合出勤更正。
+- [`AccountsPage.tsx`](../../apps/web/src/pages/AccountsPage.tsx)、[`RolesPage.tsx`](../../apps/web/src/pages/RolesPage.tsx)、[`AuthorizationPage.tsx`](../../apps/web/src/pages/AuthorizationPage.tsx) 管理各自的草稿与确认。
+
+## 验证方式
+
+[`classes.spec.ts`](../../tests/browser/classes.spec.ts)、[`attendance.spec.ts`](../../tests/browser/attendance.spec.ts) 与 [`workspace.spec.ts`](../../tests/browser/workspace.spec.ts) 通过真实业务弹窗验收；组件没有独立的通用网络取消测试。以下选择班级表单流程。
+
+按受影响的消费者执行以下命令；浏览器用例验证实际消费流程，不是各组件的独立单元测试。
+
+```bash
+pnpm --filter @halfacre/web typecheck
+pnpm --filter @halfacre/web build
+PLAYWRIGHT_CHANNEL=chrome pnpm exec playwright test tests/browser/classes.spec.ts
+```
+
+浏览器验收需要已启动的应用、对应数据库和有效管理员凭据；连续登录可能受限流影响。具体准备、分批执行及跳过项报告见[测试指南](../development/testing.md)。文中概念示例未经独立执行。
+
+## 维护清单
+
+1. 检查打开、取消、Esc、backdrop、失败保留内容、成功关闭及再次打开的草稿。
+2. busy 与输入/取消/提交按钮状态一起更新；高频提交继续使用同步锁。
+3. 修改关闭或卸载行为时核对读取取消、写入结果未知及旧回包隔离。
+4. 窄屏长表单保留内部滚动；全局快捷键仍避开 dialog 与输入区域。

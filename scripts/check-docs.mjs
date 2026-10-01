@@ -6,6 +6,36 @@ import { parsers } from 'prettier/plugins/markdown';
 const defaultRoot = fileURLToPath(new URL('../', import.meta.url));
 const defaultSourceRoots = ['apps/api/src', 'apps/web/src', 'packages/contracts/src'];
 const sourceExtensions = new Set(['.ts', '.tsx', '.css']);
+const documentSections = {
+  modules: [
+    '职责与边界',
+    '代码入口',
+    '业务规则与流程',
+    '数据与接口',
+    '权限与异常',
+    '使用与扩展',
+    '验证方式',
+    '维护清单',
+  ],
+  components: [
+    '职责与边界',
+    '公开接口',
+    '使用示例',
+    '状态与副作用',
+    '真实消费者',
+    '验证方式',
+    '维护清单',
+  ],
+  backend: [
+    '职责与边界',
+    '公开接口',
+    '使用示例',
+    '状态与副作用',
+    '真实消费者',
+    '验证方式',
+    '维护清单',
+  ],
+};
 const lineAnchorExtensions = new Set([
   '.ts',
   '.tsx',
@@ -101,7 +131,76 @@ function markdownData(ast) {
   for (const [identifier, node] of definitions) {
     if (!referenced.has(identifier)) direct.push({ node, url: node.url, navigation: false });
   }
-  return { headings, anchors: headingAnchors(headings), links: direct };
+  return {
+    children: ast.children,
+    headings,
+    anchors: headingAnchors(headings),
+    links: direct,
+    targets: new Set(),
+  };
+}
+
+function standardCategory(path) {
+  if (path.endsWith('/README.md')) return null;
+  const category = path.split('/')[1];
+  return path.startsWith('docs/') && Object.hasOwn(documentSections, category) ? category : null;
+}
+
+function hasSubstance(node) {
+  if (['heading', 'definition', 'thematicBreak'].includes(node.type)) return false;
+  if (node.type === 'html') {
+    return Boolean(
+      node.value
+        .replace(/<!--[\s\S]*?-->/g, '')
+        .replace(/<[^>]*>/g, '')
+        .trim(),
+    );
+  }
+  if (node.type === 'table') return node.children.slice(1).some(hasSubstance);
+  if (node.type === 'image' || node.type === 'imageReference') return true;
+  if (node.value !== undefined) return Boolean(node.value.trim());
+  return (node.children ?? []).some(hasSubstance);
+}
+
+function checkStandardSections(path, data, category, text, error) {
+  const sections = data.children.filter((node) => node.type === 'heading' && node.depth === 2);
+  for (const title of documentSections[category]) {
+    const matching = sections.filter((node) => headingText(node).trim() === title);
+    if (!matching.length) {
+      error(path, 1, 'required-section', `缺少必需的顶层二级章节：${title}`);
+    }
+    for (const duplicate of matching.slice(1)) {
+      error(
+        path,
+        duplicate.position.start.line,
+        'duplicate-section',
+        `必需二级章节只能出现一次：${title}`,
+      );
+    }
+    for (const heading of matching) {
+      const start = data.children.indexOf(heading) + 1;
+      const next = data.children.findIndex(
+        (node, index) => index >= start && node.type === 'heading' && node.depth === 2,
+      );
+      const content = data.children.slice(start, next === -1 ? undefined : next);
+      if (!content.some(hasSubstance)) {
+        error(
+          path,
+          heading.position.start.line,
+          'empty-section',
+          `必需二级章节缺少实质内容：${title}`,
+        );
+      }
+    }
+  }
+  for (const token of text.matchAll(/\{\{DOC_[A-Z_]+\}\}/g)) {
+    error(
+      path,
+      text.slice(0, token.index).split('\n').length,
+      'template-token',
+      `能力文档仍含模板占位符：${token[0]}`,
+    );
+  }
 }
 
 /** Offline structure checks. File coverage is an index check, not a semantic correctness claim. */
@@ -135,8 +234,12 @@ export async function checkDocumentation(root = defaultRoot, options = {}) {
       continue;
     }
     try {
-      const ast = await parsers.markdown.parse(await readFile(path, 'utf8'));
+      const text = await readFile(path, 'utf8');
+      const ast = await parsers.markdown.parse(text);
       const data = markdownData(ast);
+      const category = standardCategory(portable(relative(root, path)));
+      data.category = category;
+      if (category) checkStandardSections(path, data, category, text, error);
       documents.set(path, data);
       graph.set(path, new Set());
       const titles = data.headings.filter((node) => node.depth === 1);
@@ -207,6 +310,7 @@ export async function checkDocumentation(root = defaultRoot, options = {}) {
       }
       if (navigation) {
         if (documents.has(targetPath)) graph.get(path).add(targetPath);
+        if (target.isFile()) document.targets.add(targetPath);
         if (within(docsRoot, path) && target.isFile()) coveredSources.add(targetPath);
       }
       if (!anchor) continue;
@@ -264,6 +368,28 @@ export async function checkDocumentation(root = defaultRoot, options = {}) {
     const path = resolve(root, sourceRoot);
     if (!within(root, path)) throw new Error(`源码目录超出仓库：${sourceRoot}`);
     sourceFiles.push(...(await filesBelow(path, sourceExtensions, root)));
+  }
+  const sourceFileSet = new Set(sourceFiles);
+  for (const [path, document] of documents) {
+    if (!document.category) continue;
+    for (const navigation of ['docs/README.md', `docs/${document.category}/README.md`]) {
+      if (!document.targets.has(resolve(root, navigation))) {
+        error(path, 1, 'required-navigation', `能力文档需直接链接导航入口：${navigation}`);
+      }
+    }
+    if (![...document.targets].some((target) => sourceFileSet.has(target))) {
+      error(
+        path,
+        1,
+        'required-source',
+        '能力文档需直接链接至少一个源码目录内的 TS、TSX 或 CSS 文件',
+      );
+    }
+    if (
+      ![...document.targets].some((target) => /\.(?:test|spec)\.(?:ts|tsx|js|mjs)$/.test(target))
+    ) {
+      error(path, 1, 'required-test', '能力文档需直接链接至少一个存在的 .test 或 .spec 测试文件');
+    }
   }
   for (const path of sourceFiles) {
     if (!coveredSources.has(path)) {

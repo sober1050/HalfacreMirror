@@ -16,7 +16,7 @@
 | `pnpm test:dev`     | 验证开发进程退出和启动失败              | 无需真实数据库；当前信号用例限 macOS/Linux                     |
 | `pnpm test:docs`    | 验证文档检查器的通过与失败行为          | 使用临时目录，不操作业务数据库                                 |
 | `pnpm test:browser` | 运行 Playwright 验收                    | 需要运行中的应用、有效登录凭据和浏览器；创建并清理临时数据     |
-| `pnpm docs:check`   | 检查文档链接、结构、导航与源码链接覆盖  | 不访问外部网站，不执行 Markdown 代码块                         |
+| `pnpm docs:check`   | 检查文档链接、必需章节、证据与源码覆盖  | 不访问外部网站，不执行任意 Markdown 代码块；内容需人工审查     |
 | `pnpm check`        | 类型检查、Node 测试、构建和文档检查     | 不包含浏览器验收；必须审阅是否存在跳过项                       |
 | `pnpm format:check` | 检查 Prettier 格式                      | 可能同时报告此前已有文件的问题，应区分任务范围                 |
 | `pnpm format`       | 格式化仓库文件                          | 会写入其他文件；小改动优先格式化明确路径                       |

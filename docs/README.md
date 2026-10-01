@@ -22,7 +22,7 @@
 | 修改具体业务                   | [模块目录](modules/README.md)，再进入对应模块页                                                                       |
 | 添加测试或排查验收失败         | [测试与验收](development/testing.md)、[命令目录](development/commands.md)                                             |
 | 发布运行环境                   | [部署与运维](operations/deployment.md)                                                                                |
-| 新增或调整文档                 | [文档维护](development/documentation.md)                                                                              |
+| 新增或调整文档                 | [文档交付标准](development/documentation.md)、[写作模板](templates/README.md)                                         |
 | AI 执行开发需求                | 根目录 [AGENTS.md](../AGENTS.md)，再按其中任务入口读取文档                                                            |
 
 ## 公共封装
@@ -43,6 +43,8 @@
 
 ## 文档的验证边界
 
-`pnpm docs:check` 检查文档结构、相对链接、Markdown 锚点、导航可达性和源码文件的文档链接覆盖；它不证明文档中的业务描述正确，也不执行代码片段。各能力文档标注源码消费者和测试入口；运行测试后，只报告本次实际执行的结果。修改公共契约时，同时更新消费者、验证和说明。
+`pnpm docs:check` 检查相对链接、锚点、导航、源码索引，以及模块/能力页的必需章节、正文、模板占位符和源码/测试证据链接。新业务必须按[交付标准](development/documentation.md)同步文档，缺少文档不能标记完成。
+
+自动检查不证明业务描述正确，也不执行任意代码片段；内容须人工对照源码审查。各能力页标注真实消费者和测试入口，交付时只报告本次实际执行的结果。
 
 [返回项目首页](../README.md)

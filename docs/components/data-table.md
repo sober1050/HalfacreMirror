@@ -2,17 +2,15 @@
 
 [返回文档导航](../README.md) · [组件目录](README.md)
 
+## 职责与边界
+
 列表页使用 `DataTable` + `ListToolbar` + `TablePagination` 组合。它们提供表面、间距、反馈位置、筛选区、操作区和分页控件；接口查询、草稿、行数据、页码、业务操作与权限都由调用页面持有。
 
 源码：[`framework/DataTable.tsx`](../../apps/web/src/framework/DataTable.tsx)。布局：[`framework.css`](../../apps/web/src/framework/framework.css)；表格、状态和行操作样式：[`styles.css`](../../apps/web/src/styles.css)。以下参数说明包含当前可选搜索与公共分页实现。
 
-## 实际消费者
+## 公开接口
 
-- `DataTable`：[`AccountsPage`](../../apps/web/src/pages/AccountsPage.tsx)、[`RolesPage`](../../apps/web/src/pages/RolesPage.tsx)、[`ClassStudents`](../../apps/web/src/pages/ClassStudents.tsx)、[`AttendancePage`](../../apps/web/src/pages/AttendancePage.tsx) 的历史表、[`AttendanceSession`](../../apps/web/src/pages/AttendanceSession.tsx) 的明细表。
-- `ListToolbar`：以上列表，以及 [`ClassesPage`](../../apps/web/src/pages/ClassesPage.tsx) 的班级选择器、[`AuthorizationPage`](../../apps/web/src/pages/AuthorizationPage.tsx) 的角色选择器。
-- `TablePagination`：当前两个点名表。其他既有列表仍在调用处组合相同的总数、页码与方向按钮；新增列表使用公共分页组件。
-
-## `DataTable` API
+### `DataTable` API
 
 | 参数         | 类型 / 默认值           | 使用方式                                                           |
 | ------------ | ----------------------- | ------------------------------------------------------------------ |
@@ -27,7 +25,7 @@
 
 组件内部固定使用 HeroUI `Table variant="secondary"` 和公共滚动容器。它不持有选中行、排序、查询结果或批量操作状态，也不提供服务端分页协议。
 
-## `ListToolbar` API
+### `ListToolbar` API
 
 | 参数          | 类型 / 默认值                                                                                    | 使用方式                                                                  |
 | ------------- | ------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------- |
@@ -45,7 +43,7 @@
 
 无搜索框的列表仍使用同一组合：点名历史传 `filters`、`actions.extra` 与 `summary`；点名明细只传 `summary`。不要为了使用工具栏增加无业务意义的搜索框。当前实现只有 `search`、`filters` 或 `onSearch` 存在时才创建左侧 form，因此 `onReset` 应与其中至少一项一起使用。
 
-## `TablePagination` API
+### `TablePagination` API
 
 | 参数           | 类型                          | 责任                                   |
 | -------------- | ----------------------------- | -------------------------------------- |
@@ -58,7 +56,7 @@
 
 `DataTable` 只判断 `pagination` prop 是否为真，并不知道其中的子组件最终是否返回 `null`。因此调用时仍用 `totalPages > 1 && <TablePagination ... />`，避免单页出现空白 footer。
 
-## 完整组合示例
+## 使用示例
 
 以下为概念示例，未经独立执行。假定保存于 `apps/web/src/pages/`；实际查询和表格组合见 [`ClassStudents.tsx`](../../apps/web/src/pages/ClassStudents.tsx)，公共分页调用见 [`AttendancePage.tsx`](../../apps/web/src/pages/AttendancePage.tsx)。父组件切换班级时应使用 `<StudentListExample key={classId} classId={classId} onSelect={...} />`。
 
@@ -153,7 +151,7 @@ export function StudentListExample({
 }
 ```
 
-## 视觉责任与边界
+## 状态与副作用
 
 用 `DataTable` 包裹并不自动统一所有视觉：调用者提供的 toolbar、分页和 cell 内容也必须沿用公共组合。行操作包在 `.row-actions` 中，状态沿用 `.status-label` 与圆点，非正常/待处理状态可使用 `.is-disabled`；通用标签使用 HeroUI `Chip`。筛选控件使用 HeroUI `Select` / `ListBox`，参考 Accounts 或 Attendance 的实际组合。
 
@@ -161,6 +159,30 @@ export function StudentListExample({
 
 请求失败、取消与迟到响应交给 [useRemoteList](remote-list.md)；写入锁、表单草稿和行操作失败由业务组件管理。表格不会因 `loading` 或 `error` 自动禁用所有按钮。
 
-## 修改检查
+## 真实消费者
 
-先运行 Web 类型检查；交互改动核对 [`workspace.spec.ts`](../../tests/browser/workspace.spec.ts) 的查询提交/清空/重置/输入法路径，以及 [`classes.spec.ts`](../../tests/browser/classes.spec.ts)、[`attendance.spec.ts`](../../tests/browser/attendance.spec.ts)。公共样式变更对比账户、角色、学生、点名历史和点名明细的桌面/移动截图，覆盖空表、长文字、错误、有无分页。单页没有空 footer；多页的展示切片与页码一致。
+- `DataTable`：[`AccountsPage`](../../apps/web/src/pages/AccountsPage.tsx)、[`RolesPage`](../../apps/web/src/pages/RolesPage.tsx)、[`ClassStudents`](../../apps/web/src/pages/ClassStudents.tsx)、[`AttendancePage`](../../apps/web/src/pages/AttendancePage.tsx) 的历史表、[`AttendanceSession`](../../apps/web/src/pages/AttendanceSession.tsx) 的明细表。
+- `ListToolbar`：以上列表，以及 [`ClassesPage`](../../apps/web/src/pages/ClassesPage.tsx) 的班级选择器、[`AuthorizationPage`](../../apps/web/src/pages/AuthorizationPage.tsx) 的角色选择器。
+- `TablePagination`：当前两个点名表。其他既有列表仍在调用处组合相同的总数、页码与方向按钮；新增列表使用公共分页组件。
+
+## 验证方式
+
+[`workspace.spec.ts`](../../tests/browser/workspace.spec.ts) 覆盖查询提交、清空、重置和输入法；[`classes.spec.ts`](../../tests/browser/classes.spec.ts) 与 [`attendance.spec.ts`](../../tests/browser/attendance.spec.ts) 覆盖另外三个表格消费者。以下为点名表检查命令；公共交互修改还应选择其他受影响文件。
+
+按受影响的消费者执行以下命令；浏览器用例验证实际消费流程，不是各组件的独立单元测试。
+
+```bash
+pnpm --filter @halfacre/web typecheck
+pnpm --filter @halfacre/web build
+PLAYWRIGHT_CHANNEL=chrome pnpm exec playwright test tests/browser/attendance.spec.ts
+```
+
+浏览器验收需要已启动的应用、对应数据库和有效管理员凭据；连续登录可能受限流影响。具体准备、分批执行及跳过项报告见[测试指南](../development/testing.md)。文中概念示例未经独立执行。
+
+## 维护清单
+
+1. 新增表格同时使用 `DataTable`、`ListToolbar` 与适用的 `TablePagination`；行操作包在 `.row-actions`。
+2. `pagination` 仍以 `totalPages > 1` 条件传入，确保单页没有空 footer；多页切片与显示页码一致。
+3. 工具栏筛选使用 HeroUI，统一状态和单元格样式，公共 CSS 变更检查全部消费者。
+4. 比较账户、角色、学生、点名历史/明细在桌面与移动端的空表、长文字、错误和分页布局。
+5. 参数或状态行为变化同步本页、[组件目录](README.md)和实际调用处，不以仅使用 DataTable 外壳作为样式一致的证据。

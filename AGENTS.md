@@ -11,15 +11,15 @@
 
 ## 按任务必读
 
-| 涉及的工作                       | 阅读入口                                                                                                                            |
-| -------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
-| 本地环境、开发命令、依赖         | [启动](docs/development/getting-started.md)、[命令](docs/development/commands.md)、[技术栈](docs/architecture/technology.md)        |
-| 页面、表格、弹窗、样式           | [组件目录](docs/components/README.md)、[页面框架](docs/components/app-shell.md)、[表格组合](docs/components/data-table.md)          |
-| 请求、会话、列表、取消与迟到响应 | [会话与 HTTP](docs/components/session-http.md)、[远程列表](docs/components/remote-list.md)                                          |
-| API、输入类型、菜单、权限        | [共享契约](docs/architecture/contracts.md)、[运行时](docs/backend/runtime.md)、[权限与事务](docs/backend/authorization.md)          |
-| 数据模型、迁移、种子与删除规则   | [数据库](docs/backend/database.md)，再读对应[业务模块](docs/modules/README.md)                                                      |
-| 新增或修改业务流程               | [模块目录](docs/modules/README.md)、[功能接入](docs/development/adding-feature.md)                                                  |
-| 测试、部署或文档变更             | [测试](docs/development/testing.md)、[部署](docs/operations/deployment.md)、[文档维护](docs/development/documentation.md)中对应部分 |
+| 涉及的工作                       | 阅读入口                                                                                                                              |
+| -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| 本地环境、开发命令、依赖         | [启动](docs/development/getting-started.md)、[命令](docs/development/commands.md)、[技术栈](docs/architecture/technology.md)          |
+| 页面、表格、弹窗、样式           | [组件目录](docs/components/README.md)、[页面框架](docs/components/app-shell.md)、[表格组合](docs/components/data-table.md)            |
+| 请求、会话、列表、取消与迟到响应 | [会话与 HTTP](docs/components/session-http.md)、[远程列表](docs/components/remote-list.md)                                            |
+| API、输入类型、菜单、权限        | [共享契约](docs/architecture/contracts.md)、[运行时](docs/backend/runtime.md)、[权限与事务](docs/backend/authorization.md)            |
+| 数据模型、迁移、种子与删除规则   | [数据库](docs/backend/database.md)，再读对应[业务模块](docs/modules/README.md)                                                        |
+| 新增或修改业务流程               | [模块目录](docs/modules/README.md)、[功能接入](docs/development/adding-feature.md)、[文档交付标准](docs/development/documentation.md) |
+| 测试、部署或文档变更             | [测试](docs/development/testing.md)、[部署](docs/operations/deployment.md)、[文档维护](docs/development/documentation.md)中对应部分   |
 
 ## 必须保持的边界
 
@@ -33,6 +33,8 @@
 
 遵循严格 TypeScript 和 Prettier，具体命名、格式和异步状态规则见开发规范。按变更选择验证：`pnpm check` 包含类型检查、Node 测试、构建和文档检查；浏览器验收另行执行。没有设置 `TEST_DATABASE_URL` 时数据库测试会跳过，必须如实报告。
 
-交付前同步受影响的公共接口、消费者、测试、模块/组件文档及导航，运行 `pnpm docs:check`，检查最终 diff。代码块未经真实执行不得称为“已验证示例”。输出说明行为变化、实际检查结果、跳过项和迁移要求；UI 改动附桌面与移动端验证。
+新业务必须按[业务模板](docs/templates/module.md)编写模块文档；新增公共封装按[能力模板](docs/templates/capability.md)编写说明。实现前列出受影响的文档，代码与文档在同一次交付中完成；文档缺失、占位未替换或检查失败时，不得宣称业务已完成。内部重构的文档例外按[交付标准](docs/development/documentation.md)说明理由，新业务不得豁免。
+
+交付前同步受影响的公共接口、消费者、测试、模块/组件文档及导航，完成[文档检查清单](docs/development/documentation.md#交付检查清单)，运行 `pnpm docs:check` 并检查最终 diff。代码块未经真实执行不得称为“已验证示例”。输出说明本次文档更新、行为变化、实际检查结果、跳过项和迁移要求；UI 改动附桌面与移动端验证。
 
 仅在用户要求时提交或推送；提交使用 Conventional Commits，只暂存本次任务路径。当前用户要求优先于本文件中的一般工作约定。
