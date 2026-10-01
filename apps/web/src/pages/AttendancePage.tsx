@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Button, Spinner, Table } from '@heroui/react';
+import { Button, ListBox, Select, Spinner, Table } from '@heroui/react';
 import { ClipboardCheck, GraduationCap, History, Play, RefreshCw } from 'lucide-react';
 import type { AttendanceDetail, AttendanceRecord, Classroom } from '@halfacre/contracts';
 import { useSearchParams } from 'react-router-dom';
 import { errorMessage, request } from '../api';
 import { EmptyState, ErrorNotice } from '../components';
-import { DataTable } from '../framework/DataTable';
+import { DataTable, ListToolbar, TablePagination } from '../framework/DataTable';
 import { useRemoteList } from '../hooks/useRemoteList';
 import { AttendanceSession, attendanceTime } from './AttendanceSession';
 import './classes.css';
@@ -44,47 +44,56 @@ function AttendanceHistory({
       error={records.error}
       onRetry={() => void records.reload()}
       toolbar={
-        <div className="attendance-history-toolbar">
-          <h2>点名记录</h2>
-          <div className="attendance-history-actions">
-            <label className="attendance-status-filter">
-              <span>记录状态</span>
-              <select value={status} onChange={(event) => filter(event.target.value)}>
-                <option value="">全部状态</option>
-                <option value="in_progress">进行中</option>
-                <option value="completed">已完成</option>
-              </select>
-            </label>
-            <Button variant="secondary" size="sm" onPress={() => void records.reload()}>
-              <RefreshCw size={14} />
-              刷新记录
-            </Button>
-          </div>
-        </div>
+        <ListToolbar
+          filters={
+            <Select
+              aria-label="记录状态"
+              value={status || 'all'}
+              onChange={(value) => filter(value === 'all' ? '' : String(value ?? ''))}
+              className="status-filter"
+            >
+              <Select.Trigger>
+                <Select.Value />
+                <Select.Indicator />
+              </Select.Trigger>
+              <Select.Popover>
+                <ListBox>
+                  <ListBox.Item id="all" textValue="全部状态">
+                    全部状态
+                    <ListBox.ItemIndicator />
+                  </ListBox.Item>
+                  <ListBox.Item id="in_progress" textValue="进行中">
+                    进行中
+                    <ListBox.ItemIndicator />
+                  </ListBox.Item>
+                  <ListBox.Item id="completed" textValue="已完成">
+                    已完成
+                    <ListBox.ItemIndicator />
+                  </ListBox.Item>
+                </ListBox>
+              </Select.Popover>
+            </Select>
+          }
+          actions={{
+            extra: (
+              <Button variant="secondary" onPress={() => void records.reload()}>
+                <RefreshCw size={16} />
+                刷新记录
+              </Button>
+            ),
+          }}
+          summary={<span>共 {records.items.length} 条记录</span>}
+          loading={records.loading}
+        />
       }
       pagination={
         pages > 1 && (
-          <>
-            <span>
-              第 {currentPage} / {pages} 页
-            </span>
-            <Button
-              variant="secondary"
-              size="sm"
-              isDisabled={currentPage === 1}
-              onPress={() => setPage(currentPage - 1)}
-            >
-              上一页
-            </Button>
-            <Button
-              variant="secondary"
-              size="sm"
-              isDisabled={currentPage === pages}
-              onPress={() => setPage(currentPage + 1)}
-            >
-              下一页
-            </Button>
-          </>
+          <TablePagination
+            total={records.items.length}
+            page={currentPage}
+            pageSize={pageSize}
+            onPageChange={setPage}
+          />
         )
       }
       footnote="记录保留开始点名时的班级与学生信息，可在之后补填缺勤原因或更正出勤状态。"
@@ -105,32 +114,33 @@ function AttendanceHistory({
         {(record) => (
           <Table.Row id={record.id}>
             <Table.Cell>
-              <strong className="attendance-class-name">{record.className}</strong>
+              <strong className="student-name">{record.className}</strong>
               {!record.classId && <span className="muted">班级已删除</span>}
             </Table.Cell>
             <Table.Cell>
               <time dateTime={record.startedAt}>{attendanceTime(record.startedAt)}</time>
             </Table.Cell>
             <Table.Cell>
-              <span className="attendance-count-text">
-                来了 {record.presentCount} · 没来 {record.absentCount} · 待点 {record.pendingCount}
-              </span>
+              来了 {record.presentCount} · 没来 {record.absentCount} · 待点 {record.pendingCount}
             </Table.Cell>
             <Table.Cell>
-              <span className={`attendance-status ${record.completedAt ? 'completed' : 'pending'}`}>
+              <span className={`status-label ${record.completedAt ? '' : 'is-disabled'}`}>
+                <i />
                 {record.completedAt ? '已完成' : '进行中'}
               </span>
             </Table.Cell>
             <Table.Cell>
-              <Button
-                variant="ghost"
-                size="sm"
-                isDisabled={disabled}
-                aria-label={`查看${record.className} ${attendanceTime(record.startedAt)}的点名记录`}
-                onPress={() => onOpen(record)}
-              >
-                查看记录
-              </Button>
+              <div className="row-actions">
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  isDisabled={disabled}
+                  aria-label={`查看${record.className} ${attendanceTime(record.startedAt)}的点名记录`}
+                  onPress={() => onOpen(record)}
+                >
+                  查看记录
+                </Button>
+              </div>
             </Table.Cell>
           </Table.Row>
         )}

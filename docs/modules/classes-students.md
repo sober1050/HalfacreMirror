@@ -1,0 +1,76 @@
+# 班级管理与学生名册
+
+[文档首页](../README.md) · [模块目录](README.md) · [学生文件处理](student-transfer.md)
+
+## 责任与数据归属
+
+[ClassesPage](../../apps/web/src/pages/ClassesPage.tsx) 管理班级选择、搜索、创建、改名和删除；[ClassStudents](../../apps/web/src/pages/ClassStudents.tsx) 管理选中班级的学生列表、编辑表单和文件功能入口。API 集中在 [app.ts](../../apps/api/src/app.ts)，数据库操作集中在 [classes.ts](../../apps/api/src/classes.ts)，输入和返回类型在 [共享契约](../../packages/contracts/src/index.ts)。
+
+班级持有 `owner_id`，取自服务端认证结果 `user.id`；学生没有独立 owner 字段，只经由 `class_id` 继承归属。管理员也不能读取或修改其他账户的班级、学生。写请求不能通过 payload 选择 owner、创建时间或学生所属班级。
+
+菜单 `classes` 的路径是 `/classes`，授予 `classes.read` 和 `classes.manage`。查询结果直接返回数组，服务器没有分页参数。
+
+## 班级管理
+
+| 方法与路径                | 权限             | 输入                   | 成功响应           |
+| ------------------------- | ---------------- | ---------------------- | ------------------ |
+| `GET /api/classes`        | `classes.read`   | 可选 query `search`    | `200 Classroom[]`  |
+| `GET /api/classes/:id`    | `classes.read`   | 班级 UUID              | `200 Classroom`    |
+| `POST /api/classes`       | `classes.manage` | `{ name }`             | `201 Classroom`    |
+| `PATCH /api/classes/:id`  | `classes.manage` | `{ name }`             | `200 Classroom`    |
+| `DELETE /api/classes/:id` | `classes.manage` | 班级 UUID，无业务 body | `200 { ok: true }` |
+
+`Classroom` 为 `{ id, name, studentCount, createdAt }`。`studentCount` 由当前名册聚合，`createdAt` 为 ISO 字符串。名称先 trim，长度 1–60，拒绝 NUL。班名不要求唯一。
+
+`listClasses` 按当前账户筛选，左连接名册计算人数，按创建时间、ID 升序。`search` 仅匹配班名；为不区分大小写的字面子串搜索，不将 `%`、`_` 视为通配符。
+
+删除班级会由外键级联删除其学生。历史点名的 `class_id` 和被删除学生的 `student_id` 变为 null，班名、学生姓名与学号快照保留，详见 [出勤点名](attendance.md)。
+
+### 班级前端流程
+
+`ClassesPage` 用 `useRemoteList('/classes')` 读取左侧班级，用 URL `?class=<id>` 记录选择。查询只在提交时执行；创建或改名成功后清除班级搜索并重新查全部班级，让保存结果仍可见。删除后清空选择并重查最近提交条件。
+
+`ClassStudents` 使用 `key={selected.id}` 挂载，切班后旧实例卸载，搜索草稿、表单和在途操作不会转移到新班级。上层 [Application](../../apps/web/src/Application.tsx) 还用 `user.id` 为整个班级页设 key，切换账户重建页面状态。
+
+## 学生名册
+
+| 方法与路径                                    | 权限             | 输入                                      | 成功响应                |
+| --------------------------------------------- | ---------------- | ----------------------------------------- | ----------------------- |
+| `GET /api/classes/:id/students`               | `classes.read`   | 班级 UUID；可选 query `search`            | `200 Student[]`         |
+| `GET /api/classes/:id/students/:studentId`    | `classes.read`   | 两个 UUID                                 | `200 Student`           |
+| `POST /api/classes/:id/students`              | `classes.manage` | `{ name, studentNumber?, notes? }`        | `201 Student`           |
+| `PATCH /api/classes/:id/students/:studentId`  | `classes.manage` | `{ name, studentNumber?, notes? }`        | `200 Student`           |
+| `DELETE /api/classes/:id/students/:studentId` | `classes.manage` | 两个 UUID，无业务 body                    | `200 { ok: true }`      |
+| `POST /api/classes/:id/students/import`       | `classes.manage` | `{ students: StudentInput[] }`，1–1000 条 | `201 { importedCount }` |
+
+`Student` 返回 `id, classId, studentNumber, name, notes, createdAt`；内部 `sortOrder` 不返回。`StudentInput` 的所有字符串先 trim、拒绝 NUL：姓名必填 1–60，学号最多 40，备注最多 500；省略学号或备注会解析为空字符串。
+
+因此学生 PATCH 必须有姓名，且省略学号/备注会清空原值；它不是只修改给定字段的通用部分补丁。姓名、学号没有唯一约束，同名同学号可以重复，导入是追加而非合并去重。
+
+学生查询先确认班级属于当前账户，然后对学号、姓名、备注的拼接文本做字面 `ILIKE` 搜索。返回按 `createdAt`、内部 identity `sortOrder` 升序；同批导入创建时间相同，`sortOrder` 保证原始行序。编辑不修改排序序号。
+
+### 学生前端流程与导入出口
+
+`ClassStudents` 每页展示 10 条，表单使用共享 `studentSchema.safeParse`。保存或删除成功后重查当前学生查询，并通知父页重查班级人数；失败保留表单错误。
+
+导入成功会清空学生搜索、返回第一页并重新读取全名册；完整名册导出会单独请求不带 search 的学生列表，不只导出当前页或筛选结果。Excel 解析、预览、取消、Worker 和文件格式边界见 [学生文件处理](student-transfer.md)，此处只维护服务端落库契约。
+
+## 验证、错误与事务
+
+班级/学生 body、批量导入外层和元素均为 `z.strictObject`，拒绝未知字段。列表 query 只接受可选 `search`，trim 后最多 200，拒绝 NUL、未知键和重复成数组的值。路径 UUID 在入口校验。
+
+每个写接口通过 `mutate` 在一个事务中取得安全锁、重新认证权限，然后调用 `classStore`。这些函数本身接受 `Connection`，不会自行开始事务；内部调用者必须保留入口提供的事务边界。
+
+`ownedClass` 将班级查询限定到 owner；`studentScope` 同时约束学生 ID、请求的班级 ID，以及该班级属于当前 owner 的子查询。不能只查学生 ID，或只在列表隐藏别人的数据。其他账户资源与不存在资源均返回 `404 NOT_FOUND`。
+
+批量导入路由允许最高 2 MiB body（普通接口为 16 KiB），逐行用相同学生 schema 校验；错误消息尽可能带第几条学生信息。整批校验通过后才单次插入，失败不保留部分学生。
+
+常见错误为 `400 INVALID_INPUT`、`404 NOT_FOUND`、`413 INVALID_REQUEST`（body 超限）、`401 UNAUTHENTICATED`、`403 FORBIDDEN`。数据库错误处理见 [后端运行时](../backend/runtime.md#错误与响应)。
+
+## 扩展入口与已有测试
+
+增加学生字段时同步共享输入/返回类型、schema 和新迁移、`presentStudent`、创建/修改/导入操作、Web 表单、文件导入导出；若历史点名也需要该字段，应明确其是否需要快照。跨班移动当前没有专门接口，不应靠提交伪造 `classId` 实现。
+
+[integration.test.ts](../../apps/api/test/integration.test.ts) 检查所有班级/学生操作的账户隔离（含管理员）、CRUD、计数、可选字段、字面搜索、级联删除、伪造输入、即时撤权与 seed 保留撤销，以及批量原子性/顺序/大小限制。[classes.spec.ts](../../tests/browser/classes.spec.ts) 检查浏览器 CRUD、刷新、切班迟到响应、失败重试和文件流程。这里描述已读用例，运行及环境边界见 [测试指南](../development/testing.md)。
+
+[返回模块目录](README.md) · [返回文档首页](../README.md) · [出勤点名](attendance.md)

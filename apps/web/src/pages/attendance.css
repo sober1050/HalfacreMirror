@@ -26,8 +26,7 @@
   min-width: 180px;
 }
 .attendance-start h2,
-.attendance-summary h2,
-.attendance-history-toolbar h2 {
+.attendance-summary h2 {
   font-size: 15px;
   font-weight: 600;
   overflow-wrap: anywhere;
@@ -40,68 +39,6 @@
 }
 .attendance-empty-roster {
   flex-basis: 100%;
-}
-.attendance-history-toolbar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 12px;
-  padding: 18px 24px;
-  font-size: 11px;
-}
-.attendance-history-actions {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 12px;
-}
-.attendance-status-filter {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 11px;
-  color: var(--muted);
-}
-.attendance-status-filter select {
-  border: 1px solid var(--field-border);
-  color: var(--foreground);
-  background: var(--field-background);
-  border-radius: 7px;
-  padding: 7px 9px;
-  font: inherit;
-}
-.attendance-class-name {
-  display: block;
-  max-width: 200px;
-  overflow-wrap: anywhere;
-}
-.attendance-count-text {
-  white-space: nowrap;
-  font-size: 11px;
-}
-.attendance-status {
-  display: inline-flex;
-  padding: 3px 8px;
-  font-size: 11px;
-  line-height: 1.5;
-  border-radius: 5px;
-  background: #f2f4ef;
-  color: #7f897c;
-  white-space: nowrap;
-}
-.attendance-status.present,
-.attendance-status.completed {
-  background: #eaf6ef;
-  color: #227c61;
-}
-.attendance-status.absent {
-  background: #fff0ec;
-  color: #af5f52;
-}
-.attendance-status.pending {
-  background: #f9f3e3;
-  color: #9d8146;
 }
 .attendance-record-toolbar,
 .attendance-summary-heading {
@@ -243,17 +180,6 @@
   font-size: 12px;
   line-height: 1.8;
 }
-.attendance-detail .table-scroll .table,
-.attendance-detail .table-scroll table {
-  min-width: 650px;
-}
-.attendance-reason {
-  display: block;
-  max-width: 280px;
-  min-width: 100px;
-  overflow-wrap: anywhere;
-  white-space: pre-wrap;
-}
 .attendance-edit-status {
   border: 0;
   margin: 0;
@@ -285,9 +211,6 @@
   }
   .attendance-start > .button {
     width: 100%;
-  }
-  .attendance-history-toolbar {
-    padding: 16px;
   }
   .attendance-counts > span {
     padding-left: 12px;

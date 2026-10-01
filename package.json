@@ -10,14 +10,16 @@
     "dev": "node scripts/dev.mjs",
     "build": "pnpm --filter @halfacre/api build && pnpm --filter @halfacre/web build",
     "typecheck": "pnpm -r typecheck",
-    "test": "pnpm --filter @halfacre/api test && pnpm --filter @halfacre/web test && pnpm test:dev",
+    "test": "pnpm --filter @halfacre/api test && pnpm --filter @halfacre/web test && pnpm test:dev && pnpm test:docs",
     "test:dev": "node --test tests/dev-process.test.mjs",
+    "test:docs": "node --test tests/docs-check.test.mjs",
+    "docs:check": "node scripts/check-docs.mjs",
     "test:browser": "playwright test",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "db:migrate": "pnpm --filter @halfacre/api db:migrate",
     "db:seed": "pnpm --filter @halfacre/api db:seed",
-    "check": "pnpm typecheck && pnpm test && pnpm build"
+    "check": "pnpm typecheck && pnpm test && pnpm build && pnpm docs:check"
   },
   "devDependencies": {
     "@playwright/test": "1.63.0",

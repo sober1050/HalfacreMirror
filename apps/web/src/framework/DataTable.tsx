@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { Button, Input, Spinner, Table, TextField } from '@heroui/react';
-import { RotateCcw, Search, X } from 'lucide-react';
+import { ChevronLeft, ChevronRight, RotateCcw, Search, X } from 'lucide-react';
 import { ErrorNotice } from '../components';
 
 type ListActions = {
@@ -12,7 +12,7 @@ type ListActions = {
 };
 
 type ListToolbarProps = {
-  search: {
+  search?: {
     value: string;
     onChange: (value: string) => void;
     label: string;
@@ -21,7 +21,7 @@ type ListToolbarProps = {
   filters?: ReactNode;
   actions?: ListActions;
   summary?: ReactNode;
-  onSearch: () => void;
+  onSearch?: () => void;
   searchLabel?: string;
   onReset?: () => void;
   loading?: boolean;
@@ -42,78 +42,86 @@ export function ListToolbar({
 }: ListToolbarProps) {
   return (
     <div className={`list-toolbar ${className}`}>
-      <form
-        className="list-toolbar-filters"
-        role="search"
-        aria-label={`${search.label}条件`}
-        onSubmit={(event) => {
-          event.preventDefault();
-          onSearch();
-        }}
-      >
-        <TextField
-          className="list-search"
-          aria-label={search.label}
-          value={search.value}
-          onChange={search.onChange}
-          maxLength={200}
+      {(search || filters || onSearch) && (
+        <form
+          className="list-toolbar-filters"
+          role={onSearch ? 'search' : undefined}
+          aria-label={onSearch ? `${search?.label ?? searchLabel}条件` : undefined}
+          onSubmit={(event) => {
+            event.preventDefault();
+            onSearch?.();
+          }}
         >
-          <div className="list-search-field">
-            <Search size={16} aria-hidden="true" />
-            <Input
-              type="search"
-              placeholder={search.placeholder ?? search.label}
-              onKeyDown={(event) => {
-                if (
-                  event.key === 'Enter' &&
-                  (event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229)
-                ) {
-                  event.preventDefault();
-                }
-              }}
-            />
-            {search.value && (
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                isIconOnly
-                aria-label={`清空${search.label}`}
-                onPress={() => search.onChange('')}
-              >
-                <X size={14} />
-              </Button>
-            )}
-          </div>
-        </TextField>
-        {filters}
-        <div className="list-query-actions">
-          <span title={searchLabel}>
-            <Button
-              type="submit"
-              variant="secondary"
-              isIconOnly
-              aria-label={searchLabel}
-              aria-busy={loading}
+          {search && (
+            <TextField
+              className="list-search"
+              aria-label={search.label}
+              value={search.value}
+              onChange={search.onChange}
+              maxLength={200}
             >
-              {loading ? <Spinner size="sm" /> : <Search size={16} />}
-            </Button>
-          </span>
-          {onReset && (
-            <span title="重置搜索条件">
-              <Button
-                type="button"
-                variant="tertiary"
-                isIconOnly
-                aria-label="重置搜索条件"
-                onPress={onReset}
-              >
-                <RotateCcw size={16} />
-              </Button>
-            </span>
+              <div className="list-search-field">
+                <Search size={16} aria-hidden="true" />
+                <Input
+                  type="search"
+                  placeholder={search.placeholder ?? search.label}
+                  onKeyDown={(event) => {
+                    if (
+                      event.key === 'Enter' &&
+                      (event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229)
+                    ) {
+                      event.preventDefault();
+                    }
+                  }}
+                />
+                {search.value && (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    isIconOnly
+                    aria-label={`清空${search.label}`}
+                    onPress={() => search.onChange('')}
+                  >
+                    <X size={14} />
+                  </Button>
+                )}
+              </div>
+            </TextField>
           )}
-        </div>
-      </form>
+          {filters}
+          {(onSearch || onReset) && (
+            <div className="list-query-actions">
+              {onSearch && (
+                <span title={searchLabel}>
+                  <Button
+                    type="submit"
+                    variant="secondary"
+                    isIconOnly
+                    aria-label={searchLabel}
+                    aria-busy={loading}
+                  >
+                    {loading ? <Spinner size="sm" /> : <Search size={16} />}
+                  </Button>
+                </span>
+              )}
+              {onReset && (
+                <span title="重置搜索条件">
+                  <Button
+                    type="button"
+                    variant="tertiary"
+                    isIconOnly
+                    aria-label="重置搜索条件"
+                    onPress={onReset}
+                  >
+                    <RotateCcw size={16} />
+                  </Button>
+                </span>
+              )}
+            </div>
+          )}
+        </form>
+      )}
       <div className="list-toolbar-actions">
         {actions?.selection && <div className="list-selection-actions">{actions.selection}</div>}
         {actions?.bulkDelete}
@@ -127,6 +135,50 @@ export function ListToolbar({
         )}
       </div>
     </div>
+  );
+}
+
+/** Shared page count and navigation for tables with client-side display pagination. */
+export function TablePagination({
+  total,
+  page,
+  pageSize,
+  onPageChange,
+}: {
+  total: number;
+  page: number;
+  pageSize: number;
+  onPageChange: (page: number) => void;
+}) {
+  const pages = Math.max(1, Math.ceil(total / pageSize));
+  const currentPage = Math.max(1, Math.min(page, pages));
+  if (pages === 1) return null;
+  return (
+    <>
+      <span>
+        共 {total} 条 · 第 {currentPage} / {pages} 页
+      </span>
+      <div className="row-actions">
+        <Button
+          size="sm"
+          variant="secondary"
+          isDisabled={currentPage === 1}
+          onPress={() => onPageChange(currentPage - 1)}
+        >
+          <ChevronLeft size={16} />
+          上一页
+        </Button>
+        <Button
+          size="sm"
+          variant="secondary"
+          isDisabled={currentPage === pages}
+          onPress={() => onPageChange(currentPage + 1)}
+        >
+          下一页
+          <ChevronRight size={16} />
+        </Button>
+      </div>
+    </>
   );
 }
 

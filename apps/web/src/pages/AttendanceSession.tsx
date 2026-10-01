@@ -4,7 +4,7 @@ import { ArrowLeft, Check, CheckCheck, Clock3, Pencil, X } from 'lucide-react';
 import type { AttendanceDetail, AttendanceEntry, AttendanceStatus } from '@halfacre/contracts';
 import { errorMessage, request } from '../api';
 import { AppModal, EmptyState, ErrorNotice } from '../components';
-import { DataTable } from '../framework/DataTable';
+import { DataTable, ListToolbar, TablePagination } from '../framework/DataTable';
 
 export function attendanceTime(value: string) {
   return new Intl.DateTimeFormat('zh-CN', {
@@ -227,7 +227,8 @@ export function AttendanceSession({
           返回点名记录
         </Button>
         {record && (
-          <span className={`attendance-status ${record.completedAt ? 'completed' : 'pending'}`}>
+          <span className={`status-label ${record.completedAt ? '' : 'is-disabled'}`}>
+            <i />
             {record.completedAt ? '已完成' : '进行中'}
           </span>
         )}
@@ -333,37 +334,18 @@ export function AttendanceSession({
           )}
           <DataTable
             label="本次点名明细"
-            toolbar={
-              <div className="attendance-history-toolbar">
-                <h2>点名明细</h2>
-                <span className="muted">点击记录可更正出勤，缺勤原因可随时补填</span>
-              </div>
-            }
+            toolbar={<ListToolbar summary={<span>共 {record.entries.length} 名学生</span>} />}
             pagination={
               pages > 1 && (
-                <>
-                  <span>
-                    第 {currentPage} / {pages} 页
-                  </span>
-                  <Button
-                    variant="secondary"
-                    size="sm"
-                    isDisabled={currentPage === 1}
-                    onPress={() => setPage(currentPage - 1)}
-                  >
-                    上一页
-                  </Button>
-                  <Button
-                    variant="secondary"
-                    size="sm"
-                    isDisabled={currentPage === pages}
-                    onPress={() => setPage(currentPage + 1)}
-                  >
-                    下一页
-                  </Button>
-                </>
+                <TablePagination
+                  total={record.entries.length}
+                  page={currentPage}
+                  pageSize={10}
+                  onPageChange={setPage}
+                />
               )
             }
+            footnote="点击记录可更正出勤，缺勤原因可随时补填。"
           >
             <Table.Header>
               <Table.Column>学号</Table.Column>
@@ -385,53 +367,58 @@ export function AttendanceSession({
                     <strong className="student-name">{entry.name}</strong>
                   </Table.Cell>
                   <Table.Cell>
-                    <span className={`attendance-status ${entry.status}`}>
+                    <span
+                      className={`status-label ${entry.status === 'present' ? '' : 'is-disabled'}`}
+                    >
+                      <i />
                       {statusLabels[entry.status]}
                     </span>
                   </Table.Cell>
                   <Table.Cell>
-                    <span className="attendance-reason">
+                    <span className="student-notes">
                       {entry.status === 'absent'
                         ? entry.absenceReason || <span className="muted">待补填</span>
                         : '—'}
                     </span>
                   </Table.Cell>
                   <Table.Cell>
-                    {entry.status === 'pending' ? (
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        isDisabled={pending}
-                        aria-label={`点名${entry.name}`}
-                        onPress={() => {
-                          setCurrentId(entry.id);
-                          setFailure(null);
-                          cardRef.current?.focus();
-                          cardRef.current?.scrollIntoView({ block: 'nearest' });
-                        }}
-                      >
-                        点名
-                      </Button>
-                    ) : (
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        isDisabled={pending}
-                        aria-label={
-                          entry.status === 'absent'
-                            ? `${entry.absenceReason ? '编辑' : '填写'}${entry.name}缺勤原因`
-                            : `修改${entry.name}点名记录`
-                        }
-                        onPress={() => edit(entry)}
-                      >
-                        <Pencil size={14} />
-                        {entry.status === 'absent'
-                          ? entry.absenceReason
-                            ? '编辑记录'
-                            : '补填原因'
-                          : '修改记录'}
-                      </Button>
-                    )}
+                    <div className="row-actions">
+                      {entry.status === 'pending' ? (
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          isDisabled={pending}
+                          aria-label={`点名${entry.name}`}
+                          onPress={() => {
+                            setCurrentId(entry.id);
+                            setFailure(null);
+                            cardRef.current?.focus();
+                            cardRef.current?.scrollIntoView({ block: 'nearest' });
+                          }}
+                        >
+                          点名
+                        </Button>
+                      ) : (
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          isDisabled={pending}
+                          aria-label={
+                            entry.status === 'absent'
+                              ? `${entry.absenceReason ? '编辑' : '填写'}${entry.name}缺勤原因`
+                              : `修改${entry.name}点名记录`
+                          }
+                          onPress={() => edit(entry)}
+                        >
+                          <Pencil size={14} />
+                          {entry.status === 'absent'
+                            ? entry.absenceReason
+                              ? '编辑记录'
+                              : '补填原因'
+                            : '修改记录'}
+                        </Button>
+                      )}
+                    </div>
                   </Table.Cell>
                 </Table.Row>
               )}
