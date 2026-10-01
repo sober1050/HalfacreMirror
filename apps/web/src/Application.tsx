@@ -7,6 +7,7 @@ import { Brand, LoadingPage } from './components';
 import { AppShell } from './framework/AppShell';
 import { LoginPage } from './LoginPage';
 import { AccountsPage } from './pages/AccountsPage';
+import { AttendancePage } from './pages/AttendancePage';
 import { ClassesPage } from './pages/ClassesPage';
 import { AuthorizationPage } from './pages/AuthorizationPage';
 import { RolesPage } from './pages/RolesPage';
@@ -60,6 +61,14 @@ export function Application() {
           element={
             <ProtectedPage menuId="classes">
               <ClassesPage key={user?.id} />
+            </ProtectedPage>
+          }
+        />
+        <Route
+          path="attendance"
+          element={
+            <ProtectedPage menuId="attendance">
+              <AttendancePage key={user?.id} />
             </ProtectedPage>
           }
         />

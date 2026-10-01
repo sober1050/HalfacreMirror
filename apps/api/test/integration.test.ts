@@ -1,9 +1,12 @@
 import { after, afterEach, before, beforeEach, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
 import pg from 'pg';
 import type { FastifyInstance } from 'fastify';
 import type {
   Account,
+  AttendanceDetail,
+  AttendanceRecord,
   Classroom,
   Role,
   SessionUser,
@@ -107,6 +110,16 @@ describe(
       });
       assert.equal(response.statusCode, 201, response.body);
       return response.json<Student>();
+    }
+    async function startAttendance(cookie: string, classId: string, requestId = randomUUID()) {
+      const response = await app.inject({
+        method: 'POST',
+        url: '/api/attendance',
+        headers: { ...writeHeaders, cookie },
+        payload: { classId, requestId },
+      });
+      assert.equal(response.statusCode, 201, response.body);
+      return response.json<AttendanceDetail>();
     }
     before(async () => {
       assert.ok(databaseUrl);
@@ -298,7 +311,7 @@ describe(
       assert.ok(stored.rows.every((row) => !authenticated.cookie.includes(row.token_hash)));
       await makeAccount('teacher');
       const teacher = await login('teacher');
-      assert.deepEqual(teacher.user.menuIds, ['workspace', 'classes']);
+      assert.deepEqual(teacher.user.menuIds, ['workspace', 'classes', 'attendance']);
       assert.equal(
         (await app.inject({ url: '/api/accounts', headers: { cookie: teacher.cookie } }))
           .statusCode,
@@ -340,7 +353,7 @@ describe(
         403,
       );
       const me = await app.inject({ url: '/api/auth/me', headers: { cookie: manager.cookie } });
-      assert.deepEqual(me.json<SessionUser>().menuIds, ['workspace', 'classes']);
+      assert.deepEqual(me.json<SessionUser>().menuIds, ['workspace', 'classes', 'attendance']);
     });
 
     it('prevents delegated managers from elevating roles or changing administrators', async () => {
@@ -977,6 +990,488 @@ describe(
         payload: { students: [{ name: '张三', notes: 'a'.repeat(2 * 1024 * 1024) }] },
       });
       assert.equal(tooLarge.statusCode, 413);
+    });
+
+    it('persists attendance progress, completion, later reasons and corrections with server times', async () => {
+      const classroom = await makeClass(adminCookie);
+      await makeStudent(adminCookie, classroom.id, { name: '小明', studentNumber: '001' });
+      await makeStudent(adminCookie, classroom.id, { name: '小红', studentNumber: '002' });
+      const headers = { ...writeHeaders, cookie: adminCookie };
+      const before = Date.now();
+      let record = await startAttendance(adminCookie, classroom.id);
+      assert.ok(
+        Date.parse(record.startedAt) >= before && Date.parse(record.startedAt) <= Date.now(),
+      );
+      assert.equal(record.completedAt, null);
+      assert.equal(record.totalCount, 2);
+      assert.equal(record.pendingCount, 2);
+      assert.deepEqual(
+        record.entries.map((entry) => entry.name),
+        ['小明', '小红'],
+      );
+      assert.ok(
+        record.entries.every((entry) => entry.status === 'pending' && entry.absenceReason === ''),
+      );
+      const base = `/api/attendance/${record.id}`;
+      const incomplete = await app.inject({ method: 'POST', url: `${base}/complete`, headers });
+      assert.equal(incomplete.statusCode, 409);
+      assert.equal(incomplete.json<{ code: string }>().code, 'ATTENDANCE_INCOMPLETE');
+      const present = await app.inject({
+        method: 'PATCH',
+        url: `${base}/entries/${record.entries[0]!.id}`,
+        headers,
+        payload: { status: 'present' },
+      });
+      assert.equal(present.statusCode, 200, present.body);
+      const restored = await app.inject({ url: base, headers });
+      assert.equal(restored.json<AttendanceDetail>().presentCount, 1);
+      assert.equal(restored.json<AttendanceDetail>().pendingCount, 1);
+      assert.equal(restored.json<AttendanceDetail>().startedAt, record.startedAt);
+      const absentEntry = record.entries[1]!.id;
+      const absent = await app.inject({
+        method: 'PATCH',
+        url: `${base}/entries/${absentEntry}`,
+        headers,
+        payload: { status: 'absent' },
+      });
+      assert.equal(absent.statusCode, 200, absent.body);
+      const completed = await app.inject({ method: 'POST', url: `${base}/complete`, headers });
+      assert.equal(completed.statusCode, 200, completed.body);
+      record = completed.json<AttendanceDetail>();
+      assert.ok(
+        record.completedAt && Date.parse(record.completedAt) >= Date.parse(record.startedAt),
+      );
+      assert.equal(record.pendingCount, 0);
+      assert.equal(record.presentCount, 1);
+      assert.equal(record.absentCount, 1);
+      const repeated = await app.inject({ method: 'POST', url: `${base}/complete`, headers });
+      assert.equal(repeated.json<AttendanceDetail>().completedAt, record.completedAt);
+      const reason = await app.inject({
+        method: 'PATCH',
+        url: `${base}/entries/${absentEntry}`,
+        headers,
+        payload: { absenceReason: '  病假，家长已说明  ' },
+      });
+      assert.equal(reason.statusCode, 200, reason.body);
+      assert.equal(reason.json<AttendanceDetail>().entries[1]!.absenceReason, '病假，家长已说明');
+      assert.equal(reason.json<AttendanceDetail>().completedAt, record.completedAt);
+      const corrected = await app.inject({
+        method: 'PATCH',
+        url: `${base}/entries/${absentEntry}`,
+        headers,
+        payload: { status: 'present' },
+      });
+      assert.equal(corrected.statusCode, 200, corrected.body);
+      assert.equal(corrected.json<AttendanceDetail>().entries[1]!.absenceReason, '');
+      assert.equal(corrected.json<AttendanceDetail>().presentCount, 2);
+      assert.equal(corrected.json<AttendanceDetail>().completedAt, record.completedAt);
+      const history = await app.inject({
+        url: `/api/attendance?classId=${classroom.id}&status=completed`,
+        headers,
+      });
+      assert.deepEqual(
+        history.json<AttendanceRecord[]>().map((item) => item.id),
+        [record.id],
+      );
+      assert.equal(history.json<AttendanceRecord[]>()[0]!.absentCount, 0);
+      assert.ok(!history.body.includes('entries'));
+      const ongoing = await app.inject({ url: '/api/attendance?status=in_progress', headers });
+      assert.deepEqual(ongoing.json(), []);
+    });
+
+    it('starts atomically, resumes active sessions and retains every request key across completion', async () => {
+      const classroom = await makeClass(adminCookie);
+      const headers = { ...writeHeaders, cookie: adminCookie };
+      const empty = await app.inject({
+        method: 'POST',
+        url: '/api/attendance',
+        headers,
+        payload: { classId: classroom.id, requestId: randomUUID() },
+      });
+      assert.equal(empty.statusCode, 400);
+      assert.equal(empty.json<{ code: string }>().code, 'EMPTY_CLASS');
+      await makeStudent(adminCookie, classroom.id);
+      const requestIds = [randomUUID(), randomUUID(), randomUUID()];
+      const records = await Promise.all(
+        requestIds.map((requestId) => startAttendance(adminCookie, classroom.id, requestId)),
+      );
+      const record = records[0]!;
+      assert.ok(
+        records.every((item) => item.id === record.id && item.startedAt === record.startedAt),
+      );
+      assert.equal((await pool.query('SELECT id FROM attendance_sessions')).rowCount, 1);
+      assert.equal(
+        (await pool.query('SELECT request_id FROM attendance_start_requests')).rowCount,
+        3,
+      );
+      const marked = await app.inject({
+        method: 'PATCH',
+        url: `/api/attendance/${record.id}/entries/${record.entries[0]!.id}`,
+        headers,
+        payload: { status: 'present' },
+      });
+      assert.equal(marked.statusCode, 200);
+      assert.equal(
+        (
+          await app.inject({
+            method: 'POST',
+            url: `/api/attendance/${record.id}/complete`,
+            headers,
+          })
+        ).statusCode,
+        200,
+      );
+      for (const requestId of requestIds)
+        assert.equal((await startAttendance(adminCookie, classroom.id, requestId)).id, record.id);
+      const next = await startAttendance(adminCookie, classroom.id);
+      assert.notEqual(next.id, record.id);
+      const secondClass = await makeClass(adminCookie, '另一个班级');
+      const conflict = await app.inject({
+        method: 'POST',
+        url: '/api/attendance',
+        headers,
+        payload: { classId: secondClass.id, requestId: requestIds[1] },
+      });
+      assert.equal(conflict.statusCode, 409);
+      const listed = await app.inject({ url: '/api/attendance', headers });
+      assert.deepEqual(
+        listed.json<AttendanceRecord[]>().map((item) => item.id),
+        [next.id, record.id],
+      );
+      const ongoing = await app.inject({
+        url: `/api/attendance?classId=${classroom.id}&status=in_progress`,
+        headers,
+      });
+      assert.deepEqual(
+        ongoing.json<AttendanceRecord[]>().map((item) => item.id),
+        [next.id],
+      );
+    });
+
+    it('preserves attendance snapshots and unfinished work when classes and students change or disappear', async () => {
+      const classroom = await makeClass(adminCookie, '开始时班名');
+      const student = await makeStudent(adminCookie, classroom.id, {
+        name: '开始时姓名',
+        studentNumber: '0007',
+      });
+      const requestId = randomUUID();
+      const record = await startAttendance(adminCookie, classroom.id, requestId);
+      const headers = { ...writeHeaders, cookie: adminCookie };
+      assert.equal(
+        (
+          await app.inject({
+            method: 'PATCH',
+            url: `/api/classes/${classroom.id}`,
+            headers,
+            payload: { name: '新班名' },
+          })
+        ).statusCode,
+        200,
+      );
+      assert.equal(
+        (
+          await app.inject({
+            method: 'PATCH',
+            url: `/api/classes/${classroom.id}/students/${student.id}`,
+            headers,
+            payload: { name: '新姓名', studentNumber: '0088' },
+          })
+        ).statusCode,
+        200,
+      );
+      await makeStudent(adminCookie, classroom.id, { name: '后来加入的学生' });
+      const beforeDeletion = await app.inject({ url: `/api/attendance/${record.id}`, headers });
+      assert.equal(beforeDeletion.json<AttendanceDetail>().className, '开始时班名');
+      assert.equal(beforeDeletion.json<AttendanceDetail>().totalCount, 1);
+      assert.equal(beforeDeletion.json<AttendanceDetail>().entries[0]!.name, '开始时姓名');
+      assert.equal(beforeDeletion.json<AttendanceDetail>().entries[0]!.studentNumber, '0007');
+      assert.equal(
+        (
+          await app.inject({
+            method: 'DELETE',
+            url: `/api/classes/${classroom.id}/students/${student.id}`,
+            headers,
+          })
+        ).statusCode,
+        200,
+      );
+      assert.equal(
+        (await app.inject({ method: 'DELETE', url: `/api/classes/${classroom.id}`, headers }))
+          .statusCode,
+        200,
+      );
+      const afterDeletion = await app.inject({ url: `/api/attendance/${record.id}`, headers });
+      const retained = afterDeletion.json<AttendanceDetail>();
+      assert.equal(retained.classId, null);
+      assert.equal(retained.className, '开始时班名');
+      assert.equal(retained.entries[0]!.studentId, null);
+      assert.equal(retained.entries[0]!.name, '开始时姓名');
+      assert.equal(retained.entries[0]!.studentNumber, '0007');
+      assert.equal((await startAttendance(adminCookie, classroom.id, requestId)).id, record.id);
+      const updated = await app.inject({
+        method: 'PATCH',
+        url: `/api/attendance/${record.id}/entries/${record.entries[0]!.id}`,
+        headers,
+        payload: { status: 'absent', absenceReason: '事后补录' },
+      });
+      assert.equal(updated.statusCode, 200, updated.body);
+      assert.equal(
+        (
+          await app.inject({
+            method: 'POST',
+            url: `/api/attendance/${record.id}/complete`,
+            headers,
+          })
+        ).statusCode,
+        200,
+      );
+      const history = await app.inject({ url: '/api/attendance', headers });
+      assert.deepEqual(
+        history.json<AttendanceRecord[]>().map((item) => item.id),
+        [record.id],
+      );
+    });
+
+    it('isolates all attendance operations by account and rejects wrong-session entries', async () => {
+      await makeAccount('attendance-owner');
+      await makeAccount('attendance-other');
+      await makeAccount('attendance-denied', []);
+      const owner = (await login('attendance-owner')).cookie;
+      const other = (await login('attendance-other')).cookie;
+      const denied = (await login('attendance-denied')).cookie;
+      const classroom = await makeClass(owner);
+      await makeStudent(owner, classroom.id);
+      const record = await startAttendance(owner, classroom.id);
+      const path = `/api/attendance/${record.id}`;
+      for (const cookie of [other, adminCookie]) {
+        for (const url of [
+          '/api/attendance',
+          `/api/attendance?classId=${classroom.id}`,
+          '/api/attendance/classes',
+        ]) {
+          const list = await app.inject({ url, headers: { cookie } });
+          assert.equal(list.statusCode, 200, list.body);
+          assert.deepEqual(list.json(), []);
+        }
+      }
+      for (const [cookie, expected] of [
+        [other, 404],
+        [adminCookie, 404],
+        [denied, 403],
+        ['', 401],
+      ] as const) {
+        const headers = { ...writeHeaders, cookie };
+        assert.equal((await app.inject({ url: path, headers })).statusCode, expected);
+        assert.equal(
+          (
+            await app.inject({
+              method: 'POST',
+              url: '/api/attendance',
+              headers,
+              payload: { classId: classroom.id, requestId: randomUUID() },
+            })
+          ).statusCode,
+          expected,
+        );
+        assert.equal(
+          (await app.inject({ method: 'POST', url: `${path}/complete`, headers })).statusCode,
+          expected,
+        );
+        assert.equal(
+          (
+            await app.inject({
+              method: 'PATCH',
+              url: `${path}/entries/${record.entries[0]!.id}`,
+              headers,
+              payload: { status: 'present' },
+            })
+          ).statusCode,
+          expected,
+        );
+      }
+      for (const [cookie, expected] of [
+        [denied, 403],
+        ['', 401],
+      ] as const)
+        for (const url of ['/api/attendance', '/api/attendance/classes'])
+          assert.equal((await app.inject({ url, headers: { cookie } })).statusCode, expected);
+      const secondClass = await makeClass(owner, '其他班级');
+      await makeStudent(owner, secondClass.id);
+      const secondRecord = await startAttendance(owner, secondClass.id);
+      const wrongParent = await app.inject({
+        method: 'PATCH',
+        url: `/api/attendance/${secondRecord.id}/entries/${record.entries[0]!.id}`,
+        headers: { ...writeHeaders, cookie: owner },
+        payload: { status: 'absent' },
+      });
+      assert.equal(wrongParent.statusCode, 404);
+      const unchanged = await app.inject({ url: path, headers: { cookie: owner } });
+      assert.equal(unchanged.json<AttendanceDetail>().pendingCount, 1);
+    });
+
+    it('supports attendance-only roles and applies grant revocations immediately without reseeding them', async () => {
+      await makeAccount('attendance-teacher');
+      const cookie = (await login('attendance-teacher')).cookie;
+      const classroom = await makeClass(cookie);
+      await makeStudent(cookie, classroom.id);
+      async function grant(menuIds: Role['menuIds']) {
+        const result = await app.inject({
+          method: 'PUT',
+          url: `/api/roles/${teacherRole.id}/menus`,
+          headers: { ...writeHeaders, cookie: adminCookie },
+          payload: { menuIds },
+        });
+        assert.equal(result.statusCode, 200, result.body);
+      }
+      await grant(['attendance']);
+      assert.equal(
+        (await app.inject({ url: '/api/classes', headers: { cookie } })).statusCode,
+        403,
+      );
+      const choices = await app.inject({ url: '/api/attendance/classes', headers: { cookie } });
+      assert.equal(choices.statusCode, 200, choices.body);
+      assert.deepEqual(
+        choices.json<Classroom[]>().map((item) => item.id),
+        [classroom.id],
+      );
+      const record = await startAttendance(cookie, classroom.id);
+      const headers = { ...writeHeaders, cookie };
+      await grant([]);
+      await seedDatabase(databaseUrl!, 'admin', password);
+      await migrateDatabase(databaseUrl!);
+      for (const url of [
+        '/api/attendance',
+        '/api/attendance/classes',
+        `/api/attendance/${record.id}`,
+      ])
+        assert.equal((await app.inject({ url, headers })).statusCode, 403);
+      assert.equal(
+        (
+          await app.inject({
+            method: 'POST',
+            url: '/api/attendance',
+            headers,
+            payload: { classId: classroom.id, requestId: randomUUID() },
+          })
+        ).statusCode,
+        403,
+      );
+      assert.equal(
+        (
+          await app.inject({
+            method: 'PATCH',
+            url: `/api/attendance/${record.id}/entries/${record.entries[0]!.id}`,
+            headers,
+            payload: { status: 'present' },
+          })
+        ).statusCode,
+        403,
+      );
+      assert.equal(
+        (
+          await app.inject({
+            method: 'POST',
+            url: `/api/attendance/${record.id}/complete`,
+            headers,
+          })
+        ).statusCode,
+        403,
+      );
+      await grant(['attendance']);
+      const restored = await app.inject({ url: `/api/attendance/${record.id}`, headers });
+      assert.equal(restored.statusCode, 200);
+      assert.equal(restored.json<AttendanceDetail>().pendingCount, 1);
+    });
+
+    it('rejects forged attendance metadata, invalid states, non-absence reasons and malformed queries', async () => {
+      const classroom = await makeClass(adminCookie);
+      await makeStudent(adminCookie, classroom.id);
+      const headers = { ...writeHeaders, cookie: adminCookie };
+      const startPayload = { classId: classroom.id, requestId: randomUUID() };
+      for (const payload of [
+        { classId: classroom.id },
+        { ...startPayload, classId: 'invalid' },
+        { ...startPayload, requestId: 'invalid' },
+        { ...startPayload, ownerId: adminAccount.id },
+        { ...startPayload, startedAt: '2000-01-01T00:00:00.000Z' },
+        { ...startPayload, entries: [] },
+      ]) {
+        const response = await app.inject({
+          method: 'POST',
+          url: '/api/attendance',
+          headers,
+          payload,
+        });
+        assert.equal(response.statusCode, 400, response.body);
+      }
+      const record = await startAttendance(adminCookie, classroom.id);
+      const entryPath = `/api/attendance/${record.id}/entries/${record.entries[0]!.id}`;
+      for (const payload of [
+        {},
+        { status: 'pending' },
+        { status: 'late' },
+        { status: null },
+        { absenceReason: '不能给待点名学生填原因' },
+        { absenceReason: 'x'.repeat(501) },
+        { absenceReason: '\0' },
+        { absenceReason: null },
+        { status: 'present', absenceReason: '病假' },
+        { status: 'present', studentId: randomUUID() },
+        { status: 'present', ownerId: adminAccount.id },
+      ]) {
+        const response = await app.inject({ method: 'PATCH', url: entryPath, headers, payload });
+        assert.equal(response.statusCode, 400, JSON.stringify(payload));
+      }
+      for (const query of [
+        'classId=invalid',
+        'status=invalid',
+        'status=completed&status=in_progress',
+        'unknown=value',
+        `classId=${classroom.id}&classId=${classroom.id}`,
+      ]) {
+        const response = await app.inject({ url: `/api/attendance?${query}`, headers });
+        assert.equal(response.statusCode, 400, response.body);
+      }
+      assert.equal(
+        (await app.inject({ url: '/api/attendance/not-a-uuid', headers })).statusCode,
+        400,
+      );
+      assert.equal(
+        (
+          await app.inject({
+            method: 'PATCH',
+            url: `/api/attendance/${record.id}/entries/invalid`,
+            headers,
+            payload: { status: 'present' },
+          })
+        ).statusCode,
+        400,
+      );
+      assert.equal(
+        (
+          await app.inject({
+            method: 'POST',
+            url: `/api/attendance/${record.id}/complete`,
+            headers,
+            payload: { completedAt: 'forged' },
+          })
+        ).statusCode,
+        400,
+      );
+      const read = await app.inject({ url: `/api/attendance/${record.id}`, headers });
+      assert.equal(read.json<AttendanceDetail>().pendingCount, 1);
+      assert.equal(read.json<AttendanceDetail>().entries[0]!.absenceReason, '');
+      assert.equal(
+        (
+          await app.inject({
+            method: 'POST',
+            url: '/api/attendance',
+            headers: { cookie: adminCookie },
+            payload: startPayload,
+          })
+        ).statusCode,
+        403,
+      );
     });
 
     it('rate-limits password guessing', async () => {

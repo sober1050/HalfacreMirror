@@ -46,7 +46,10 @@ export async function seedDatabase(
         .values({ roleId: teacher.id, menuId: 'workspace' })
         .onConflictDoNothing();
       if (createdRoles.some((role) => role.code === 'teacher'))
-        await tx.insert(roleMenus).values({ roleId: teacher.id, menuId: 'classes' });
+        await tx.insert(roleMenus).values([
+          { roleId: teacher.id, menuId: 'classes' },
+          { roleId: teacher.id, menuId: 'attendance' },
+        ]);
       const [existing] = await tx
         .select()
         .from(accounts)

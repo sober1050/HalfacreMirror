@@ -1,10 +1,19 @@
 import { z } from 'zod';
 
-export const menuIds = ['workspace', 'classes', 'accounts', 'roles', 'authorization'] as const;
+export const menuIds = [
+  'workspace',
+  'classes',
+  'attendance',
+  'accounts',
+  'roles',
+  'authorization',
+] as const;
 export type MenuId = (typeof menuIds)[number];
 export type Permission =
   | 'classes.read'
   | 'classes.manage'
+  | 'attendance.read'
+  | 'attendance.manage'
   | 'accounts.read'
   | 'accounts.manage'
   | 'roles.read'
@@ -38,6 +47,14 @@ export const MENU_DEFINITIONS: MenuDefinition[] = [
     description: '管理自己的班级与学生名册',
     group: '工作空间',
     permissions: ['classes.read', 'classes.manage'],
+  },
+  {
+    id: 'attendance',
+    label: '出勤点名',
+    path: '/attendance',
+    description: '按班级点名、补充缺勤原因和查看历史记录',
+    group: '工作空间',
+    permissions: ['attendance.read', 'attendance.manage'],
   },
   {
     id: 'accounts',
@@ -108,6 +125,23 @@ export const importStudentsSchema = z.strictObject({
 });
 export const listClassesQuerySchema = z.strictObject({ search: listSearchSchema });
 export const listStudentsQuerySchema = z.strictObject({ search: listSearchSchema });
+export const startAttendanceSchema = z.strictObject({
+  classId: z.string().uuid(),
+  requestId: z.string().uuid(),
+});
+export const listAttendanceQuerySchema = z.strictObject({
+  classId: z.string().uuid().optional(),
+  status: z.enum(['in_progress', 'completed']).optional(),
+});
+export const updateAttendanceEntrySchema = z
+  .strictObject({
+    status: z.enum(['present', 'absent']).optional(),
+    absenceReason: classTextSchema.pipe(z.string().max(500, '缺勤原因最多 500 字')).optional(),
+  })
+  .refine(
+    (value) => value.status !== undefined || value.absenceReason !== undefined,
+    '请填写点名结果或缺勤原因',
+  );
 export const createAccountSchema = z.object({
   username: usernameSchema,
   displayName: z.string().trim().min(1).max(60),
@@ -151,6 +185,33 @@ export interface ImportStudentsResult {
 }
 export type ListClassesQuery = z.infer<typeof listClassesQuerySchema>;
 export type ListStudentsQuery = z.infer<typeof listStudentsQuerySchema>;
+export type StartAttendanceInput = z.infer<typeof startAttendanceSchema>;
+export type ListAttendanceQuery = z.infer<typeof listAttendanceQuerySchema>;
+export type UpdateAttendanceEntryInput = z.infer<typeof updateAttendanceEntrySchema>;
+
+export type AttendanceStatus = 'pending' | 'present' | 'absent';
+export interface AttendanceEntry {
+  id: string;
+  studentId: string | null;
+  studentNumber: string;
+  name: string;
+  status: AttendanceStatus;
+  absenceReason: string;
+}
+export interface AttendanceRecord {
+  id: string;
+  classId: string | null;
+  className: string;
+  startedAt: string;
+  completedAt: string | null;
+  totalCount: number;
+  presentCount: number;
+  absentCount: number;
+  pendingCount: number;
+}
+export interface AttendanceDetail extends AttendanceRecord {
+  entries: AttendanceEntry[];
+}
 
 export interface Classroom {
   id: string;

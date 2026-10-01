@@ -1,5 +1,5 @@
 import { sql } from 'drizzle-orm';
-import type { MenuId } from '@halfacre/contracts';
+import type { AttendanceStatus, MenuId } from '@halfacre/contracts';
 import {
   pgTable,
   uuid,
@@ -11,6 +11,7 @@ import {
   index,
   check,
   integer,
+  uniqueIndex,
 } from 'drizzle-orm/pg-core';
 
 export const accounts = pgTable(
@@ -65,7 +66,7 @@ export const roleMenus = pgTable(
     primaryKey({ columns: [table.roleId, table.menuId] }),
     check(
       'role_menus_menu_id_check',
-      sql`${table.menuId} IN ('workspace', 'classes', 'accounts', 'roles', 'authorization')`,
+      sql`${table.menuId} IN ('workspace', 'classes', 'attendance', 'accounts', 'roles', 'authorization')`,
     ),
   ],
 );
@@ -119,4 +120,69 @@ export const students = pgTable(
     index('students_class_idx').on(table.classId),
     check('students_name_check', sql`length(trim(${table.name})) > 0`),
   ],
+);
+
+export const attendanceSessions = pgTable(
+  'attendance_sessions',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    ownerId: uuid('owner_id')
+      .notNull()
+      .references(() => accounts.id, { onDelete: 'cascade' }),
+    classId: uuid('class_id').references(() => classes.id, { onDelete: 'set null' }),
+    className: varchar('class_name', { length: 60 }).notNull(),
+    startedAt: timestamp('started_at', { withTimezone: true }).notNull().defaultNow(),
+    completedAt: timestamp('completed_at', { withTimezone: true }),
+  },
+  (table) => [
+    index('attendance_sessions_owner_started_idx').on(table.ownerId, table.startedAt),
+    uniqueIndex('attendance_sessions_active_class_idx')
+      .on(table.classId)
+      .where(sql`${table.completedAt} IS NULL`),
+  ],
+);
+
+// Historical names and numbers remain intact when the source roster changes.
+export const attendanceEntries = pgTable(
+  'attendance_entries',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    sessionId: uuid('session_id')
+      .notNull()
+      .references(() => attendanceSessions.id, { onDelete: 'cascade' }),
+    studentId: uuid('student_id').references(() => students.id, { onDelete: 'set null' }),
+    studentNumber: varchar('student_number', { length: 40 }).notNull(),
+    name: varchar('name', { length: 60 }).notNull(),
+    sortOrder: integer('sort_order').notNull(),
+    status: varchar('status', { length: 7 }).$type<AttendanceStatus>().notNull().default('pending'),
+    absenceReason: varchar('absence_reason', { length: 500 }).notNull().default(''),
+  },
+  (table) => [
+    uniqueIndex('attendance_entries_session_order_idx').on(table.sessionId, table.sortOrder),
+    index('attendance_entries_student_idx').on(table.studentId),
+    check(
+      'attendance_entries_status_check',
+      sql`${table.status} IN ('pending', 'present', 'absent')`,
+    ),
+    check(
+      'attendance_entries_reason_check',
+      sql`${table.status} = 'absent' OR ${table.absenceReason} = ''`,
+    ),
+  ],
+);
+
+// Every retry key is retained, including keys that resume the same active session.
+export const attendanceStartRequests = pgTable(
+  'attendance_start_requests',
+  {
+    ownerId: uuid('owner_id')
+      .notNull()
+      .references(() => accounts.id, { onDelete: 'cascade' }),
+    requestId: uuid('request_id').notNull(),
+    classId: uuid('class_id').notNull(),
+    sessionId: uuid('session_id')
+      .notNull()
+      .references(() => attendanceSessions.id, { onDelete: 'cascade' }),
+  },
+  (table) => [primaryKey({ columns: [table.ownerId, table.requestId] })],
 );

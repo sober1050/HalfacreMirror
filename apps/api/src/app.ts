@@ -21,6 +21,9 @@ import {
   importStudentsSchema,
   listClassesQuerySchema,
   listStudentsQuerySchema,
+  startAttendanceSchema,
+  listAttendanceQuerySchema,
+  updateAttendanceEntrySchema,
   type Permission,
   type SessionUser,
 } from '@halfacre/contracts';
@@ -30,6 +33,7 @@ import { accounts, accountRoles, roles, roleMenus, sessions } from './db/schema.
 import { ApiFailure, forbidden, notFound } from './errors.js';
 import { hashPassword, verifyPassword, hashToken } from './password.js';
 import * as classStore from './classes.js';
+import * as attendanceStore from './attendance.js';
 import {
   assertActiveAdministrator,
   assertAssignableRoles,
@@ -50,6 +54,7 @@ const COOKIE_NAME = 'hm_session';
 const success = { ok: true } as const;
 const idSchema = z.object({ id: z.string().uuid() });
 const studentIdSchema = idSchema.extend({ studentId: z.string().uuid() });
+const attendanceEntryIdSchema = idSchema.extend({ entryId: z.string().uuid() });
 
 export function buildApp(config: AppConfig, options: { logger?: boolean } = {}) {
   const { db, pool } = createDatabase(config.databaseUrl);
@@ -292,6 +297,49 @@ export function buildApp(config: AppConfig, options: { logger?: boolean } = {}) 
         const { id, studentId } = studentIdSchema.parse(request.params);
         await classStore.deleteStudent(tx, user.id, id, studentId);
         return success;
+      }),
+    );
+
+    app.get('/api/attendance/classes', async (request) => {
+      const user = await readUser(request, 'attendance.read');
+      return classStore.listClasses(db, user.id, listClassesQuerySchema.parse(request.query));
+    });
+    app.get('/api/attendance', async (request) => {
+      const user = await readUser(request, 'attendance.read');
+      return attendanceStore.listAttendance(
+        db,
+        user.id,
+        listAttendanceQuerySchema.parse(request.query),
+      );
+    });
+    app.post('/api/attendance', async (request, reply) => {
+      const result = await mutate(request, ['attendance.manage'], (tx, user) =>
+        attendanceStore.startAttendance(tx, user.id, startAttendanceSchema.parse(request.body)),
+      );
+      return reply.status(201).send(result);
+    });
+    app.get('/api/attendance/:id', async (request) => {
+      const user = await readUser(request, 'attendance.read');
+      const { id } = idSchema.parse(request.params);
+      return attendanceStore.findAttendance(db, user.id, id);
+    });
+    app.patch('/api/attendance/:id/entries/:entryId', async (request) =>
+      mutate(request, ['attendance.manage'], (tx, user) => {
+        const { id, entryId } = attendanceEntryIdSchema.parse(request.params);
+        return attendanceStore.updateAttendanceEntry(
+          tx,
+          user.id,
+          id,
+          entryId,
+          updateAttendanceEntrySchema.parse(request.body),
+        );
+      }),
+    );
+    app.post('/api/attendance/:id/complete', async (request) =>
+      mutate(request, ['attendance.manage'], (tx, user) => {
+        const { id } = idSchema.parse(request.params);
+        z.strictObject({}).parse(request.body ?? {});
+        return attendanceStore.completeAttendance(tx, user.id, id);
       }),
     );
 

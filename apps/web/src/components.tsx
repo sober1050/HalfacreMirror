@@ -2,6 +2,7 @@ import { Button, Modal, Spinner } from '@heroui/react';
 import {
   BookOpen,
   CircleAlert,
+  ClipboardCheck,
   GraduationCap,
   Inbox,
   LayoutGrid,
@@ -15,6 +16,7 @@ import type { MenuId } from '@halfacre/contracts';
 export const menuIcons: Record<MenuId, ReactNode> = {
   workspace: <LayoutGrid aria-hidden="true" />,
   classes: <GraduationCap aria-hidden="true" />,
+  attendance: <ClipboardCheck aria-hidden="true" />,
   accounts: <Users aria-hidden="true" />,
   roles: <ShieldCheck aria-hidden="true" />,
   authorization: <BookOpen aria-hidden="true" />,
