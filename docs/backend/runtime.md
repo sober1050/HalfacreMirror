@@ -80,7 +80,7 @@ Cookie 与 rate-limit 插件注册完成后，在 `app.after` 注册路由，让
 
 新加唯一约束如果需要不同用户提示，不能假设已有 `23505` 映射能区分领域；应在相关操作中明确处理。业务具体错误和状态看 [模块 API 表](../modules/README.md)。
 
-路径 schema 位于 `app.ts`，输入 body/query schema 位于共享契约。账户、角色、认证 body 的 `z.object` 会移除未知字段，班级/学生/点名 body 和列表 query 多用 `z.strictObject` 拒绝未知字段；新增接口需明确选择，不能在文档中一概写成严格拒绝。
+路径 schema 位于 `app.ts`，输入 body/query schema 位于共享契约。随机点名提供 `GET /api/random-roll-call/classes`（可选 `search`）与 `GET /api/random-roll-call/classes/:classId/students`（必须无 query，返回整个名册的 ID、姓名和学号）；两者逐请求校验 `random-roll-call.use` 和账户归属，不提供随机结果的写入端点。账户、角色、认证 body 的 `z.object` 会移除未知字段，班级/学生/点名 body 和列表 query 多用 `z.strictObject` 拒绝未知字段；新增接口需明确选择，不能在文档中一概写成严格拒绝。
 
 响应目前是返回对象后交给 Fastify JSON 序列化；共享 TypeScript 响应接口没有自动的运行时响应校验或生成 OpenAPI。日期由各查询呈现函数转 ISO 字符串。
 

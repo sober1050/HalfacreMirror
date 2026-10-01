@@ -47,6 +47,8 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
 
 添加菜单页时，在共享契约中登记菜单与权限，在 [`menuIcons`](branding.md) 中登记图标，再于 `Application` 的 `AppShell` 子路由内使用私有 `ProtectedPage`。例如当前 `attendance` 路由将 `AttendancePage` 包在 `menuId="attendance"` 的保护层内，并以 `user?.id` 作为页面 key。菜单授权页面的能力描述也须覆盖新增菜单，业务接口继续在服务端校验权限。
 
+`random-roll-call` 路由同样以账户 ID 作为页面 key，挂载 [RandomRollCallPage](../../apps/web/src/pages/RandomRollCallPage.tsx)。切换账户销毁旧页面、定时器和名册请求；浏览器持久记录另按账户与班级分区，规则见[随机点名](../modules/random-roll-call.md)。
+
 ## 状态与副作用
 
 - `Application` 在 `loading` 时显示 `LoadingPage`；没有用户且存在连接错误时显示重连页。已经登录时的刷新错误由壳内的 `ErrorNotice` 提示，页面可以保留。

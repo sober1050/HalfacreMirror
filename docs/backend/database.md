@@ -56,7 +56,7 @@ Drizzle schema 包含 **10 张业务表**，另有迁移器管理的 `schema_mig
 | `accounts`                  | UUID `id`、`username varchar(40)`、`display_name varchar(60)`、`password_hash text`、`status varchar(8)`、`created_at`              | id 主键；username 唯一且必须小写；status 仅 active/disabled，默认 active                                                  |
 | `roles`                     | UUID `id`、`code varchar(40)`、`name varchar(40)`、`description varchar(200)`、`built_in boolean`                                   | id 主键；code 唯一；说明默认空，built_in 默认 false                                                                       |
 | `account_roles`             | `account_id`、`role_id`                                                                                                             | 联合主键；role_id 索引                                                                                                    |
-| `role_menus`                | `role_id`、`menu_id varchar(40)`                                                                                                    | 联合主键；menu_id CHECK 限于代码支持的六个菜单                                                                            |
+| `role_menus`                | `role_id`、`menu_id varchar(40)`                                                                                                    | 联合主键；menu_id CHECK 限于代码支持的七个菜单                                                                            |
 | `sessions`                  | `token_hash varchar(64)`、`account_id`、`expires_at`、`created_at`                                                                  | token_hash 主键；account_id 与 expires_at 各有索引                                                                        |
 | `classes`                   | UUID `id`、`owner_id`、`name varchar(60)`、`created_at`                                                                             | id 主键；name trim 后非空；owner_id 索引                                                                                  |
 | `students`                  | UUID `id`、identity `sort_order`、`class_id`、`student_number varchar(40)`、`name varchar(60)`、`notes varchar(500)`、`created_at`  | id 主键；name trim 后非空；class_id 索引；学号/备注默认空，无姓名/学号唯一约束                                            |
@@ -92,12 +92,13 @@ Drizzle schema 包含 **10 张业务表**，另有迁移器管理的 `schema_mig
 
 已有版本：
 
-| 迁移                                                                                     | 内容                                                                   |
-| ---------------------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
-| [0001_initial.sql](../../apps/api/migrations/0001_initial.sql)                           | 账户、角色、角色菜单、会话                                             |
-| [0002_classes.sql](../../apps/api/migrations/0002_classes.sql)                           | 班级/学生、扩展菜单 CHECK，并向现有内建 admin/teacher 授予 classes     |
-| [0003_student_import_order.sql](../../apps/api/migrations/0003_student_import_order.sql) | 学生 identity sort_order，保留导入行序                                 |
-| [0004_attendance.sql](../../apps/api/migrations/0004_attendance.sql)                     | 三张点名表、扩展菜单 CHECK，并向现有内建 admin/teacher 授予 attendance |
+| 迁移                                                                                       | 内容                                                                                     |
+| ------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------- |
+| [0001_initial.sql](../../apps/api/migrations/0001_initial.sql)                             | 账户、角色、角色菜单、会话                                                               |
+| [0002_classes.sql](../../apps/api/migrations/0002_classes.sql)                             | 班级/学生、扩展菜单 CHECK，并向现有内建 admin/teacher 授予 classes                       |
+| [0003_student_import_order.sql](../../apps/api/migrations/0003_student_import_order.sql)   | 学生 identity sort_order，保留导入行序                                                   |
+| [0004_attendance.sql](../../apps/api/migrations/0004_attendance.sql)                       | 三张点名表、扩展菜单 CHECK，并向现有内建 admin/teacher 授予 attendance                   |
+| [0005_random_roll_call_menu.sql](../../apps/api/migrations/0005_random_roll_call_menu.sql) | 扩展菜单 CHECK，并向现有内建 admin/teacher 一次性授予 random-roll-call；不增加随机记录表 |
 
 修改数据库必须新增顺序编号迁移，并同步 Drizzle schema；不要改已执行文件，包括仅改 SQL 注释或格式也会改变 checksum。当前迁移器没有 down 回滚命令、自动差异生成或自动删除迁移记录机制。迁移锁与业务安全锁使用不同 key，不能假设执行迁移时所有 HTTP 写请求自动停住。
 
@@ -106,11 +107,13 @@ Drizzle schema 包含 **10 张业务表**，另有迁移器管理的 `schema_mig
 [seedDatabase](../../apps/api/src/db/seed.ts) 由 [scripts/seed.ts](../../apps/api/scripts/seed.ts) 调用，根命令为 `pnpm db:seed`。它在数据库事务和 `lockSecurity(184371, 1)` 内：
 
 1. 以 code 唯一性创建缺失的内建 `admin` / `teacher`；若已有同 code 角色却非 builtIn，则报错。
-2. admin 补齐全部代码菜单，teacher 补入 workspace；**仅本次新建 teacher** 时额外授予 classes 和 attendance。
+2. admin 补齐全部代码菜单，teacher 补入 workspace；**仅本次新建 teacher** 时额外授予 classes、attendance 和 random-roll-call。
 3. 规范化管理员登录名后，若同名账户已存在，保留其密码、状态和角色关联并返回 `existing`；不会强制将此账户重新提升为管理员。
 4. 首次建账户要求有效 `ADMIN_PASSWORD`，无默认密码；哈希后创建账户并关联 admin，返回 `created`。
 
-已有环境获得新增默认工具权限靠新迁移；seed 重跑不会恢复曾被撤销的教师 classes/attendance 权限。工作台和管理员全部菜单属于固定规则，应与这一保留撤销原则分开理解。
+随机点名记录保存在浏览器，不创建对应数据表；但新增菜单必须先执行 `0005_random_roll_call_menu.sql`，使角色菜单 CHECK 接受新值。
+
+已有环境获得新增默认工具权限靠新迁移；seed 重跑不会恢复曾被撤销的教师 classes/attendance/random-roll-call 权限。工作台和管理员全部菜单属于固定规则，应与这一保留撤销原则分开理解。
 
 ## 真实消费者
 
@@ -121,7 +124,7 @@ Drizzle schema 包含 **10 张业务表**，另有迁移器管理的 `schema_mig
 
 ## 验证方式
 
-[`integration.test.ts`](../../apps/api/test/integration.test.ts) 在 setup 连续执行两次迁移，并检查 seed 保留密码/角色关联、撤权后重复 seed 和点名历史快照等行为。当前没有自动 down migration 测试；恢复能力需在部署环境另行验证。
+[`integration.test.ts`](../../apps/api/test/integration.test.ts) 在 setup 连续执行两次迁移，并检查 seed 保留密码/角色关联、撤权后重复 seed 和点名历史快照等行为；随机点名菜单升级用例在事务内执行真实 `0005` SQL，验证仅内建角色获得默认授权，并保留既有自定义授权、学生和点名快照。当前没有自动 down migration 测试；恢复能力需在部署环境另行验证。
 
 ```bash
 pnpm --filter @halfacre/api typecheck

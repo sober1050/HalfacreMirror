@@ -10,14 +10,15 @@
 
 ## 公开接口
 
-| 参数          | 类型 / 默认值           | 用途                                       |
-| ------------- | ----------------------- | ------------------------------------------ |
-| `open`        | 必填 `boolean`          | 受控显示状态                               |
-| `onClose`     | 必填 `() => void`       | 用户请求关闭时通知父级；父级应改变 open    |
-| `title`       | 必填 `string`           | 可见标题，同时作为 dialog 的可访问名称     |
-| `description` | 可选 `string`           | 内容区顶部说明                             |
-| `busy`        | `boolean`，默认 `false` | 禁止组件提供的关闭操作，通常对应业务提交中 |
-| `children`    | 必填 `ReactNode`        | 表单、错误、取消与提交按钮等业务内容       |
+| 参数              | 类型 / 默认值                            | 用途                                               |
+| ----------------- | ---------------------------------------- | -------------------------------------------------- |
+| `open`            | 必填 `boolean`                           | 受控显示状态                                       |
+| `onClose`         | 必填 `() => void`                        | 用户请求关闭时通知父级；父级应改变 open            |
+| `title`           | 必填 `string`                            | 可见标题，同时作为 dialog 的可访问名称             |
+| `description`     | 可选 `string`                            | 内容区顶部说明                                     |
+| `busy`            | `boolean`，默认 `false`                  | 禁止组件提供的关闭操作，通常对应业务提交中         |
+| `portalContainer` | 可选 `Element`，默认沿用 HeroUI 挂载位置 | 指定弹层挂载容器；原生全屏内的确认框应传入全屏元素 |
+| `children`        | 必填 `ReactNode`                         | 表单、错误、取消与提交按钮等业务内容               |
 
 固定布局为 HeroUI `Modal.Container size="md" placement="center" scroll="inside"`，统一使用 `.app-modal`。需要不同大小、复杂分栏或其他定位时，先判断是否应扩展公共能力，避免在业务 CSS 中随意改公共弹窗尺寸。
 
@@ -92,6 +93,8 @@ export function NoteDialogExample({
 
 本例采用“打开时挂载，关闭时卸载”的调用方式，父组件例如 `{open && <NoteDialogExample ... />}`。需要保留弹窗组件实例时，由父组件或业务组件在开始编辑时初始化草稿和清除旧错误。
 
+全屏内的实际接入见 [`RandomRollCallPage.tsx`](../../apps/web/src/pages/RandomRollCallPage.tsx)：页面持有舞台元素 ref，原生全屏或窗口全屏开启时将该元素传给 `portalContainer`，普通页面传 `undefined`。这样重开确认框留在全屏容器内，继续使用公共弹窗的关闭与忙碌规则。
+
 ## 状态与副作用
 
 - `busy=false` 时提供关闭图标，允许 backdrop/键盘关闭；收到 `onOpenChange(false)` 时调用 `onClose`。
@@ -100,6 +103,7 @@ export function NoteDialogExample({
 - `AppModal` 不捕获 submit 的异常，也不清草稿或错误。失败时由业务组件显示 `ErrorNotice` 并保留可修正内容。
 - 关闭或卸载不自动取消请求。可取消的读取使用 AbortController；已发出的写入即使页面离开也可能提交，调用者应隔离迟到响应，并按业务提供恢复或幂等策略。
 - 组件依赖 HeroUI 的 overlay 生命周期管理焦点。业务页面有全局快捷键时，仍需显式避开 dialog、输入框和组合输入状态，参考点名模块。
+- `portalContainer` 直接传给 HeroUI `Modal.Backdrop` 的 `UNSTABLE_portalContainer`，组件不创建或持有该元素，也不负责进入、退出全屏。父组件应保证弹窗打开期间容器仍已挂载，并在自身的全屏快捷键处理里让弹窗优先处理焦点与 Esc；不传时沿用 HeroUI 默认 portal。
 
 ## 真实消费者
 
@@ -107,6 +111,7 @@ export function NoteDialogExample({
 - [`ClassesPage.tsx`](../../apps/web/src/pages/ClassesPage.tsx) / [`ClassStudents.tsx`](../../apps/web/src/pages/ClassStudents.tsx) 管理班级和学生的编辑/删除弹窗。
 - [`StudentImportModal.tsx`](../../apps/web/src/pages/StudentImportModal.tsx) 组合导入流程；[`AttendanceSession.tsx`](../../apps/web/src/pages/AttendanceSession.tsx) 组合出勤更正。
 - [`AccountsPage.tsx`](../../apps/web/src/pages/AccountsPage.tsx)、[`RolesPage.tsx`](../../apps/web/src/pages/RolesPage.tsx)、[`AuthorizationPage.tsx`](../../apps/web/src/pages/AuthorizationPage.tsx) 管理各自的草稿与确认。
+- [`RandomRollCallPage.tsx`](../../apps/web/src/pages/RandomRollCallPage.tsx) 管理本班点名重开确认、保存锁和本地状态；全屏时提供 `portalContainer`，使确认框在全屏容器内展示。
 
 ## 验证方式
 
@@ -122,9 +127,12 @@ PLAYWRIGHT_CHANNEL=chrome pnpm exec playwright test tests/browser/classes.spec.t
 
 浏览器验收需要已启动的应用、对应数据库和有效管理员凭据；连续登录可能受限流影响。具体准备、分批执行及跳过项报告见[测试指南](../development/testing.md)。文中概念示例未经独立执行。
 
+[`random-roll-call-errors.spec.ts`](../../tests/browser/random-roll-call-errors.spec.ts) 通过随机点名消费者检查 `portalContainer`：桌面和手机原生全屏中的重开确认可见、取消/确认后保留全屏，窗口全屏中 Esc 先取消弹窗且焦点返回重开按钮。运行 `PLAYWRIGHT_CHANNEL=chrome pnpm exec playwright test tests/browser/random-roll-call-errors.spec.ts`；这些用例模拟会话与名册 API，只需已启动 Web，不需要数据库或真实凭据。此处描述测试入口与覆盖，不表示本次运行结果。
+
 ## 维护清单
 
 1. 检查打开、取消、Esc、backdrop、失败保留内容、成功关闭及再次打开的草稿。
 2. busy 与输入/取消/提交按钮状态一起更新；高频提交继续使用同步锁。
 3. 修改关闭或卸载行为时核对读取取消、写入结果未知及旧回包隔离。
 4. 窄屏长表单保留内部滚动；全局快捷键仍避开 dialog 与输入区域。
+5. 修改 portal 行为时核对随机点名普通页面、原生全屏与窗口全屏的确认框可见性、取消/保存和 Esc；HeroUI 升级时检查其 `UNSTABLE_portalContainer` 接口。

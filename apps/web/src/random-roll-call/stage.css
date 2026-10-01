@@ -1,0 +1,967 @@
+.draw-stage {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 430px;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  background: #f9fcf6;
+  container-type: inline-size;
+}
+
+.draw-stage-label,
+.draw-stage-count {
+  position: absolute;
+  z-index: 5;
+  top: 22px;
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+.draw-stage-label {
+  left: 24px;
+  display: flex;
+  gap: 7px;
+  align-items: center;
+  color: #4e7b68;
+  letter-spacing: 1px;
+}
+
+.draw-stage-count {
+  right: 24px;
+  color: #77897b;
+  font-variant-numeric: tabular-nums;
+}
+
+.draw-stage-scene {
+  position: relative;
+  display: flex;
+  flex: 1;
+  min-width: 0;
+}
+
+.draw-stage-announcement {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.draw-scene-eyebrow {
+  font-size: 12px;
+  letter-spacing: 2px;
+  line-height: 1.8;
+}
+
+.draw-result {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  animation: draw-result-enter 520ms ease-out both;
+}
+
+.draw-student-name {
+  display: block;
+  max-width: 100%;
+  font-size: clamp(34px, 7cqw, 72px);
+  font-weight: 600;
+  line-height: 1.3;
+  letter-spacing: 3px;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}
+
+.draw-student-number {
+  display: block;
+  max-width: 100%;
+  font-size: 12px;
+  line-height: 1.7;
+  letter-spacing: 1px;
+  overflow-wrap: anywhere;
+}
+
+.draw-default-scene {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+  place-items: center;
+  padding: 78px 30px 76px;
+  background: radial-gradient(ellipse at 50% 46%, #eaf5e580, transparent 65%);
+}
+
+.draw-default-content {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  flex-direction: column;
+  gap: 24px;
+  width: min(100%, 600px);
+  text-align: center;
+}
+
+.draw-default-symbol {
+  display: grid;
+  width: 62px;
+  height: 62px;
+  place-items: center;
+  border-radius: 21px;
+  border: 1px solid #dceadd;
+  color: #6a9173;
+  background: #fffdf5;
+  box-shadow: 0 7px 20px #54774d07;
+  transform: rotate(-7deg);
+}
+
+.draw-default-content .draw-scene-eyebrow,
+.draw-default-content .draw-student-number {
+  color: #7d9483;
+}
+
+.draw-default-welcome {
+  display: flex;
+  flex-direction: column;
+  gap: 17px;
+}
+
+.draw-default-welcome strong {
+  font-size: clamp(24px, 4cqw, 38px);
+  font-weight: 500;
+  letter-spacing: 2px;
+}
+
+.draw-default-welcome span {
+  font-size: 12px;
+  line-height: 1.8;
+  color: #8a9b89;
+}
+
+.draw-default-orbit {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  pointer-events: none;
+  border: 1px solid #dae6d680;
+  border-radius: 50%;
+  transform: translate(-50%, -50%);
+}
+
+.draw-default-orbit-outer {
+  width: 520px;
+  height: 520px;
+}
+
+.draw-default-orbit-inner {
+  width: 410px;
+  height: 410px;
+  border-style: dashed;
+  opacity: 0.6;
+}
+
+.draw-default-spark {
+  position: absolute;
+  font-size: 27px;
+  color: #b6cba6;
+}
+
+.draw-default-spark-one {
+  top: 25%;
+  left: 18%;
+  transform: rotate(12deg);
+}
+
+.draw-default-spark-two {
+  bottom: 25%;
+  right: 17%;
+  color: #bfaa6f;
+}
+
+.draw-default-bottom {
+  position: absolute;
+  bottom: 26px;
+  display: flex;
+  gap: 14px;
+  align-items: center;
+  font-size: 10px;
+  letter-spacing: 2px;
+  color: #9aaa91;
+}
+
+.draw-default-bottom i {
+  width: 29px;
+  height: 1px;
+  background: #dce6d3;
+}
+
+.draw-name-window {
+  width: 100%;
+  height: 78px;
+  overflow: hidden;
+  mask-image: linear-gradient(transparent, #000 20%, #000 80%, transparent);
+}
+
+.draw-name-reel {
+  animation: draw-name-reel 650ms linear infinite;
+}
+
+.draw-name-reel span {
+  display: block;
+  height: 78px;
+  overflow: hidden;
+  font-size: clamp(28px, 6cqw, 58px);
+  line-height: 78px;
+  font-weight: 500;
+  color: #48715a;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  filter: blur(1px);
+}
+
+.is-drawing .draw-default-symbol {
+  animation: draw-symbol-pulse 800ms ease-in-out infinite alternate;
+}
+
+.draw-stage-cosmos {
+  border-color: #343351;
+  background: #10142c;
+  color: #f7e9cd;
+}
+
+.draw-stage-cosmos .draw-stage-label {
+  color: #d9c49b;
+}
+
+.draw-stage-cosmos .draw-stage-count {
+  color: #aaaac4;
+}
+
+.draw-cosmos-scene {
+  position: relative;
+  display: grid;
+  flex: 1;
+  min-width: 0;
+  min-height: 460px;
+  padding: 82px 20px 76px;
+  place-items: center;
+  perspective: 1100px;
+  background: radial-gradient(ellipse at 50% 90%, #55426b 0%, #262644 36%, #10142c 80%);
+}
+
+.draw-cosmos-nebula {
+  position: absolute;
+  inset: 0;
+  opacity: 0.7;
+  background:
+    radial-gradient(ellipse at 20% 30%, #355d842e 0%, transparent 47%),
+    radial-gradient(ellipse at 85% 38%, #795b8533 0%, transparent 45%);
+}
+
+.draw-cosmos-stars {
+  position: absolute;
+  inset: 0;
+}
+
+.draw-cosmos-stars i {
+  position: absolute;
+  left: var(--star-x);
+  top: var(--star-y);
+  width: var(--star-size);
+  height: var(--star-size);
+  background: #e3d8bf;
+  border-radius: 50%;
+  box-shadow: 0 0 6px #fff2caaa;
+  opacity: 0.65;
+  animation: draw-star-twinkle 3.8s var(--star-delay) ease-in-out infinite alternate;
+}
+
+.draw-cosmos-horizon {
+  position: absolute;
+  width: 90%;
+  height: 170px;
+  bottom: -55px;
+  border-radius: 50%;
+  border: 1px solid #b8a07838;
+  box-shadow:
+    0 -15px 65px #c3a57609,
+    0 -1px 14px #c3a57618;
+}
+
+.draw-cosmos-horizon::after {
+  position: absolute;
+  content: '';
+  inset: -30px;
+  border: 1px solid #b8a07818;
+  border-radius: 50%;
+}
+
+.draw-cosmos-orbit {
+  --orbit-radius: clamp(130px, 31cqw, 320px);
+  position: absolute;
+  left: 50%;
+  top: 47%;
+  width: 0;
+  height: 0;
+  perspective: 900px;
+  opacity: 0.42;
+  transition: opacity 600ms;
+}
+
+.draw-cosmos-ring {
+  position: relative;
+  width: 0;
+  height: 0;
+  transform-style: preserve-3d;
+  transform: rotateX(-12deg) rotateY(15deg);
+}
+
+.draw-orbit-card {
+  position: absolute;
+  top: -80px;
+  left: -49px;
+  display: grid;
+  width: 98px;
+  height: 160px;
+  place-items: center;
+  padding: 12px;
+  border: 1px solid #bc9c6c;
+  border-radius: 10px;
+  color: #d3ba8a;
+  background: linear-gradient(145deg, #313855, #292d47);
+  box-shadow:
+    0 5px 30px #08091f80,
+    inset 0 0 0 6px #272940,
+    inset 0 0 0 7px #82785880;
+  transform: rotateY(var(--card-angle)) translateZ(var(--orbit-radius));
+}
+
+.draw-orbit-card svg {
+  width: 60px;
+}
+
+.draw-cosmos-feature {
+  position: relative;
+  z-index: 2;
+  width: clamp(178px, 30cqw, 234px);
+  min-height: 290px;
+  perspective: 1000px;
+}
+
+.draw-cosmos-card {
+  position: relative;
+  display: grid;
+  width: 100%;
+  min-height: inherit;
+  transform-style: preserve-3d;
+  transition: transform 850ms cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+.draw-cosmos-card.is-revealed {
+  transform: rotateY(180deg);
+}
+
+.draw-cosmos-card-back,
+.draw-cosmos-card-front {
+  display: flex;
+  grid-area: 1 / 1;
+  min-width: 0;
+  min-height: 290px;
+  padding: 26px 20px;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 18px;
+  border: 1px solid #c5aa7e;
+  border-radius: 14px;
+  text-align: center;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  box-shadow:
+    0 16px 50px #090c2180,
+    0 0 45px #b59b6733;
+}
+
+.draw-cosmos-card-back {
+  background: linear-gradient(155deg, #333b5b, #1b223e);
+  color: #cfb37c;
+  box-shadow:
+    inset 0 0 0 8px #242d46,
+    inset 0 0 0 9px #a7916755,
+    0 16px 50px #090c2180;
+}
+
+.draw-cosmos-card-back > span {
+  font-size: 15px;
+}
+
+.draw-cosmos-card-back svg {
+  width: 100px;
+  height: 120px;
+}
+
+.draw-cosmos-card-back small,
+.draw-cosmos-card-front small {
+  font-size: 10px;
+  letter-spacing: 1.5px;
+  line-height: 1.7;
+}
+
+.draw-cosmos-card-front {
+  gap: 15px;
+  color: #493f37;
+  background: radial-gradient(ellipse at 50% 30%, #fff9e8, #e8d8b7);
+  transform: rotateY(180deg);
+  box-shadow:
+    inset 0 0 0 8px #f4ead5,
+    inset 0 0 0 9px #bca17188,
+    0 16px 50px #090c2180;
+}
+
+.draw-cosmos-card-front .draw-student-name {
+  font-family: 'Noto Serif SC', 'Songti SC', serif;
+  font-size: clamp(28px, 4.8cqw, 44px);
+  line-height: 1.45;
+  letter-spacing: 3px;
+}
+
+.draw-cosmos-card-front .draw-student-number {
+  color: #8f7959;
+  font-size: 10px;
+}
+
+.draw-cosmos-card-front small {
+  color: #9b835c;
+  margin-top: 10px;
+}
+
+.draw-cosmos-card-star {
+  color: #ad8e57;
+  font-size: 28px;
+}
+
+.draw-cosmos-caption {
+  position: absolute;
+  left: 20px;
+  right: 20px;
+  bottom: 28px;
+  color: #c1b7cd;
+  font-size: 11px;
+  line-height: 1.7;
+  text-align: center;
+  letter-spacing: 2px;
+}
+
+.is-drawing .draw-cosmos-orbit {
+  animation: draw-orbit-presence 3600ms ease both;
+}
+
+.is-drawing .draw-cosmos-ring {
+  animation: draw-cosmos-orbit 3600ms cubic-bezier(0.15, 0.3, 0.25, 1) both;
+}
+
+.is-drawing .draw-cosmos-feature {
+  animation: draw-card-arrive 3600ms cubic-bezier(0.2, 0.7, 0.3, 1) both;
+}
+
+.draw-stage-apple {
+  background: #f8f8e9;
+  border-color: #e1e6cc;
+}
+
+.draw-apple-scene {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  min-height: 460px;
+  background: linear-gradient(#f0f6e8 0%, #fcf9e9 64%, #e8eecf 100%);
+}
+
+.draw-apple-sun {
+  position: absolute;
+  top: 17%;
+  right: 13%;
+  width: 58px;
+  height: 58px;
+  border-radius: 50%;
+  background: #efd58f;
+  box-shadow:
+    0 0 0 11px #efd58f1c,
+    0 0 0 23px #efd58f13;
+}
+
+.draw-apple-cloud {
+  position: absolute;
+  width: 100px;
+  height: 21px;
+  border-radius: 40px;
+  background: #fffef8;
+  opacity: 0.9;
+}
+
+.draw-apple-cloud::before,
+.draw-apple-cloud::after {
+  position: absolute;
+  bottom: 7px;
+  content: '';
+  width: 40px;
+  height: 32px;
+  background: inherit;
+  border-radius: 50%;
+}
+
+.draw-apple-cloud::before {
+  left: 13px;
+}
+.draw-apple-cloud::after {
+  left: 40px;
+  height: 44px;
+}
+.draw-apple-cloud-one {
+  top: 24%;
+  left: 10%;
+  transform: scale(0.7);
+}
+.draw-apple-cloud-two {
+  top: 39%;
+  right: 4%;
+  transform: scale(0.9);
+}
+
+.draw-apple-hill {
+  position: absolute;
+  bottom: -35%;
+  width: 120%;
+  height: 64%;
+  border-radius: 50%;
+}
+
+.draw-apple-hill-back {
+  left: -50%;
+  bottom: -30%;
+  background: #dce6bc;
+  transform: rotate(8deg);
+}
+
+.draw-apple-hill-front {
+  right: -35%;
+  background: #e5ebc9;
+  transform: rotate(-9deg);
+}
+
+.draw-apple-tree {
+  position: absolute;
+  bottom: 28%;
+  left: -18px;
+  width: 94px;
+  height: 155px;
+  opacity: 0.5;
+}
+
+.draw-apple-tree span {
+  position: absolute;
+  bottom: 0;
+  left: 43px;
+  width: 10px;
+  height: 105px;
+  background: #b1a074;
+  border-radius: 5px;
+}
+.draw-apple-tree i {
+  position: absolute;
+  top: 9px;
+  left: 0;
+  width: 66px;
+  height: 85px;
+  background: #afc491;
+  border-radius: 50%;
+  transform: rotate(-30deg);
+}
+.draw-apple-tree i:nth-of-type(2) {
+  left: 27px;
+  top: 0;
+}
+.draw-apple-tree i:nth-of-type(3) {
+  left: 46px;
+  top: 24px;
+  width: 52px;
+  height: 75px;
+}
+
+.draw-apple-heading {
+  position: relative;
+  z-index: 2;
+  width: min(78%, 550px);
+  margin: 86px auto 220px;
+  text-align: center;
+}
+
+.draw-apple-heading .draw-scene-eyebrow {
+  color: #8d9475;
+}
+.draw-apple-heading > strong {
+  display: block;
+  margin-top: 22px;
+  font-size: clamp(24px, 4.8cqw, 43px);
+  font-weight: 500;
+  letter-spacing: 3px;
+  color: #566945;
+}
+.draw-apple-heading .draw-result {
+  margin-top: 20px;
+  gap: 8px;
+}
+.draw-apple-heading .draw-student-name {
+  color: #56714d;
+  font-size: clamp(28px, 5.5cqw, 56px);
+}
+.draw-apple-heading .draw-student-number {
+  color: #8a987b;
+}
+
+.draw-apple-crowd {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 24%;
+  height: 0;
+}
+
+.draw-classmate {
+  position: absolute;
+  left: var(--seat-x);
+  bottom: 0;
+  width: clamp(28px, 6cqw, 64px);
+  color: var(--shirt);
+  transform: translateX(-50%);
+  transform-origin: bottom center;
+}
+
+.draw-classmate > svg {
+  position: relative;
+  z-index: 1;
+  display: block;
+  width: 100%;
+}
+.draw-classmate-shadow {
+  position: absolute;
+  bottom: -5px;
+  left: -12%;
+  width: 124%;
+  height: 12px;
+  border-radius: 50%;
+  background: #8fa46d2a;
+}
+.draw-classmate-hit {
+  position: absolute;
+  top: -22px;
+  left: 50%;
+  font-size: 24px;
+  color: #d79b47;
+  opacity: 0;
+  transform: translateX(-50%);
+}
+
+.draw-flying-apple {
+  position: absolute;
+  left: 8%;
+  bottom: calc(24% + clamp(28px, 6cqw, 64px) * 1.3056 + 6px);
+  width: clamp(26px, 5cqw, 42px);
+  transform: translateX(-50%) rotate(-15deg);
+  filter: drop-shadow(0 3px 4px #79694612);
+  z-index: 3;
+}
+
+.draw-flying-apple svg {
+  display: block;
+  width: 100%;
+}
+.has-result .draw-flying-apple {
+  left: var(--apple-target);
+  transform: translateX(-50%) rotate(8deg);
+}
+.has-result .draw-classmate.is-selected .draw-classmate-hit {
+  opacity: 1;
+  transform: translate(-50%, -8px);
+  transition:
+    opacity 350ms,
+    transform 350ms;
+}
+.has-result .draw-classmate.is-selected {
+  filter: drop-shadow(0 0 8px #f8dc8480);
+}
+
+.draw-apple-caption {
+  position: absolute;
+  bottom: 32px;
+  left: 20px;
+  right: 20px;
+  color: #8b9a71;
+  text-align: center;
+  font-size: 11px;
+  line-height: 1.8;
+  letter-spacing: 1px;
+}
+
+.is-drawing .draw-flying-apple {
+  animation: draw-apple-throw 3600ms linear both;
+}
+.is-drawing .draw-classmate.is-selected {
+  animation: draw-apple-bonk 3600ms ease both;
+}
+.is-drawing .draw-classmate.is-selected .draw-classmate-hit {
+  animation: draw-apple-spark 3600ms ease both;
+}
+
+@keyframes draw-result-enter {
+  from {
+    opacity: 0;
+    transform: translateY(9px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+@keyframes draw-name-reel {
+  from {
+    transform: translateY(0);
+  }
+  to {
+    transform: translateY(-50%);
+  }
+}
+@keyframes draw-symbol-pulse {
+  from {
+    transform: rotate(-7deg) scale(0.94);
+  }
+  to {
+    transform: rotate(7deg) scale(1.05);
+  }
+}
+@keyframes draw-star-twinkle {
+  from {
+    opacity: 0.25;
+  }
+  to {
+    opacity: 0.85;
+  }
+}
+@keyframes draw-cosmos-orbit {
+  from {
+    transform: rotateX(-12deg) rotateY(15deg);
+  }
+  to {
+    transform: rotateX(-12deg) rotateY(735deg);
+  }
+}
+@keyframes draw-orbit-presence {
+  0% {
+    opacity: 0.45;
+  }
+  15%,
+  68% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0.25;
+  }
+}
+@keyframes draw-card-arrive {
+  0%,
+  62% {
+    opacity: 0;
+    transform: translateY(16px) scale(0.65) rotate(-12deg);
+  }
+  84% {
+    opacity: 1;
+    transform: translateY(-5px) scale(1.04) rotate(2deg);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1) rotate(0);
+  }
+}
+@keyframes draw-apple-throw {
+  0%,
+  12% {
+    left: 8%;
+    transform: translate(-50%, 0) rotate(-15deg);
+  }
+  28% {
+    left: calc(8% + (var(--apple-target) - 8%) * 0.24);
+    transform: translate(-50%, -93px) rotate(90deg);
+  }
+  44% {
+    left: calc(8% + (var(--apple-target) - 8%) * 0.5);
+    transform: translate(-50%, -136px) rotate(185deg);
+  }
+  60% {
+    left: calc(8% + (var(--apple-target) - 8%) * 0.75);
+    transform: translate(-50%, -100px) rotate(270deg);
+  }
+  77% {
+    left: var(--apple-target);
+    transform: translate(-50%, 10px) rotate(368deg);
+  }
+  86% {
+    left: var(--apple-target);
+    transform: translate(-50%, -24px) rotate(355deg);
+  }
+  95%,
+  100% {
+    left: var(--apple-target);
+    transform: translate(-50%, 0) rotate(368deg);
+  }
+}
+@keyframes draw-apple-bonk {
+  0%,
+  75% {
+    transform: translateX(-50%) scale(1);
+  }
+  80% {
+    transform: translateX(-50%) scale(1.12, 0.84);
+  }
+  88% {
+    transform: translate(-50%, -12px) scale(0.94, 1.07);
+  }
+  96%,
+  100% {
+    transform: translateX(-50%) scale(1);
+  }
+}
+@keyframes draw-apple-spark {
+  0%,
+  76% {
+    opacity: 0;
+    transform: translate(-50%, 0) scale(0.5);
+  }
+  80%,
+  100% {
+    opacity: 1;
+    transform: translate(-50%, -8px) scale(1);
+  }
+}
+
+@container (max-width: 480px) {
+  .draw-stage-label {
+    left: 16px;
+    top: 18px;
+    font-size: 10px;
+  }
+  .draw-stage-count {
+    right: 16px;
+    top: 18px;
+    font-size: 10px;
+  }
+  .draw-default-scene {
+    padding: 77px 18px 65px;
+  }
+  .draw-default-content {
+    gap: 21px;
+  }
+  .draw-scene-eyebrow {
+    font-size: 10px;
+    letter-spacing: 1px;
+  }
+  .draw-default-spark-one {
+    left: 9%;
+    top: 25%;
+    font-size: 20px;
+  }
+  .draw-default-spark-two {
+    right: 8%;
+    bottom: 22%;
+    font-size: 21px;
+  }
+  .draw-cosmos-scene {
+    min-height: 425px;
+  }
+  .draw-cosmos-feature {
+    width: 175px;
+    min-height: 258px;
+  }
+  .draw-cosmos-card-back,
+  .draw-cosmos-card-front {
+    min-height: 258px;
+    padding: 22px 18px;
+    gap: 14px;
+  }
+  .draw-orbit-card {
+    width: 76px;
+    height: 128px;
+    left: -38px;
+    top: -64px;
+  }
+  .draw-orbit-card svg {
+    width: 44px;
+  }
+  .draw-cosmos-caption {
+    font-size: 10px;
+    letter-spacing: 1px;
+  }
+  .draw-apple-scene {
+    min-height: 430px;
+  }
+  .draw-apple-heading {
+    width: 86%;
+    margin-top: 90px;
+    margin-bottom: 180px;
+  }
+  .draw-apple-heading > strong {
+    margin-top: 17px;
+  }
+  .draw-apple-sun {
+    width: 37px;
+    height: 37px;
+    top: 15%;
+    right: 13%;
+  }
+  .draw-apple-cloud-one {
+    left: 1%;
+    transform: scale(0.5);
+    top: 21%;
+  }
+  .draw-apple-cloud-two {
+    right: -5%;
+    transform: scale(0.6);
+  }
+  .draw-apple-caption {
+    font-size: 10px;
+    letter-spacing: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .draw-stage *,
+  .draw-stage *::before,
+  .draw-stage *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+  .is-drawing .draw-name-reel {
+    transform: none;
+  }
+  .is-drawing .draw-name-reel span {
+    filter: none;
+  }
+  .is-drawing .draw-cosmos-feature {
+    opacity: 1;
+    transform: none;
+  }
+  .is-drawing .draw-cosmos-orbit {
+    opacity: 0.35;
+  }
+  .is-drawing .draw-flying-apple {
+    left: 50%;
+    transform: translate(-50%, -38px);
+  }
+}

@@ -49,6 +49,7 @@ export async function seedDatabase(
         await tx.insert(roleMenus).values([
           { roleId: teacher.id, menuId: 'classes' },
           { roleId: teacher.id, menuId: 'attendance' },
+          { roleId: teacher.id, menuId: 'random-roll-call' },
         ]);
       const [existing] = await tx
         .select()

@@ -104,6 +104,7 @@ export function ClassPickerExample() {
 - [`AuthorizationPage.tsx`](../../apps/web/src/pages/AuthorizationPage.tsx) 同时读取角色和菜单，并独立持有授权草稿。
 - [`ClassesPage.tsx`](../../apps/web/src/pages/ClassesPage.tsx) 与 [`ClassStudents.tsx`](../../apps/web/src/pages/ClassStudents.tsx) 按班级隔离查询和表单。
 - [`AttendancePage.tsx`](../../apps/web/src/pages/AttendancePage.tsx) 使用它读取可点名班级及历史数组；单对象详情不使用本 Hook。
+- [`RandomRollCallPage.tsx`](../../apps/web/src/pages/RandomRollCallPage.tsx) 使用它读取随机点名班级和精简名册；按班级 key 重建请求，抽签与动画期间禁用名册刷新。抽签历史由独立本地状态持有，不属于 Hook 缓存。
 
 ## 验证方式
 

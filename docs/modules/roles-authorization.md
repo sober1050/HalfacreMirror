@@ -62,6 +62,8 @@ Web 页面为 [AuthorizationPage](../../apps/web/src/pages/AuthorizationPage.tsx
 
 `MenuDefinition` 包含 `id,label,path,description,group,permissions`；`group` 是“工作空间”或“系统管理”。菜单列表接口返回完整目录，当前用户可使用哪些菜单由 `SessionUser.menuIds` 决定。
 
+随机点名菜单 `random-roll-call` 授予 `random-roll-call.use`，可独立使用其班级选择和精简名册读取；不授予班级编辑或出勤记录访问权限。
+
 `menuIds` 元素必须在代码目录枚举内，数组长度最多为菜单目录长度，允许空数组；schema 为 `z.object`。服务端强制补入 `workspace` 并去重，然后在同一事务删除旧 `role_menus`、插入新集合。此 PUT 是全量替换，不是追加。
 
 ## 权限与异常
@@ -82,7 +84,7 @@ Web 页面为 [AuthorizationPage](../../apps/web/src/pages/AuthorizationPage.tsx
 
 新增菜单须同步：共享 `menuIds` / `MENU_DEFINITIONS` 和权限联合类型、[Application](../../apps/web/src/Application.tsx) 路由与 `ProtectedPage`、[menuIcons](../../apps/web/src/components.tsx)、授权页 `capabilityDescriptions`、后端接口权限校验、schema 的 `role_menus` CHECK、新版本迁移和 seed 的首次默认授权策略。
 
-现有数据库默认授权由迁移处理，首次种子默认授权由 seed 处理；不能为了升级而让 seed 每次恢复已撤销的教师工具权限。授权算法与事务规则见 [后端授权](../backend/authorization.md)，表约束见 [数据库](../backend/database.md)。
+`0005_random_roll_call_menu.sql` 为现有内建 admin/teacher 一次性授予随机点名；首次创建 teacher 时 seed 同样授予该菜单。现有数据库默认授权由迁移处理，首次种子默认授权由 seed 处理；不能为了升级而让 seed 每次恢复已撤销的教师工具权限。授权算法与事务规则见 [后端授权](../backend/authorization.md)，表约束见 [数据库](../backend/database.md)。
 
 ### 成功接入与边界场景
 
@@ -97,7 +99,7 @@ Web 页面为 [AuthorizationPage](../../apps/web/src/pages/AuthorizationPage.tsx
 
 ### 已有测试
 
-[integration.test.ts](../../apps/api/test/integration.test.ts) 检查角色搜索、菜单并集和即时撤销、委派防越权、保留/内建/被使用角色、并发最后管理员保护、seed 幂等。[workspace.spec.ts](../../tests/browser/workspace.spec.ts) 覆盖角色搜索、授权草稿、保存刷新、删除闭环及迟到响应保护。这里说明现有断言，不代表文档任务运行过测试；见 [测试指南](../development/testing.md)。
+[integration.test.ts](../../apps/api/test/integration.test.ts) 检查角色搜索、菜单并集和即时撤销、委派防越权、保留/内建/被使用角色、并发最后管理员保护、seed 幂等，以及独立随机点名菜单的授权、撤权和重复 seed/迁移保留撤权。[workspace.spec.ts](../../tests/browser/workspace.spec.ts) 覆盖角色搜索、授权草稿、保存刷新、删除闭环及迟到响应保护。这里说明现有断言，不代表文档任务运行过测试；见 [测试指南](../development/testing.md)。
 
 命令：`pnpm --filter @halfacre/api test`；`PLAYWRIGHT_CHANNEL=chrome pnpm exec playwright test tests/browser/workspace.spec.ts`。运行数据库用例前，按[测试指南](../development/testing.md)设置名称以 `_test` 结尾的专用 `TEST_DATABASE_URL`；该组测试会清表，未配置会跳过。浏览器用例需要已启动服务和有效测试凭据。
 

@@ -66,7 +66,7 @@ export const roleMenus = pgTable(
     primaryKey({ columns: [table.roleId, table.menuId] }),
     check(
       'role_menus_menu_id_check',
-      sql`${table.menuId} IN ('workspace', 'classes', 'attendance', 'accounts', 'roles', 'authorization')`,
+      sql`${table.menuId} IN ('workspace', 'classes', 'attendance', 'random-roll-call', 'accounts', 'roles', 'authorization')`,
     ),
   ],
 );

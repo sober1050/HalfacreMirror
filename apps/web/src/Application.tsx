@@ -8,6 +8,7 @@ import { AppShell } from './framework/AppShell';
 import { LoginPage } from './LoginPage';
 import { AccountsPage } from './pages/AccountsPage';
 import { AttendancePage } from './pages/AttendancePage';
+import { RandomRollCallPage } from './pages/RandomRollCallPage';
 import { ClassesPage } from './pages/ClassesPage';
 import { AuthorizationPage } from './pages/AuthorizationPage';
 import { RolesPage } from './pages/RolesPage';
@@ -69,6 +70,14 @@ export function Application() {
           element={
             <ProtectedPage menuId="attendance">
               <AttendancePage key={user?.id} />
+            </ProtectedPage>
+          }
+        />
+        <Route
+          path="random-roll-call"
+          element={
+            <ProtectedPage menuId="random-roll-call">
+              <RandomRollCallPage key={user?.id} />
             </ProtectedPage>
           }
         />

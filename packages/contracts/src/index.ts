@@ -4,6 +4,7 @@ export const menuIds = [
   'workspace',
   'classes',
   'attendance',
+  'random-roll-call',
   'accounts',
   'roles',
   'authorization',
@@ -14,6 +15,7 @@ export type Permission =
   | 'classes.manage'
   | 'attendance.read'
   | 'attendance.manage'
+  | 'random-roll-call.use'
   | 'accounts.read'
   | 'accounts.manage'
   | 'roles.read'
@@ -55,6 +57,14 @@ export const MENU_DEFINITIONS: MenuDefinition[] = [
     description: '按班级点名、补充缺勤原因和查看历史记录',
     group: '工作空间',
     permissions: ['attendance.read', 'attendance.manage'],
+  },
+  {
+    id: 'random-roll-call',
+    label: '随机点名',
+    path: '/random-roll-call',
+    description: '按班级随机抽取学生，保留本机进度并切换互动主题',
+    group: '工作空间',
+    permissions: ['random-roll-call.use'],
   },
   {
     id: 'accounts',
@@ -226,6 +236,11 @@ export interface Student {
   name: string;
   notes: string;
   createdAt: string;
+}
+export interface RandomRollCallStudent {
+  id: string;
+  name: string;
+  studentNumber: string;
 }
 
 export interface Role {

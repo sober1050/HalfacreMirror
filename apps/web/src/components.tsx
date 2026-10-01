@@ -8,6 +8,7 @@ import {
   LayoutGrid,
   RefreshCw,
   ShieldCheck,
+  Shuffle,
   Users,
 } from 'lucide-react';
 import type { ReactNode } from 'react';
@@ -17,6 +18,7 @@ export const menuIcons: Record<MenuId, ReactNode> = {
   workspace: <LayoutGrid aria-hidden="true" />,
   classes: <GraduationCap aria-hidden="true" />,
   attendance: <ClipboardCheck aria-hidden="true" />,
+  'random-roll-call': <Shuffle aria-hidden="true" />,
   accounts: <Users aria-hidden="true" />,
   roles: <ShieldCheck aria-hidden="true" />,
   authorization: <BookOpen aria-hidden="true" />,
@@ -76,6 +78,7 @@ export function AppModal({
   title,
   description,
   busy = false,
+  portalContainer,
   children,
 }: {
   open: boolean;
@@ -83,10 +86,12 @@ export function AppModal({
   title: string;
   description?: string;
   busy?: boolean;
+  portalContainer?: Element;
   children: ReactNode;
 }) {
   return (
     <Modal.Backdrop
+      UNSTABLE_portalContainer={portalContainer}
       isOpen={open}
       onOpenChange={(next) => {
         if (!next && !busy) onClose();

@@ -40,6 +40,7 @@
 - [班级与学生](modules/classes-students.md)
 - [学生导入与导出](modules/student-transfer.md)
 - [出勤点名](modules/attendance.md)
+- [随机点名](modules/random-roll-call.md)
 
 ## 文档的验证边界
 

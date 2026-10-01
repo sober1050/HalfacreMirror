@@ -1,6 +1,7 @@
 import { after, afterEach, before, beforeEach, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
+import { readFile } from 'node:fs/promises';
 import pg from 'pg';
 import type { FastifyInstance } from 'fastify';
 import type {
@@ -8,6 +9,7 @@ import type {
   AttendanceDetail,
   AttendanceRecord,
   Classroom,
+  RandomRollCallStudent,
   Role,
   SessionUser,
   Student,
@@ -311,7 +313,12 @@ describe(
       assert.ok(stored.rows.every((row) => !authenticated.cookie.includes(row.token_hash)));
       await makeAccount('teacher');
       const teacher = await login('teacher');
-      assert.deepEqual(teacher.user.menuIds, ['workspace', 'classes', 'attendance']);
+      assert.deepEqual(teacher.user.menuIds, [
+        'workspace',
+        'classes',
+        'attendance',
+        'random-roll-call',
+      ]);
       assert.equal(
         (await app.inject({ url: '/api/accounts', headers: { cookie: teacher.cookie } }))
           .statusCode,
@@ -353,7 +360,12 @@ describe(
         403,
       );
       const me = await app.inject({ url: '/api/auth/me', headers: { cookie: manager.cookie } });
-      assert.deepEqual(me.json<SessionUser>().menuIds, ['workspace', 'classes', 'attendance']);
+      assert.deepEqual(me.json<SessionUser>().menuIds, [
+        'workspace',
+        'classes',
+        'attendance',
+        'random-roll-call',
+      ]);
     });
 
     it('prevents delegated managers from elevating roles or changing administrators', async () => {
@@ -992,16 +1004,188 @@ describe(
       assert.equal(tooLarge.statusCode, 413);
     });
 
+    it('upgrades existing menu constraints without changing class or attendance data', async () => {
+      const customRole = await makeRole('existing-custom', ['classes']);
+      const classroom = await makeClass(adminCookie);
+      const student = await makeStudent(adminCookie, classroom.id);
+      const attendance = await startAttendance(adminCookie, classroom.id);
+      const migration = await readFile(
+        new URL('../migrations/0005_random_roll_call_menu.sql', import.meta.url),
+        'utf8',
+      );
+      const connection = await pool.connect();
+      try {
+        await connection.query('BEGIN');
+        // Model the pre-upgrade CHECK while keeping existing roles and business data.
+        await connection.query("DELETE FROM role_menus WHERE menu_id = 'random-roll-call'");
+        await connection.query('ALTER TABLE role_menus DROP CONSTRAINT role_menus_menu_id_check');
+        await connection.query(`ALTER TABLE role_menus ADD CONSTRAINT role_menus_menu_id_check
+          CHECK (menu_id IN ('workspace', 'classes', 'attendance', 'accounts', 'roles', 'authorization'))`);
+        await connection.query(migration);
+        const grants = await connection.query<{ code: string }>(
+          `SELECT roles.code FROM roles JOIN role_menus ON role_menus.role_id = roles.id
+           WHERE menu_id = 'random-roll-call' ORDER BY roles.code`,
+        );
+        assert.deepEqual(
+          grants.rows.map(({ code }) => code),
+          ['admin', 'teacher'],
+        );
+        assert.equal(
+          (
+            await connection.query(
+              "SELECT 1 FROM role_menus WHERE role_id = $1 AND menu_id = 'classes'",
+              [customRole.id],
+            )
+          ).rowCount,
+          1,
+        );
+        assert.equal(
+          (await connection.query('SELECT 1 FROM students WHERE id = $1', [student.id])).rowCount,
+          1,
+        );
+        assert.equal(
+          (
+            await connection.query('SELECT 1 FROM attendance_sessions WHERE id = $1', [
+              attendance.id,
+            ])
+          ).rowCount,
+          1,
+        );
+        assert.equal(
+          (
+            await connection.query(
+              'SELECT 1 FROM attendance_entries WHERE session_id = $1 AND student_id = $2',
+              [attendance.id, student.id],
+            )
+          ).rowCount,
+          1,
+        );
+      } finally {
+        await connection.query('ROLLBACK');
+        connection.release();
+      }
+    });
+
+    it('reads only the authenticated account random roll-call roster without creating attendance records', async () => {
+      await makeAccount('random-owner');
+      await makeAccount('random-other');
+      await makeAccount('random-denied', []);
+      const owner = (await login('random-owner')).cookie;
+      const other = (await login('random-other')).cookie;
+      const denied = (await login('random-denied')).cookie;
+      const classroom = await makeClass(owner);
+      const emptyClass = await makeClass(owner, '尚无学生');
+      const student = await makeStudent(owner, classroom.id, {
+        name: '同名学生',
+        studentNumber: '001',
+        notes: '只供班级管理使用的备注',
+      });
+      const second = await makeStudent(owner, classroom.id, { name: '同名学生' });
+      const classesPath = '/api/random-roll-call/classes';
+      const rosterPath = `${classesPath}/${classroom.id}/students`;
+      const headers = { cookie: owner };
+      const choices = await app.inject({ url: classesPath, headers });
+      assert.equal(choices.statusCode, 200, choices.body);
+      assert.deepEqual(
+        choices.json<Classroom[]>().map(({ id }) => id),
+        [classroom.id, emptyClass.id],
+      );
+      const roster = await app.inject({ url: rosterPath, headers });
+      assert.equal(roster.statusCode, 200, roster.body);
+      assert.deepEqual(roster.json<RandomRollCallStudent[]>(), [
+        { id: student.id, name: student.name, studentNumber: student.studentNumber },
+        { id: second.id, name: second.name, studentNumber: second.studentNumber },
+      ]);
+      assert.equal(roster.headers['cache-control'], 'no-store');
+      const emptyRoster = await app.inject({
+        url: `${classesPath}/${emptyClass.id}/students`,
+        headers,
+      });
+      assert.equal(emptyRoster.statusCode, 200, emptyRoster.body);
+      assert.deepEqual(emptyRoster.json(), []);
+      for (const cookie of [other, adminCookie]) {
+        const classes = await app.inject({ url: classesPath, headers: { cookie } });
+        assert.equal(classes.statusCode, 200, classes.body);
+        assert.deepEqual(classes.json(), []);
+        assert.equal((await app.inject({ url: rosterPath, headers: { cookie } })).statusCode, 404);
+      }
+      for (const url of [classesPath, rosterPath]) {
+        assert.equal((await app.inject({ url })).statusCode, 401);
+        assert.equal((await app.inject({ url, headers: { cookie: denied } })).statusCode, 403);
+      }
+      for (const url of [
+        `${classesPath}/not-a-uuid/students`,
+        `${classesPath}?ownerId=${adminAccount.id}`,
+        `${rosterPath}?search=同名学生`,
+        `${rosterPath}?ownerId=${adminAccount.id}`,
+      ])
+        assert.equal((await app.inject({ url, headers })).statusCode, 400);
+      assert.equal((await pool.query('SELECT id FROM attendance_sessions')).rowCount, 0);
+      assert.equal((await pool.query('SELECT id FROM attendance_entries')).rowCount, 0);
+      assert.equal(
+        (await pool.query('SELECT request_id FROM attendance_start_requests')).rowCount,
+        0,
+      );
+    });
+
+    it('supports random roll-call alone and preserves its revoked grants through seed and migration reruns', async () => {
+      await makeAccount('random-teacher');
+      const cookie = (await login('random-teacher')).cookie;
+      const classroom = await makeClass(cookie);
+      await makeStudent(cookie, classroom.id);
+      async function grant(menuIds: Role['menuIds']) {
+        const response = await app.inject({
+          method: 'PUT',
+          url: `/api/roles/${teacherRole.id}/menus`,
+          headers: { ...writeHeaders, cookie: adminCookie },
+          payload: { menuIds },
+        });
+        assert.equal(response.statusCode, 200, response.body);
+      }
+      const headers = { cookie };
+      const paths = [
+        '/api/random-roll-call/classes',
+        `/api/random-roll-call/classes/${classroom.id}/students`,
+      ];
+      await grant(['random-roll-call']);
+      for (const url of paths) assert.equal((await app.inject({ url, headers })).statusCode, 200);
+      const me = await app.inject({ url: '/api/auth/me', headers });
+      assert.deepEqual(me.json<SessionUser>().permissions, ['random-roll-call.use']);
+      for (const url of ['/api/classes', '/api/attendance/classes', '/api/attendance'])
+        assert.equal((await app.inject({ url, headers })).statusCode, 403);
+      assert.equal(
+        (
+          await app.inject({
+            method: 'POST',
+            url: '/api/classes',
+            headers: { ...writeHeaders, cookie },
+            payload: { name: '不能修改名册' },
+          })
+        ).statusCode,
+        403,
+      );
+      await grant([]);
+      await seedDatabase(databaseUrl!, 'admin', password);
+      await migrateDatabase(databaseUrl!);
+      for (const url of paths) assert.equal((await app.inject({ url, headers })).statusCode, 403);
+      await grant(['random-roll-call']);
+      for (const url of paths) assert.equal((await app.inject({ url, headers })).statusCode, 200);
+    });
+
     it('persists attendance progress, completion, later reasons and corrections with server times', async () => {
       const classroom = await makeClass(adminCookie);
       await makeStudent(adminCookie, classroom.id, { name: '小明', studentNumber: '001' });
       await makeStudent(adminCookie, classroom.id, { name: '小红', studentNumber: '002' });
       const headers = { ...writeHeaders, cookie: adminCookie };
-      const before = Date.now();
+      // The timestamp is generated by PostgreSQL; compare within that clock domain.
+      const before = (
+        await pool.query<{ now: Date }>('SELECT clock_timestamp() AS now')
+      ).rows[0]!.now.getTime();
       let record = await startAttendance(adminCookie, classroom.id);
-      assert.ok(
-        Date.parse(record.startedAt) >= before && Date.parse(record.startedAt) <= Date.now(),
-      );
+      const after = (
+        await pool.query<{ now: Date }>('SELECT clock_timestamp() AS now')
+      ).rows[0]!.now.getTime();
+      assert.ok(Date.parse(record.startedAt) >= before && Date.parse(record.startedAt) <= after);
       assert.equal(record.completedAt, null);
       assert.equal(record.totalCount, 2);
       assert.equal(record.pendingCount, 2);

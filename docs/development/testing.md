@@ -47,6 +47,7 @@ TEST_DATABASE_URL=postgresql://halfacre:halfacre_local@127.0.0.1:55436/halfacre_
 - 点名测试清理历史记录时直接使用 `DATABASE_URL`，它必须对应被测服务；清理按测试班级 UUID 和随机名称限定。优先使用专用验收环境。
 - 可通过 `PLAYWRIGHT_CHANNEL=chrome` 使用本机 Chrome，或先安装 Playwright Chromium。
 - [工作空间测试](../../tests/browser/workspace.spec.ts)、[班级测试](../../tests/browser/classes.spec.ts)、[点名测试](../../tests/browser/attendance.spec.ts)各自覆盖真实交互、迟到响应和相关布局。
+- [随机点名测试](../../tests/browser/random-roll-call.spec.ts)使用真实名册验证两种模式、三套主题、刷新恢复、全屏及移动布局，只创建和删除临时班级；[随机点名异常测试](../../tests/browser/random-roll-call-errors.spec.ts)通过模拟 API 验证存储失败、身份/班级切换与跨标签同步。后者不证明真实服务端鉴权，鉴权与菜单升级由 API 集成测试覆盖。
 - 若连续登录触发 `429`，按[限流说明](commands.md)分批运行，保留每批结果。不要把环境限流报成界面逻辑失败，也不能直接忽略未执行用例。
 - 观察数据和页面布局都很重要：在截图中检查实际表格、弹窗、文字换行及操作按钮；视口变化后等待布局稳定。所有截图使用测试数据。
 

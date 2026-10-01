@@ -49,14 +49,15 @@ Web 的菜单过滤和 [ProtectedPage](../../apps/web/src/Application.tsx) 决�
 
 因此多个角色的权限取并集，菜单授予同时授予该功能当前列出的权限；没有角色也可使用 workspace。角色撤销、菜单变更在下次认证时读取最新数据库值，不依赖注销/重登或 token 里的旧权限。
 
-| 菜单          | 由菜单得到的权限                   |
-| ------------- | ---------------------------------- |
-| workspace     | 无额外权限码                       |
-| classes       | classes.read、classes.manage       |
-| attendance    | attendance.read、attendance.manage |
-| accounts      | accounts.read、accounts.manage     |
-| roles         | roles.read、roles.manage           |
-| authorization | roles.read、roles.grant            |
+| 菜单             | 由菜单得到的权限                   |
+| ---------------- | ---------------------------------- |
+| workspace        | 无额外权限码                       |
+| classes          | classes.read、classes.manage       |
+| attendance       | attendance.read、attendance.manage |
+| random-roll-call | random-roll-call.use               |
+| accounts         | accounts.read、accounts.manage     |
+| roles            | roles.read、roles.manage           |
+| authorization    | roles.read、roles.grant            |
 
 ### `readUser` 和 `mutate`
 
@@ -81,6 +82,8 @@ Web 的菜单过滤和 [ProtectedPage](../../apps/web/src/Application.tsx) 决�
 
 [classes.ts](../../apps/api/src/classes.ts) 用 `ownedClass(ownerId, id?)` 约束班级；学生用 `studentScope` 同时检查 classId、studentId 和 owner 班级子查询。[attendance.ts](../../apps/api/src/attendance.ts) 按点名自己的 ownerId 查询，即使原班级已删除也成立；修改条目还同时匹配记录 ID 和条目 ID。
 
+随机点名的班级和名册读取分别调用 `classes.ts` 的 `listClasses` 和 `listStudents`，入口要求 `random-roll-call.use`，无须持有 `classes.read` 或 `attendance.read`；名册响应只保留 ID、姓名、学号。随机结果不写入数据库。
+
 管理员与其他账户一样仅能访问自己这些资源。伪造他人或不属于该父级的 ID 返回 `404 NOT_FOUND`，不返回他人的资源内容。数据库这里没有自动行级安全策略，开发者必须保留每条查询/更新的范围条件。
 
 #### 全局账户、角色管理
@@ -104,7 +107,7 @@ Web 的菜单过滤和 [ProtectedPage](../../apps/web/src/Application.tsx) 决�
 
 ## 验证方式
 
-[`integration.test.ts`](../../apps/api/test/integration.test.ts) 覆盖多角色并集、即时授撤权、角色/账户防越权、并发降权保留管理员、最后管理员回滚及教师资源隔离（含管理员）。这些是当前源码中的行为用例，实际执行结果在交付说明中记录。
+[`integration.test.ts`](../../apps/api/test/integration.test.ts) 覆盖多角色并集、即时授撤权、角色/账户防越权、并发降权保留管理员、最后管理员回滚及教师资源隔离（含管理员），以及随机点名单菜单授权、精简名册、撤权后 seed/迁移重跑不恢复权限。这些是当前源码中的行为用例，实际执行结果在交付说明中记录。
 
 ```bash
 pnpm --filter @halfacre/api typecheck

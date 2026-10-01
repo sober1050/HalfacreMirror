@@ -6,17 +6,18 @@
 
 ## 从任务找到入口
 
-| 任务                               | 模块说明                                    | 主要 Web 消费者                            | 主要数据与归属                     |
-| ---------------------------------- | ------------------------------------------- | ------------------------------------------ | ---------------------------------- |
-| 调整工作台入口、个人概览           | [工作台](workspace.md)                      | `WorkspacePage`                            | 当前 `SessionUser`，无独立业务表   |
-| 登录、退出、改密、会话失效         | [身份认证](authentication.md)               | `LoginPage`、`SessionProvider`、`AppShell` | `accounts`、`sessions`             |
-| 创建账户、角色分配、停用、重置密码 | [账户管理](accounts.md)                     | `AccountsPage`                             | 全局账户与 `account_roles`         |
-| 维护角色名称、删除角色             | [角色管理](roles-authorization.md#角色管理) | `RolesPage`                                | 全局 `roles`                       |
-| 授予菜单、维护权限边界             | [菜单授权](roles-authorization.md#菜单授权) | `AuthorizationPage`                        | `role_menus` + 代码中的菜单目录    |
-| 班级 CRUD 与查询                   | [班级管理](classes-students.md#班级管理)    | `ClassesPage`                              | `classes.owner_id` 为当前账户      |
-| 学生 CRUD 与查询                   | [学生名册](classes-students.md#学生名册)    | `ClassStudents`                            | 通过班级继承归属                   |
-| Excel、姓名换行导入、名册导出      | [学生文件处理](student-transfer.md)         | `StudentImportModal`、Workbook Worker      | 读取名册或调用学生批量导入接口     |
-| 开始点名、快捷键、历史、缺勤原因   | [出勤点名](attendance.md)                   | `AttendancePage`、`AttendanceSession`      | 点名归当前账户；班名与名册保留快照 |
+| 任务                               | 模块说明                                    | 主要 Web 消费者                            | 主要数据与归属                           |
+| ---------------------------------- | ------------------------------------------- | ------------------------------------------ | ---------------------------------------- |
+| 调整工作台入口、个人概览           | [工作台](workspace.md)                      | `WorkspacePage`                            | 当前 `SessionUser`，无独立业务表         |
+| 登录、退出、改密、会话失效         | [身份认证](authentication.md)               | `LoginPage`、`SessionProvider`、`AppShell` | `accounts`、`sessions`                   |
+| 创建账户、角色分配、停用、重置密码 | [账户管理](accounts.md)                     | `AccountsPage`                             | 全局账户与 `account_roles`               |
+| 维护角色名称、删除角色             | [角色管理](roles-authorization.md#角色管理) | `RolesPage`                                | 全局 `roles`                             |
+| 授予菜单、维护权限边界             | [菜单授权](roles-authorization.md#菜单授权) | `AuthorizationPage`                        | `role_menus` + 代码中的菜单目录          |
+| 班级 CRUD 与查询                   | [班级管理](classes-students.md#班级管理)    | `ClassesPage`                              | `classes.owner_id` 为当前账户            |
+| 学生 CRUD 与查询                   | [学生名册](classes-students.md#学生名册)    | `ClassStudents`                            | 通过班级继承归属                         |
+| Excel、姓名换行导入、名册导出      | [学生文件处理](student-transfer.md)         | `StudentImportModal`、Workbook Worker      | 读取名册或调用学生批量导入接口           |
+| 开始点名、快捷键、历史、缺勤原因   | [出勤点名](attendance.md)                   | `AttendancePage`、`AttendanceSession`      | 点名归当前账户；班名与名册保留快照       |
+| 随机抽取、不重复、全屏与主题动画   | [随机点名](random-roll-call.md)             | `RandomRollCallPage`、`DrawStage`          | 当前浏览器按账户与班级保存，手动重新开始 |
 
 ## HTTP 契约的共同读法
 

@@ -25,6 +25,7 @@ import {
   listAttendanceQuerySchema,
   updateAttendanceEntrySchema,
   type Permission,
+  type RandomRollCallStudent,
   type SessionUser,
 } from '@halfacre/contracts';
 import type { AppConfig } from './config.js';
@@ -55,6 +56,7 @@ const success = { ok: true } as const;
 const idSchema = z.object({ id: z.string().uuid() });
 const studentIdSchema = idSchema.extend({ studentId: z.string().uuid() });
 const attendanceEntryIdSchema = idSchema.extend({ entryId: z.string().uuid() });
+const randomRollCallClassIdSchema = z.object({ classId: z.string().uuid() });
 
 export function buildApp(config: AppConfig, options: { logger?: boolean } = {}) {
   const { db, pool } = createDatabase(config.databaseUrl);
@@ -299,6 +301,22 @@ export function buildApp(config: AppConfig, options: { logger?: boolean } = {}) 
         return success;
       }),
     );
+
+    app.get('/api/random-roll-call/classes', async (request) => {
+      const user = await readUser(request, 'random-roll-call.use');
+      return classStore.listClasses(db, user.id, listClassesQuerySchema.parse(request.query));
+    });
+    app.get('/api/random-roll-call/classes/:classId/students', async (request) => {
+      const user = await readUser(request, 'random-roll-call.use');
+      const { classId } = randomRollCallClassIdSchema.parse(request.params);
+      z.strictObject({}).parse(request.query);
+      const students = await classStore.listStudents(db, user.id, classId, {});
+      return students.map(({ id, name, studentNumber }): RandomRollCallStudent => ({
+        id,
+        name,
+        studentNumber,
+      }));
+    });
 
     app.get('/api/attendance/classes', async (request) => {
       const user = await readUser(request, 'attendance.read');
