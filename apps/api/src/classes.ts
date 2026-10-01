@@ -6,6 +6,7 @@ import type {
   ListStudentsQuery,
   Student,
   StudentInput,
+  ImportStudentsResult,
 } from '@halfacre/contracts';
 import type { Connection } from './db/client.js';
 import { classes, students } from './db/schema.js';
@@ -25,7 +26,11 @@ const presentClass = (row: Omit<Classroom, 'createdAt'> & { createdAt: Date }): 
   createdAt: row.createdAt.toISOString(),
 });
 const presentStudent = (row: typeof students.$inferSelect): Student => ({
-  ...row,
+  id: row.id,
+  classId: row.classId,
+  studentNumber: row.studentNumber,
+  name: row.name,
+  notes: row.notes,
   createdAt: row.createdAt.toISOString(),
 });
 
@@ -126,7 +131,7 @@ export async function listStudents(
           : undefined,
       ),
     )
-    .orderBy(asc(students.createdAt), asc(students.id));
+    .orderBy(asc(students.createdAt), asc(students.sortOrder));
   return rows.map(presentStudent);
 }
 
@@ -155,6 +160,17 @@ export async function createStudent(
     .values({ ...input, classId })
     .returning();
   return presentStudent(row!);
+}
+
+export async function importStudents(
+  connection: Connection,
+  ownerId: string,
+  classId: string,
+  input: StudentInput[],
+): Promise<ImportStudentsResult> {
+  await findClass(connection, ownerId, classId);
+  await connection.insert(students).values(input.map((student) => ({ ...student, classId })));
+  return { importedCount: input.length };
 }
 
 export async function updateStudent(

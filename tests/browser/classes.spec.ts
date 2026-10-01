@@ -1,5 +1,7 @@
 import { test, expect, type Page } from '@playwright/test';
+import { readFile } from 'node:fs/promises';
 import type { Classroom, Student } from '../../packages/contracts/src/index';
+import { readStudentWorkbook, writeStudentWorkbook } from '../../apps/web/src/students/workbook';
 
 const writeHeaders = {
   Origin: process.env.APP_ORIGIN ?? 'http://localhost:5173',
@@ -225,4 +227,146 @@ test('切换班级丢弃迟到的学生响应，读取失败可以重试', async
   await page.unroute(`**/api/classes/${second.id}/students`);
   await page.getByRole('button', { name: '重试', exact: true }).click();
   await expect(page.getByRole('grid').getByText('乙班的学生', { exact: true })).toBeVisible();
+});
+
+test('姓名换行导入追加学生，导出覆盖完整名册且保留顺序', async ({ page }, testInfo) => {
+  await login(page);
+  const name = `姓名导入验收${Date.now()}`;
+  testInfo.annotations.push({ type: 'temporary-classes', description: name });
+  const created = await page.request.post('/api/classes', {
+    headers: writeHeaders,
+    data: { name },
+  });
+  expect(created.status()).toBe(201);
+  const classroom = (await created.json()) as Classroom;
+  const path = `/api/classes/${classroom.id}/students`;
+  expect(
+    (
+      await page.request.post(path, {
+        headers: writeHeaders,
+        data: { name: '原有学生', studentNumber: '0001' },
+      })
+    ).status(),
+  ).toBe(201);
+  await page.goto(`/classes?class=${classroom.id}`);
+  await page.getByLabel('搜索学生', { exact: true }).fill('原有');
+  await page.getByRole('button', { name: '查询学生', exact: true }).click();
+  await page.getByRole('button', { name: '导入学生', exact: true }).click();
+  await dialog(page).getByRole('button', { name: '姓名换行', exact: true }).click();
+  const names = dialog(page).getByLabel('每行一个姓名', { exact: true });
+  await names.fill(`张三\n\n${'长'.repeat(61)}`);
+  await expect(dialog(page).getByRole('alert')).toContainText('第 3 行');
+  await expect(dialog(page).getByRole('button', { name: /确认导入/ })).toBeDisabled();
+  await names.fill(' 张三 \n\n李四\n张三\n');
+  await expect(dialog(page).getByRole('status', { name: '导入预览统计' })).toContainText(
+    '共 3 名学生',
+  );
+  const imported = page.waitForResponse(
+    (response) =>
+      response.url().endsWith(`${path}/import`) && response.request().method() === 'POST',
+  );
+  await dialog(page).getByRole('button', { name: '确认导入 3 人', exact: true }).click();
+  expect((await imported).status()).toBe(201);
+  await expect(dialog(page)).not.toBeVisible();
+  await expect(
+    classList(page).getByRole('button', { name: `${name} 4 人`, exact: true }),
+  ).toBeVisible();
+  await expect(page.getByLabel('搜索学生', { exact: true })).toHaveValue('');
+  const roster = (await (await page.request.get(path)).json()) as Student[];
+  expect(roster.map((student) => student.name)).toEqual(['原有学生', '张三', '李四', '张三']);
+  expect(
+    roster.slice(1).every((student) => student.studentNumber === '' && student.notes === ''),
+  ).toBe(true);
+
+  await page.getByLabel('搜索学生', { exact: true }).fill('不存在的学生');
+  await page.getByRole('button', { name: '查询学生', exact: true }).click();
+  await expect(page.getByRole('grid')).toContainText('没有找到匹配的学生');
+  const downloading = page.waitForEvent('download');
+  await page.getByRole('button', { name: '导出当前班级全部学生', exact: true }).click();
+  const download = await downloading;
+  expect(download.suggestedFilename()).toBe(`${name}学生名册.xlsx`);
+  const exported = readStudentWorkbook(
+    new Uint8Array(await readFile((await download.path())!)).buffer,
+  );
+  expect(exported.errors).toEqual([]);
+  expect(exported.students).toEqual(
+    roster.map(({ name, studentNumber, notes }) => ({ name, studentNumber, notes })),
+  );
+});
+
+test('Excel 模板下载、文件校验、预览导入与手机端可用', async ({ page }, testInfo) => {
+  await login(page);
+  const name = `Excel导入验收${Date.now()}`;
+  testInfo.annotations.push({ type: 'temporary-classes', description: name });
+  const created = await page.request.post('/api/classes', {
+    headers: writeHeaders,
+    data: { name },
+  });
+  expect(created.status()).toBe(201);
+  const classroom = (await created.json()) as Classroom;
+  await page.goto(`/classes?class=${classroom.id}`);
+  await page.getByRole('button', { name: '导入学生', exact: true }).click();
+  const templateDownload = page.waitForEvent('download');
+  await dialog(page).getByRole('button', { name: '下载 Excel 模板', exact: true }).click();
+  const template = await templateDownload;
+  expect(template.suggestedFilename()).toBe('学生导入模板.xlsx');
+  const empty = readStudentWorkbook(
+    new Uint8Array(await readFile((await template.path())!)).buffer,
+  );
+  expect(empty.students).toEqual([]);
+  expect(empty.errors).toEqual(['没有可导入的学生，请填写姓名。']);
+
+  const input = dialog(page).getByLabel('Excel 文件', { exact: true });
+  await input.setInputFiles({
+    name: '错误.xlsx',
+    mimeType: 'application/octet-stream',
+    buffer: Buffer.from('伪装的文本文件'),
+  });
+  await expect(dialog(page).getByRole('alert')).toContainText('不是有效的 Excel');
+  await expect(dialog(page).getByRole('button', { name: /确认导入/ })).toBeDisabled();
+  const invalid = writeStudentWorkbook([
+    { name: '', studentNumber: '001', notes: '' },
+    { name: '有效学生', studentNumber: '', notes: '' },
+  ]);
+  await input.setInputFiles({
+    name: '缺姓名.xlsx',
+    mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    buffer: Buffer.from(invalid),
+  });
+  await expect(dialog(page).getByRole('alert')).toContainText('第 2 行');
+  await expect(dialog(page).getByRole('button', { name: /确认导入/ })).toBeDisabled();
+  expect(await (await page.request.get(`/api/classes/${classroom.id}/students`)).json()).toEqual(
+    [],
+  );
+
+  const importedStudents = [
+    { name: 'Excel 同学', studentNumber: '0007', notes: '阅读\n小组' },
+    { name: '只填姓名', studentNumber: '', notes: '' },
+  ];
+  await input.setInputFiles({
+    name: '学生.xlsx',
+    mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    buffer: Buffer.from(writeStudentWorkbook(importedStudents)),
+  });
+  await expect(dialog(page).getByRole('status', { name: '导入预览统计' })).toContainText(
+    '共 2 名学生',
+  );
+  await expect(dialog(page).getByRole('table', { name: '导入预览' })).toContainText('0007');
+  await page.screenshot({ path: testInfo.outputPath('student-import-excel-desktop.png') });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.screenshot({ path: testInfo.outputPath('student-import-excel-mobile.png') });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await dialog(page).getByRole('button', { name: '确认导入 2 人', exact: true }).click();
+  await expect(dialog(page)).not.toBeVisible();
+  await expect(
+    classList(page).getByRole('button', { name: `${name} 2 人`, exact: true }),
+  ).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole('grid')).toContainText('0007');
+  const roster = (await (
+    await page.request.get(`/api/classes/${classroom.id}/students`)
+  ).json()) as Student[];
+  expect(roster.map(({ name, studentNumber, notes }) => ({ name, studentNumber, notes }))).toEqual(
+    importedStudents,
+  );
 });

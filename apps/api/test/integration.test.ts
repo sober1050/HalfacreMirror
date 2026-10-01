@@ -858,6 +858,127 @@ describe(
       );
     });
 
+    it('imports students atomically, appends namesakes and keeps the supplied row order', async () => {
+      const classroom = await makeClass(adminCookie);
+      const headers = { ...writeHeaders, cookie: adminCookie };
+      await makeStudent(adminCookie, classroom.id, { name: '原有学生' });
+      const url = `/api/classes/${classroom.id}/students`;
+      const invalid = await app.inject({
+        method: 'POST',
+        url: `${url}/import`,
+        headers,
+        payload: {
+          students: [{ name: '不得部分写入' }, { name: ' ' }],
+        },
+      });
+      assert.equal(invalid.statusCode, 400);
+      assert.match(invalid.json<{ message: string }>().message, /第 2 条/);
+      const before = await app.inject({ url, headers });
+      assert.deepEqual(
+        before.json<Student[]>().map((student) => student.name),
+        ['原有学生'],
+      );
+      const imported = await app.inject({
+        method: 'POST',
+        url: `${url}/import`,
+        headers,
+        payload: {
+          students: [
+            { name: ' 张三 ' },
+            { name: '李四', studentNumber: '001', notes: '阅读\n小组' },
+            { name: '张三', studentNumber: '001' },
+          ],
+        },
+      });
+      assert.equal(imported.statusCode, 201, imported.body);
+      assert.deepEqual(imported.json(), { importedCount: 3 });
+      const after = await app.inject({ url, headers });
+      const roster = after.json<Student[]>();
+      assert.deepEqual(
+        roster.map((student) => student.name),
+        ['原有学生', '张三', '李四', '张三'],
+      );
+      assert.equal(roster[1]!.studentNumber, '');
+      assert.equal(roster[1]!.notes, '');
+      assert.equal(roster[2]!.studentNumber, '001');
+      assert.equal(roster[2]!.notes, '阅读\n小组');
+      assert.ok(!after.body.includes('sortOrder'));
+      const detail = await app.inject({ url: `/api/classes/${classroom.id}`, headers });
+      assert.equal(detail.json<Classroom>().studentCount, 4);
+    });
+
+    it('checks import ownership, permission and session without allowing forged targets', async () => {
+      await makeAccount('import-owner');
+      await makeAccount('import-other');
+      await makeAccount('import-denied', []);
+      const owner = (await login('import-owner')).cookie;
+      const other = (await login('import-other')).cookie;
+      const denied = (await login('import-denied')).cookie;
+      const classroom = await makeClass(owner);
+      const url = `/api/classes/${classroom.id}/students/import`;
+      const payload = { students: [{ name: '张三' }] };
+      for (const [cookie, expected] of [
+        [adminCookie, 404],
+        [other, 404],
+        [denied, 403],
+        ['', 401],
+      ] as const) {
+        const response = await app.inject({
+          method: 'POST',
+          url,
+          headers: { ...writeHeaders, cookie },
+          payload,
+        });
+        assert.equal(response.statusCode, expected, response.body);
+      }
+      const headers = { ...writeHeaders, cookie: owner };
+      for (const forged of [
+        { ...payload, ownerId: adminAccount.id },
+        { students: [{ name: '张三', classId: classroom.id }] },
+        { students: [{ name: '张三', ownerId: adminAccount.id }] },
+      ])
+        assert.equal(
+          (await app.inject({ method: 'POST', url, headers, payload: forged })).statusCode,
+          400,
+        );
+      assert.equal(
+        (await app.inject({ method: 'POST', url, headers: { cookie: owner }, payload })).statusCode,
+        403,
+      );
+      const roster = await app.inject({ url: `/api/classes/${classroom.id}/students`, headers });
+      assert.deepEqual(roster.json(), []);
+    });
+
+    it('accepts bounded large imports and rejects empty or excessive batches', async () => {
+      const classroom = await makeClass(adminCookie);
+      const headers = { ...writeHeaders, cookie: adminCookie };
+      const url = `/api/classes/${classroom.id}/students/import`;
+      for (const students of [[], Array.from({ length: 1001 }, () => ({ name: '张三' }))]) {
+        const response = await app.inject({ method: 'POST', url, headers, payload: { students } });
+        assert.equal(response.statusCode, 400, response.body);
+      }
+      const students = Array.from({ length: 1000 }, (_, index) => ({
+        name: `学生${index}`,
+        studentNumber: String(index).padStart(4, '0'),
+        notes: '备注'.repeat(250),
+      }));
+      const response = await app.inject({ method: 'POST', url, headers, payload: { students } });
+      assert.equal(response.statusCode, 201, response.body);
+      assert.deepEqual(response.json(), { importedCount: 1000 });
+      const roster = await app.inject({ url: `/api/classes/${classroom.id}/students`, headers });
+      assert.deepEqual(
+        roster.json<Student[]>().map((student) => student.name),
+        students.map((student) => student.name),
+      );
+      const tooLarge = await app.inject({
+        method: 'POST',
+        url,
+        headers,
+        payload: { students: [{ name: '张三', notes: 'a'.repeat(2 * 1024 * 1024) }] },
+      });
+      assert.equal(tooLarge.statusCode, 413);
+    });
+
     it('rate-limits password guessing', async () => {
       let response;
       for (let index = 0; index < 11; index++)

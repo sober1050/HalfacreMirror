@@ -18,6 +18,7 @@ import {
   changePasswordSchema,
   classSchema,
   studentSchema,
+  importStudentsSchema,
   listClassesQuerySchema,
   listStudentsQuerySchema,
   type Permission,
@@ -252,6 +253,28 @@ export function buildApp(config: AppConfig, options: { logger?: boolean } = {}) 
       });
       return reply.status(201).send(result);
     });
+    app.post(
+      '/api/classes/:id/students/import',
+      { bodyLimit: 2 * 1024 * 1024 },
+      async (request, reply) => {
+        const result = await mutate(request, ['classes.manage'], (tx, user) => {
+          const { id } = idSchema.parse(request.params);
+          const parsed = importStudentsSchema.safeParse(request.body);
+          if (!parsed.success) {
+            const issue = parsed.error.issues[0];
+            const index = issue?.path[1];
+            const prefix = typeof index === 'number' ? `第 ${index + 1} 条学生信息：` : '';
+            throw new ApiFailure(
+              400,
+              'INVALID_INPUT',
+              `${prefix}${issue?.message ?? '请检查导入内容。'}`,
+            );
+          }
+          return classStore.importStudents(tx, user.id, id, parsed.data.students);
+        });
+        return reply.status(201).send(result);
+      },
+    );
     app.patch('/api/classes/:id/students/:studentId', async (request) =>
       mutate(request, ['classes.manage'], (tx, user) => {
         const { id, studentId } = studentIdSchema.parse(request.params);

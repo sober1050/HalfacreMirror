@@ -99,6 +99,13 @@ export const studentSchema = z.strictObject({
   studentNumber: classTextSchema.pipe(z.string().max(40, '学号最多 40 字')).default(''),
   notes: classTextSchema.pipe(z.string().max(500, '备注最多 500 字')).default(''),
 });
+export const MAX_STUDENT_IMPORT_ROWS = 1000;
+export const importStudentsSchema = z.strictObject({
+  students: z
+    .array(studentSchema)
+    .min(1, '请至少导入一名学生')
+    .max(MAX_STUDENT_IMPORT_ROWS, '每次最多导入 1000 名学生'),
+});
 export const listClassesQuerySchema = z.strictObject({ search: listSearchSchema });
 export const listStudentsQuerySchema = z.strictObject({ search: listSearchSchema });
 export const createAccountSchema = z.object({
@@ -138,6 +145,10 @@ export type CreateRoleInput = z.infer<typeof createRoleSchema>;
 export type UpdateRoleInput = z.infer<typeof updateRoleSchema>;
 export type ClassInput = z.infer<typeof classSchema>;
 export type StudentInput = z.infer<typeof studentSchema>;
+export type ImportStudentsInput = z.infer<typeof importStudentsSchema>;
+export interface ImportStudentsResult {
+  importedCount: number;
+}
 export type ListClassesQuery = z.infer<typeof listClassesQuerySchema>;
 export type ListStudentsQuery = z.infer<typeof listStudentsQuerySchema>;
 

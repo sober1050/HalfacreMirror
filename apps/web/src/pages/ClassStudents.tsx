@@ -9,7 +9,7 @@ import {
   TextField,
   toast,
 } from '@heroui/react';
-import { ChevronLeft, ChevronRight, Pencil, Plus, Trash2 } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Download, Pencil, Plus, Trash2, Upload } from 'lucide-react';
 import {
   studentSchema,
   type Classroom,
@@ -20,6 +20,9 @@ import { errorMessage, request } from '../api';
 import { AppModal, EmptyState, ErrorNotice } from '../components';
 import { DataTable, ListToolbar } from '../framework/DataTable';
 import { useRemoteList } from '../hooks/useRemoteList';
+import { rosterFilename } from '../students/import-preview';
+import { downloadRoster } from '../students/workbook-job';
+import { StudentImportModal } from './StudentImportModal';
 
 const emptyStudent: StudentInput = { name: '', studentNumber: '', notes: '' };
 const pageSize = 10;
@@ -41,15 +44,41 @@ export function ClassStudents({
   const [deleteTarget, setDeleteTarget] = useState<Student | null>(null);
   const [pending, setPending] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
+  const [importOpen, setImportOpen] = useState(false);
+  const [exporting, setExporting] = useState(false);
+  const exportController = useRef<AbortController | null>(null);
   const active = useRef(true);
   useEffect(() => {
     active.current = true;
     return () => {
       active.current = false;
+      exportController.current?.abort();
     };
   }, []);
   const totalPages = Math.max(1, Math.ceil(students.items.length / pageSize));
   const currentPage = Math.min(page, totalPages);
+
+  async function exportStudents() {
+    if (exporting) return;
+    const abort = new AbortController();
+    exportController.current = abort;
+    setExporting(true);
+    try {
+      // Export the complete current class, independently of search and display pagination.
+      const roster = await request<Student[]>(path, { signal: abort.signal });
+      await downloadRoster(roster, rosterFilename(classroom.name), abort.signal);
+    } catch (cause) {
+      if (active.current && !abort.signal.aborted) toast.danger(errorMessage(cause));
+    } finally {
+      if (active.current) setExporting(false);
+    }
+  }
+  async function imported() {
+    setSearch('');
+    setPage(1);
+    await students.search(path);
+    if (active.current) await onChanged();
+  }
 
   function edit(target: Student | 'new') {
     setEditing(target);
@@ -135,6 +164,23 @@ export function ClassStudents({
               onChange: setSearch,
             }}
             actions={{
+              extra: (
+                <Button
+                  variant="secondary"
+                  isPending={exporting}
+                  onPress={() => void exportStudents()}
+                  aria-label="导出当前班级全部学生"
+                >
+                  <Download size={16} />
+                  导出 Excel
+                </Button>
+              ),
+              import: (
+                <Button variant="secondary" onPress={() => setImportOpen(true)}>
+                  <Upload size={16} />
+                  导入学生
+                </Button>
+              ),
               create: (
                 <Button onPress={() => edit('new')}>
                   <Plus size={16} />
@@ -241,6 +287,13 @@ export function ClassStudents({
           )}
         </Table.Body>
       </DataTable>
+      {importOpen && (
+        <StudentImportModal
+          classroom={classroom}
+          onClose={() => setImportOpen(false)}
+          onImported={imported}
+        />
+      )}
       <AppModal
         title={editing === 'new' ? '添加学生' : '编辑学生'}
         open={editing !== null}

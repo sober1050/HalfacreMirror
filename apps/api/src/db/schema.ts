@@ -10,6 +10,7 @@ import {
   boolean,
   index,
   check,
+  integer,
 } from 'drizzle-orm/pg-core';
 
 export const accounts = pgTable(
@@ -105,6 +106,7 @@ export const students = pgTable(
   'students',
   {
     id: uuid('id').defaultRandom().primaryKey(),
+    sortOrder: integer('sort_order').generatedAlwaysAsIdentity(),
     classId: uuid('class_id')
       .notNull()
       .references(() => classes.id, { onDelete: 'cascade' }),
