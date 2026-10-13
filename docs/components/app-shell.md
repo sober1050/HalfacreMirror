@@ -24,7 +24,9 @@
 
 真实接入见 [`main.tsx`](../../apps/web/src/main.tsx)：最外层保留 React `StrictMode`，Ant Design `ConfigProvider` 提供中文 locale 和统一主题，`App` 提供消息上下文；内部安装 `BrowserRouter` 与 `SessionProvider` 后渲染 `Application`。页面在这一上下文内调用 `App.useApp()` 取得 `message`，让成功、失败提示使用同一主题。
 
-全局主色、文字、背景、边框等 token 由入口统一维护；透明表面、细边框和背景模糊由 [`styles.css`](../../apps/web/src/styles.css) 与 [`framework.css`](../../apps/web/src/framework/framework.css) 维护。壳使用黑白侧栏、半透明顶栏和毛玻璃内容面板；业务页不重复创建 Provider 或改变整站配色。完整入口即为实际接入示例，未额外提供或执行独立启动片段。
+全局主色、文字、背景、边框及成功/警告/错误 token 由入口统一维护；表面与布局由 [`styles.css`](../../apps/web/src/styles.css) 与 [`framework.css`](../../apps/web/src/framework/framework.css) 维护。界面以近黑文字、浅色内容面板为主，蓝青环境色衬托侧栏、顶栏和浮层的玻璃质感；玻璃使用半透明背景、高光边缘、背景模糊和饱和度。表格、卡片与表单优先保持内容清晰，成功用绿、警告用琥珀、错误与危险操作用红。业务页不重复创建 Provider 或改变整站配色。完整入口即为实际接入示例，未额外提供或执行独立启动片段。
+
+普通 `.surface` 内容层不使用背景模糊；不支持 `backdrop-filter` 时导航与浮层回退为白底。支持 `prefers-reduced-transparency: reduce` 的浏览器中，公共导航、内容表面与弹层使用实体白底并关闭背景模糊；动态偏好仍由入口 token 和公共 CSS 分别处理。
 
 添加菜单页时，在共享契约中登记菜单与权限，在 [`menuIcons`](branding.md) 中登记图标，再于 `Application` 的 `AppShell` 子路由内使用私有 `ProtectedPage`。例如当前 `attendance` 路由将 `AttendancePage` 包在 `menuId="attendance"` 的保护层内，并以 `user?.id` 作为页面 key。菜单授权页面的能力描述也须覆盖新增菜单，业务接口继续在服务端校验权限。
 
@@ -49,6 +51,8 @@
 ## 验证方式
 
 [`workspace.spec.ts`](../../tests/browser/workspace.spec.ts) 提供登录、菜单、移动抽屉与公共布局的消费者验收；改密、退出失败等修改场景应按实际受影响行为补充检查。
+
+[`ui.spec.ts`](../../tests/browser/ui.spec.ts) 使用模拟 API 检查桌面/手机的登录键盘提交、账户弹窗关闭、移动导航与业务容器宽度，并保存页面截图；只需启动 Web，运行方式与覆盖限制见[测试指南](../development/testing.md)。
 
 按受影响的消费者执行以下命令；浏览器用例验证实际消费流程，不是各组件的独立单元测试。
 

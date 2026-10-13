@@ -20,7 +20,7 @@
 | `portalContainer` | 可选 `Element`，默认挂载到 `document.body` | 指定弹层挂载容器；原生全屏内的确认框应传入全屏元素 |
 | `children`        | 必填 `ReactNode`                           | 表单、错误、取消与提交按钮等业务内容               |
 
-组件使用居中、宽度 560px 的 Ant Design `Modal`，设置 `footer={null}` 与 `destroyOnHidden`，关闭后销毁弹窗内容；表单操作按钮由 children 提供，统一使用 `.app-modal` 和公共毛玻璃样式。需要不同大小、复杂分栏或其他定位时，先判断是否应扩展公共能力，避免在业务 CSS 中随意改公共弹窗尺寸。
+组件使用居中、宽度 560px 的 Ant Design `Modal`，设置 `footer={null}` 与 `destroyOnHidden`，关闭后销毁弹窗内容；表单操作按钮由 children 提供，统一使用 `.app-modal`、公共浅色表面与浮层高光边缘，保持表单和错误内容清晰。需要不同大小、复杂分栏或其他定位时，先判断是否应扩展公共能力，避免在业务 CSS 中随意改公共弹窗尺寸。
 
 ## 使用示例
 
@@ -121,6 +121,8 @@ export function NoteDialogExample({
 ## 验证方式
 
 [`classes.spec.ts`](../../tests/browser/classes.spec.ts)、[`attendance.spec.ts`](../../tests/browser/attendance.spec.ts) 与 [`workspace.spec.ts`](../../tests/browser/workspace.spec.ts) 通过真实业务弹窗验收；组件没有独立的通用网络取消测试。以下选择班级表单流程。
+
+[`ui.spec.ts`](../../tests/browser/ui.spec.ts) 以模拟会话检查桌面与手机改密弹窗的可见性、Tab 焦点、Esc 关闭和宽度，并检查班级创建弹窗取消；只需 Web，不执行真实改密或创建请求。运行方式见[测试指南](../development/testing.md)。
 
 按受影响的消费者执行以下命令；浏览器用例验证实际消费流程，不是各组件的独立单元测试。
 

@@ -122,7 +122,7 @@ export function StudentTableExample({
 
 用 `DataTable` 包裹并不自动统一所有视觉：调用者提供的 toolbar、分页和 cell 内容也必须沿用公共组合。行操作包在 `.row-actions` 中，状态沿用 `.status-label` 与圆点，非正常/待处理状态可使用 `.is-disabled`；通用标签使用 Ant Design `Tag`。筛选控件使用 Ant Design `Select` 的 `options` / `onChange`，参考 Accounts 或 Attendance 的实际组合。
 
-公共表格由内部横向滚动处理窄屏，半透明表面、表头、边框和选中状态沿用公共黑白主题。页面 CSS 应只管理业务布局，不独立覆盖表头、单元格、分页或重做一套工具栏。需要调整共享密度时，在公共样式中统一修改并检查所有消费者。
+公共表格由内部横向滚动处理窄屏，使用清晰浅色内容表面与近黑文字；表头、边框、悬停和选中状态沿用公共主题，状态反馈保留语义颜色。页面 CSS 应只管理业务布局，不独立覆盖表头、单元格、分页或重做一套工具栏。需要调整共享密度时，在公共样式中统一修改并检查所有消费者。
 
 请求失败、取消与迟到响应交给 [useRemoteList](remote-list.md)；写入锁、表单草稿和行操作失败由业务组件管理。表格不会因 `loading` 或 `error` 自动禁用所有按钮。
 
@@ -135,6 +135,8 @@ export function StudentTableExample({
 ## 验证方式
 
 [`workspace.spec.ts`](../../tests/browser/workspace.spec.ts) 覆盖查询提交、清空、重置和输入法；[`classes.spec.ts`](../../tests/browser/classes.spec.ts) 与 [`attendance.spec.ts`](../../tests/browser/attendance.spec.ts) 覆盖另外三个表格消费者。以下为点名表检查命令；公共交互修改还应选择其他受影响文件。
+
+[`ui.spec.ts`](../../tests/browser/ui.spec.ts) 使用模拟列表数据检查桌面与手机业务容器没有横向溢出，并保存账户、角色、学生和点名历史表的截图。该套件只需 Web，不验证真实接口查询或写入；运行方式见[测试指南](../development/testing.md)。
 
 按受影响的消费者执行以下命令；浏览器用例验证实际消费流程，不是各组件的独立单元测试。
 

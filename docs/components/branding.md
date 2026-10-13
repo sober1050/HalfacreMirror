@@ -43,7 +43,7 @@ export function BrandAndMenuExample({ menu }: { menu: MenuDefinition }) {
 
 ## 状态与副作用
 
-图标使用 lucide-react 并设置 `aria-hidden="true"`，文字由调用者提供。`menuIcons` 是静态映射，新增 `MenuId` 后 TypeScript 会要求补足映射；它不返回菜单，也不检查用户权限。`Brand` 和图标映射没有加载、错误或取消行为。
+图标使用 lucide-react 并设置 `aria-hidden="true"`，文字由调用者提供。`menuIcons` 是静态映射，新增 `MenuId` 后 TypeScript 会要求补足映射；它不返回菜单，也不检查用户权限。工作台按 `data-menu` 用公共 CSS 为入口图标添加功能强调色，不改变图标映射、菜单文字或权限。`Brand` 和图标映射没有加载、错误或取消行为。
 
 ## 真实消费者
 

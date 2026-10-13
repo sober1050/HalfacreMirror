@@ -23,7 +23,7 @@ export function WorkspacePage() {
       {entries.length ? (
         <div className="shortcut-grid">
           {entries.map((menu, index) => (
-            <Link className="shortcut-card-link" to={menu.path} key={menu.id}>
+            <Link className="shortcut-card-link" data-menu={menu.id} to={menu.path} key={menu.id}>
               <Card className="surface shortcut-card" hoverable>
                 <div className="shortcut-top">
                   <span className="shortcut-icon">{menuIcons[menu.id]}</span>

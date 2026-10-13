@@ -14,7 +14,7 @@
 | `SidebarFooter` | 无                         | [`SidebarFooter.tsx`](../../apps/web/src/framework/SidebarFooter.tsx) | `AppShell` 的桌面侧栏和移动抽屉              |
 | `Copyright`     | 无                         | [`Copyright.tsx`](../../apps/web/src/framework/Copyright.tsx)         | `BusinessPage`、`SidebarFooter`、`LoginPage` |
 
-黑白背景、半透明顶栏和面板、细边框与毛玻璃效果由公共样式统一维护；页面只增加业务所需布局。布局由 [`framework.css`](../../apps/web/src/framework/framework.css) 和 [`styles.css`](../../apps/web/src/styles.css) 共同提供。`BusinessPage` 使用 `useLocation`，必须位于 Router 内；另外两个组件不依赖会话或 Router。
+黑白主调、浅色内容面板、蓝青环境背景与玻璃导航由公共样式统一维护；页面只增加业务所需布局。布局由 [`framework.css`](../../apps/web/src/framework/framework.css) 和 [`styles.css`](../../apps/web/src/styles.css) 共同提供。`BusinessPage` 使用 `useLocation`，必须位于 Router 内；另外两个组件不依赖会话或 Router。
 
 ## 使用示例
 

@@ -152,14 +152,14 @@ function CosmosScene({ drawing, student }: { drawing: boolean; student: StageStu
 function Apple() {
   return (
     <svg viewBox="0 0 80 88" fill="none" aria-hidden="true">
-      <path d="M40 24c-4-9 0-16 7-19" stroke="#575757" strokeWidth="5" strokeLinecap="round" />
-      <path d="M42 18c2-12 13-17 25-12-4 12-14 17-25 12Z" fill="#828282" />
+      <path d="M40 24c-4-9 0-16 7-19" stroke="#76513b" strokeWidth="5" strokeLinecap="round" />
+      <path d="M42 18c2-12 13-17 25-12-4 12-14 17-25 12Z" fill="#579260" />
       <path
         d="M40 26C13 10-4 39 9 64c9 20 22 20 31 16 9 4 22 4 31-16C84 39 67 10 40 26Z"
-        fill="#8c8c8c"
+        fill="#e66558"
       />
-      <path d="M40 26c24-13 39 12 29 35-8 18-17 24-29 19 13-8 21-32 0-54Z" fill="#757575" />
-      <path d="M21 36c-6 5-7 12-6 18" stroke="#d3d3d3" strokeWidth="5" strokeLinecap="round" />
+      <path d="M40 26c24-13 39 12 29 35-8 18-17 24-29 19 13-8 21-32 0-54Z" fill="#cf4d43" />
+      <path d="M21 36c-6 5-7 12-6 18" stroke="#ffc5b1" strokeWidth="5" strokeLinecap="round" />
     </svg>
   );
 }
@@ -168,22 +168,22 @@ function Classmate({ index }: { index: number }) {
   return (
     <svg viewBox="0 0 72 94" fill="none" aria-hidden="true">
       <path d="M12 94V78c0-14 10-24 24-24s24 10 24 24v16" fill="currentColor" />
-      <path d="m27 61 9 11 9-11" fill="#f9f9f9" />
-      <rect x="29" y="48" width="14" height="17" rx="7" fill="#bfbfbf" />
-      <ellipse cx="36" cy="31" rx="23" ry="26" fill="#d1d1d1" />
+      <path d="m27 61 9 11 9-11" fill="#fffdf6" />
+      <rect x="29" y="48" width="14" height="17" rx="7" fill="#e5b793" />
+      <ellipse cx="36" cy="31" rx="23" ry="26" fill="#f3cfad" />
       <path
         d={
           index % 2 === 0
             ? 'M13 33C4 4 29-5 43 4c19-1 23 14 16 32-4-11-7-18-12-20-4 8-17 7-23 2-3 6-6 11-11 15Z'
             : 'M12 35C1 10 20-4 36 2c23-5 34 13 24 34l-5-16c-12 6-23 6-37 0l-6 15Z'
         }
-        fill={index % 3 === 0 ? '#5c5c5c' : '#4b4b4b'}
+        fill={index % 3 === 0 ? '#684938' : '#37343b'}
       />
-      <circle cx="27" cy="34" r="2" fill="#4b4b4b" />
-      <circle cx="45" cy="34" r="2" fill="#4b4b4b" />
-      <path d="M31 44q5 5 10 0" stroke="#7f7f7f" strokeWidth="2" strokeLinecap="round" />
-      <ellipse cx="21" cy="41" rx="4" ry="2" fill="#aeaeae" opacity=".6" />
-      <ellipse cx="51" cy="41" rx="4" ry="2" fill="#aeaeae" opacity=".6" />
+      <circle cx="27" cy="34" r="2" fill="#37343b" />
+      <circle cx="45" cy="34" r="2" fill="#37343b" />
+      <path d="M31 44q5 5 10 0" stroke="#a36556" strokeWidth="2" strokeLinecap="round" />
+      <ellipse cx="21" cy="41" rx="4" ry="2" fill="#e69c8b" opacity=".6" />
+      <ellipse cx="51" cy="41" rx="4" ry="2" fill="#e69c8b" opacity=".6" />
     </svg>
   );
 }
@@ -241,7 +241,7 @@ function AppleScene({
             style={
               {
                 '--seat-x': `${seatPosition(index)}%`,
-                '--shirt': ['#9a9a9a', '#afafaf', '#a6a6a6', '#9e9e9e', '#a6a6a6'][index % 5],
+                '--shirt': ['#7098c7', '#8db8a2', '#c7a170', '#a58abb', '#d78f86'][index % 5],
                 '--seat-delay': `${index * -0.4}s`,
               } as StageStyle
             }

@@ -1,9 +1,11 @@
 /* The business area scrolls independently of the glass navigation and topbar. */
 .app-layout {
-  --sidebar-width: 228px;
+  --sidebar-width: 236px;
   --topbar-height: 64px;
   display: grid;
   grid-template-columns: var(--sidebar-width) minmax(0, 1fr);
+  padding: 14px;
+  gap: 14px;
   height: 100vh;
   height: 100dvh;
   overflow: hidden;
@@ -14,10 +16,12 @@
   flex-direction: column;
   min-height: 0;
   padding: 28px 14px 18px;
-  border-right: 1px solid rgba(255, 255, 255, 0.9);
-  background: rgba(255, 255, 255, 0.58);
-  backdrop-filter: blur(24px);
-  -webkit-backdrop-filter: blur(24px);
+  border: 1px solid rgba(255, 255, 255, 0.95);
+  border-radius: 26px;
+  background: linear-gradient(145deg, #ffffffab, #ffffff66);
+  box-shadow: var(--shadow-glass);
+  backdrop-filter: var(--glass-blur);
+  -webkit-backdrop-filter: var(--glass-blur);
 }
 
 .main-nav {
@@ -32,14 +36,14 @@
 }
 .main-nav .ant-menu-item-group-title {
   padding: 20px 18px 8px;
-  color: #96969d;
-  font-size: 11px;
+  color: var(--muted);
+  font-size: 12px;
   letter-spacing: 1px;
 }
 .main-nav .ant-menu-item {
   width: calc(100% - 8px);
   padding-inline: 16px !important;
-  margin: 5px 4px;
+  margin: 6px 4px;
 }
 .main-nav .ant-menu-item svg {
   width: 18px;
@@ -47,15 +51,17 @@
   stroke-width: 1.6;
 }
 .main-nav .ant-menu-item-selected {
-  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.08);
+  box-shadow:
+    inset 0 1px 0 #ffffff26,
+    0 5px 12px #101b3224;
 }
 .main-nav .ant-menu-title-content a {
   color: inherit;
 }
 .sidebar-caption {
   margin: 20px 18px 0;
-  color: #898990;
-  font-size: 11px;
+  color: var(--muted);
+  font-size: 12px;
   letter-spacing: 3px;
 }
 .sidebar-bottom {
@@ -65,20 +71,20 @@
   border-top: 1px solid var(--border);
 }
 .sidebar-bottom strong {
-  font-size: 11px;
-  color: #66666d;
+  font-size: 12px;
+  color: var(--muted);
   font-weight: 500;
 }
 .sidebar-bottom p {
   margin: 7px 0 16px;
-  font-size: 11px;
-  color: #94949b;
+  font-size: 12px;
+  color: var(--muted);
 }
 .copyright {
   display: block;
   font-size: 10px;
   line-height: 1.7;
-  color: #8b8b93;
+  color: var(--muted);
 }
 .main-layout {
   display: flex;
@@ -94,10 +100,12 @@
   justify-content: space-between;
   gap: 16px;
   padding: 0 30px;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.85);
-  background: rgba(255, 255, 255, 0.5);
-  backdrop-filter: blur(24px);
-  -webkit-backdrop-filter: blur(24px);
+  border: 1px solid #ffffffed;
+  border-radius: 22px;
+  background: var(--glass-surface);
+  box-shadow: var(--shadow-glass);
+  backdrop-filter: var(--glass-blur);
+  -webkit-backdrop-filter: var(--glass-blur);
   z-index: 2;
 }
 .topbar-location,
@@ -110,13 +118,14 @@
   font-size: 12px;
 }
 .topbar-product {
-  color: #85858d;
+  color: var(--muted);
 }
 .breadcrumb-slash {
-  color: #b8b8be;
+  color: #8894a5;
 }
 .topbar-current {
-  font-weight: 500;
+  font-weight: 600;
+  color: var(--foreground);
 }
 .main-content {
   flex: 1;
@@ -131,7 +140,9 @@
   flex-direction: column;
   width: 100%;
   min-height: 100%;
-  padding: 28px 30px 0;
+  padding: 30px 16px 0;
+  max-width: 1600px;
+  margin-inline: auto;
 }
 .business-page-body {
   flex: 1;
@@ -148,10 +159,12 @@
 .mobile-menu.ant-btn {
   display: none;
 }
-.navigation-drawer .ant-drawer-content {
-  background: rgba(249, 249, 250, 0.94);
-  backdrop-filter: blur(24px);
-  -webkit-backdrop-filter: blur(24px);
+.navigation-drawer.ant-drawer-section {
+  background: rgba(250, 253, 255, 0.91);
+  border-right: 1px solid #fff;
+  box-shadow: var(--shadow-glass);
+  backdrop-filter: var(--glass-blur);
+  -webkit-backdrop-filter: var(--glass-blur);
 }
 .navigation-drawer .ant-drawer-header {
   border-bottom: 1px solid var(--border);
@@ -207,7 +220,7 @@
   max-width: 300px;
 }
 .list-search .ant-input-prefix {
-  color: #8b8b93;
+  color: var(--muted);
 }
 .role-picker .list-toolbar {
   padding: 0;
@@ -224,7 +237,7 @@
 
 @media (min-width: 1680px) {
   .business-page {
-    padding-inline: 48px;
+    padding-inline: 36px;
   }
 }
 @media (max-width: 1080px) {
@@ -232,22 +245,29 @@
     --sidebar-width: 210px;
   }
   .business-page {
-    padding: 22px 22px 0;
+    padding: 24px 10px 0;
   }
   .topbar {
     padding-inline: 22px;
   }
+  .topbar-product,
+  .breadcrumb-slash {
+    display: none;
+  }
 }
 @media (max-width: 720px) {
   .app-layout {
-    --topbar-height: 62px;
+    --topbar-height: 60px;
+    padding: 10px 8px 0;
+    gap: 0;
     grid-template-columns: minmax(0, 1fr);
   }
   .sidebar {
     display: none;
   }
   .topbar {
-    padding: 0 16px;
+    padding: 0 12px;
+    border-radius: 20px;
   }
   .topbar-location,
   .topbar-right {
@@ -259,10 +279,12 @@
   }
   .mobile-menu.ant-btn {
     display: inline-flex;
+    width: 40px;
+    height: 40px;
     margin-left: -5px;
   }
   .business-page {
-    padding: 20px 16px 0;
+    padding: 24px 6px 0;
   }
   .list-toolbar {
     padding: 16px;

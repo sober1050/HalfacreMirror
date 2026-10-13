@@ -51,7 +51,7 @@
 
 新增教师工具时，在共享 `menuIds` / `MENU_DEFINITIONS` 登记菜单，并完成 [菜单授权扩展](roles-authorization.md#扩展入口) 的服务端、数据库和前端注册。符合条件的卡片会由工作台自动展示，不需要再硬编码一张卡片。
 
-工作台沿用统一的黑白半透明卡片与毛玻璃表面，使用 [menuIcons](../../apps/web/src/components.tsx)、Ant Design 卡片和账户头像；页面外壳、顶部账户菜单、滚动容器由公共框架拥有。修改这些结构先查 [公共组件目录](../components/README.md)，避免在工作台重复实现。
+工作台使用清晰浅色卡片、近黑文字和按功能区分的图标强调色，入口通过 `data-menu` 关联公共样式；图标来自 [menuIcons](../../apps/web/src/components.tsx)，卡片与账户头像使用 Ant Design。页面外壳、玻璃导航、顶部账户菜单和滚动容器由公共框架拥有。修改这些结构先查 [公共组件目录](../components/README.md)，避免在工作台重复实现。
 
 ### 成功接入与边界场景
 
@@ -67,6 +67,8 @@
 ### 已有测试边界
 
 [workspace.spec.ts](../../tests/browser/workspace.spec.ts) 有管理员登录、公共框架、管理入口、移动端导航，以及桌面/移动端业务区域滚动的断言。[integration.test.ts](../../apps/api/test/integration.test.ts) 校验菜单并集、撤销权限、教师默认菜单等服务端行为。执行方式见 [测试指南](../development/testing.md)。
+
+[ui.spec.ts](../../tests/browser/ui.spec.ts) 使用模拟会话检查桌面与手机的工作台布局、账户菜单和导航，并保存截图；只需启动 Web，不证明真实授权或登录接口行为。
 
 命令：`pnpm --filter @halfacre/api test` 检查会话菜单契约；`PLAYWRIGHT_CHANNEL=chrome pnpm exec playwright test tests/browser/workspace.spec.ts` 检查实际工作台与导航。运行数据库用例前，按[测试指南](../development/testing.md)设置名称以 `_test` 结尾的专用 `TEST_DATABASE_URL`；该组测试会清表，未配置会跳过。浏览器用例需要已启动服务和有效测试凭据。
 
