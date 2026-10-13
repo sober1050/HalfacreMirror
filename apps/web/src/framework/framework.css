@@ -16,7 +16,7 @@
   flex-direction: column;
   min-height: 0;
   padding: 28px 14px 18px;
-  border: 1px solid rgba(255, 255, 255, 0.95);
+  border: 1px solid var(--glass-border);
   border-radius: 26px;
   background: linear-gradient(145deg, #ffffffab, #ffffff66);
   box-shadow: var(--shadow-glass);
@@ -100,7 +100,7 @@
   justify-content: space-between;
   gap: 16px;
   padding: 0 30px;
-  border: 1px solid #ffffffed;
+  border: 1px solid var(--glass-border);
   border-radius: 22px;
   background: var(--glass-surface);
   box-shadow: var(--shadow-glass);
@@ -161,7 +161,7 @@
 }
 .navigation-drawer.ant-drawer-section {
   background: rgba(250, 253, 255, 0.91);
-  border-right: 1px solid #fff;
+  border-right: 1px solid var(--glass-border);
   box-shadow: var(--shadow-glass);
   backdrop-filter: var(--glass-blur);
   -webkit-backdrop-filter: var(--glass-blur);

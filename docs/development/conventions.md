@@ -15,7 +15,7 @@
 1. 页面接入 `Application.tsx` 中的 `AppShell` 子路由，由框架提供 `BusinessPage`、背景、内容边距和版权。
 2. 业务页面只放业务内容，不重复包装页面框架，也不额外堆叠中英文页面大标题。
 3. 表格统一使用 `DataTable`，通过 `columns`、`dataSource` 提供列与行；工具栏使用 `ListToolbar`，分页使用 `TablePagination`，并按[组件文档](../components/data-table.md)保留 `totalPages > 1` 条件。筛选使用 Ant Design `Select` 等原生组件，行操作使用 `.row-actions`，状态和单元格优先复用公共样式。
-4. 表头、单元格和行数据由业务提供，公共宽度、间距、按钮和移动端布局由公共层维护。黑白主调、功能强调色和语义状态色由入口的 `ConfigProvider` 与公共 CSS 统一配置；内容使用清晰浅色表面，玻璃导航通过半透明背景、高光边缘、模糊和饱和度体现层次。不能仅套 `DataTable` 外壳，再复制一套工具栏、分页和表格样式。
+4. 表头、单元格和行数据由业务提供，公共宽度、间距、按钮和移动端布局由公共层维护。黑白主调、功能强调色和语义状态色由入口的 `ConfigProvider` 与公共 CSS 统一配置；内容使用清晰浅色表面，玻璃导航通过半透明背景、低对比边线、柔和阴影、模糊和饱和度体现层次，不叠加纯白描边与内侧高光。不能仅套 `DataTable` 外壳，再复制一套工具栏、分页和表格样式。
 5. `AppModal`、`ErrorNotice`、`EmptyState` 等公共能力的参数及边界见[组件目录](../components/README.md)。类内专用组件不能未经设计就当作通用组件调用。
 
 表单使用原生 `form` 提交，字段通过 `label` / `htmlFor` 与 Ant Design 输入控件关联，也可使用 `Form.Item` 布局。按钮使用 `htmlType="submit"`、`loading`、`disabled` 等 Ant Design API。提示消息通过 `App.useApp()` 获取上下文中的 `message`，由[应用入口](../components/app-shell.md)提供中文 locale、主题与消息上下文。

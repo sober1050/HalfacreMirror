@@ -20,7 +20,7 @@
 | `portalContainer` | 可选 `Element`，默认挂载到 `document.body` | 指定弹层挂载容器；原生全屏内的确认框应传入全屏元素 |
 | `children`        | 必填 `ReactNode`                           | 表单、错误、取消与提交按钮等业务内容               |
 
-组件使用居中、宽度 560px 的 Ant Design `Modal`，设置 `footer={null}` 与 `destroyOnHidden`，关闭后销毁弹窗内容；表单操作按钮由 children 提供，统一使用 `.app-modal`、公共浅色表面与浮层高光边缘，保持表单和错误内容清晰。需要不同大小、复杂分栏或其他定位时，先判断是否应扩展公共能力，避免在业务 CSS 中随意改公共弹窗尺寸。
+组件使用居中、宽度 560px 的 Ant Design `Modal`，设置 `footer={null}` 与 `destroyOnHidden`，关闭后销毁弹窗内容；表单操作按钮由 children 提供，统一使用 `.app-modal`、公共浅色表面、低对比边线与柔和浮层阴影，保持表单和错误内容清晰。需要不同大小、复杂分栏或其他定位时，先判断是否应扩展公共能力，避免在业务 CSS 中随意改公共弹窗尺寸。
 
 ## 使用示例
 

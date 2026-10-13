@@ -11,10 +11,12 @@
   --border: rgba(26, 42, 66, 0.12);
   --surface: rgba(255, 255, 255, 0.9);
   --glass-surface: rgba(255, 255, 255, 0.64);
+  --glass-border: rgba(40, 64, 96, 0.08);
   --glass-blur: blur(24px) saturate(160%);
   --shadow-soft: 0 2px 6px rgba(23, 43, 77, 0.025), 0 12px 32px rgba(23, 43, 77, 0.045);
-  --shadow-glass:
-    inset 0 1px 0 #fff, inset 0 -1px 0 rgba(255, 255, 255, 0.5), 0 8px 32px rgba(31, 56, 89, 0.07);
+  --shadow-glass: 0 8px 32px rgba(31, 56, 89, 0.06);
+  --scrollbar-thumb: rgba(71, 85, 105, 0.28);
+  --scrollbar-thumb-hover: rgba(71, 85, 105, 0.48);
   --success: #087f68;
   --danger: #c53643;
   --field-border: #ccd4df;
@@ -34,6 +36,41 @@
 * {
   box-sizing: border-box;
 }
+
+/* Keep system scrollbars in forced-color accessibility modes. */
+@media (forced-colors: none) {
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--scrollbar-thumb) transparent;
+  }
+
+  /* Style nested scrollers and portalled overlays as well as the page. */
+  @supports selector(::-webkit-scrollbar) {
+    * {
+      scrollbar-width: auto;
+      scrollbar-color: auto;
+    }
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track,
+    ::-webkit-scrollbar-corner {
+      background: transparent;
+    }
+    ::-webkit-scrollbar-thumb {
+      border-radius: 999px;
+      background: var(--scrollbar-thumb);
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: var(--scrollbar-thumb-hover);
+    }
+    ::-webkit-scrollbar-button {
+      display: none;
+    }
+  }
+}
+
 body {
   margin: 0;
   min-width: 320px;
@@ -185,7 +222,7 @@ a:focus-visible,
 .table-person .ant-avatar {
   background: #e8f0fc;
   color: #254675;
-  border: 1px solid rgba(255, 255, 255, 0.9);
+  border: 1px solid var(--glass-border);
 }
 .user-menu > svg {
   color: var(--muted);
@@ -224,7 +261,7 @@ a:focus-visible,
 }
 .ant-dropdown .ant-dropdown-menu {
   padding: 7px;
-  border: 1px solid rgba(255, 255, 255, 0.95);
+  border: 1px solid var(--glass-border);
   box-shadow: var(--shadow-glass);
   backdrop-filter: var(--glass-blur);
   -webkit-backdrop-filter: var(--glass-blur);
@@ -238,7 +275,7 @@ a:focus-visible,
   -webkit-backdrop-filter: var(--glass-blur);
 }
 .ant-modal .ant-modal-container {
-  border: 1px solid rgba(255, 255, 255, 0.95);
+  border: 1px solid var(--glass-border);
   box-shadow: var(--shadow-glass);
   backdrop-filter: var(--glass-blur);
   -webkit-backdrop-filter: var(--glass-blur);
@@ -275,7 +312,7 @@ a:focus-visible,
   min-height: 720px;
   box-shadow: var(--shadow-glass);
   padding: 38px 10%;
-  border: 1px solid rgba(255, 255, 255, 0.8);
+  border: 1px solid var(--glass-border);
   border-radius: 32px;
   background:
     radial-gradient(ellipse at 80% 65%, #b7d8f7 0, transparent 48%),
@@ -395,7 +432,7 @@ a:focus-visible,
   margin: auto;
   border-radius: 28px;
   background: rgba(255, 255, 255, 0.82);
-  border-color: #fff;
+  border-color: var(--glass-border);
   box-shadow:
     var(--shadow-glass),
     0 28px 72px #29415e0a;
@@ -501,13 +538,11 @@ a:focus-visible,
   align-items: center;
   width: 48px;
   height: 48px;
-  border: 1px solid rgba(255, 255, 255, 0.9);
+  border: 1px solid var(--glass-border);
   border-radius: 15px;
   background: linear-gradient(145deg, #f8fbff, #dceaff);
   color: #2563eb;
-  box-shadow:
-    inset 0 1px 1px #fff,
-    0 3px 8px #2563eb0c;
+  box-shadow: 0 3px 8px #2563eb0c;
 }
 .shortcut-card-link[data-menu='attendance'] .shortcut-icon {
   background: linear-gradient(145deg, #f5fffb, #d4f2e5);
@@ -1481,6 +1516,9 @@ a:focus-visible,
   :root {
     --muted: #354154;
     --border: #8896aa;
+    --glass-border: #8896aa;
+    --scrollbar-thumb: #566174;
+    --scrollbar-thumb-hover: #354154;
     --surface: #fff;
     --glass-surface: #fff;
   }

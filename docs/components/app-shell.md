@@ -24,7 +24,7 @@
 
 真实接入见 [`main.tsx`](../../apps/web/src/main.tsx)：最外层保留 React `StrictMode`，Ant Design `ConfigProvider` 提供中文 locale 和统一主题，`App` 提供消息上下文；内部安装 `BrowserRouter` 与 `SessionProvider` 后渲染 `Application`。页面在这一上下文内调用 `App.useApp()` 取得 `message`，让成功、失败提示使用同一主题。
 
-全局主色、文字、背景、边框及成功/警告/错误 token 由入口统一维护；表面与布局由 [`styles.css`](../../apps/web/src/styles.css) 与 [`framework.css`](../../apps/web/src/framework/framework.css) 维护。界面以近黑文字、浅色内容面板为主，蓝青环境色衬托侧栏、顶栏和浮层的玻璃质感；玻璃使用半透明背景、高光边缘、背景模糊和饱和度。表格、卡片与表单优先保持内容清晰，成功用绿、警告用琥珀、错误与危险操作用红。业务页不重复创建 Provider 或改变整站配色。完整入口即为实际接入示例，未额外提供或执行独立启动片段。
+全局主色、文字、背景、边框及成功/警告/错误 token 由入口统一维护；表面与布局由 [`styles.css`](../../apps/web/src/styles.css) 与 [`framework.css`](../../apps/web/src/framework/framework.css) 维护。界面以近黑文字、浅色内容面板为主，蓝青环境色衬托侧栏、顶栏和浮层的玻璃质感；玻璃使用半透明背景、低对比边线、柔和阴影、背景模糊和饱和度；侧栏、顶栏、登录卡片与浮层共用 `--glass-border` / `--shadow-glass`，避免纯白描边叠加内侧高光。表格、卡片与表单优先保持内容清晰，成功用绿、警告用琥珀、错误与危险操作用红。业务页不重复创建 Provider 或改变整站配色。完整入口即为实际接入示例，未额外提供或执行独立启动片段。
 
 普通 `.surface` 内容层不使用背景模糊；不支持 `backdrop-filter` 时导航与浮层回退为白底。支持 `prefers-reduced-transparency: reduce` 的浏览器中，公共导航、内容表面与弹层使用实体白底并关闭背景模糊；动态偏好仍由入口 token 和公共 CSS 分别处理。
 
