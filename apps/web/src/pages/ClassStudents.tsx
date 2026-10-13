@@ -1,15 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import {
-  Button,
-  Description,
-  Input,
-  Label,
-  Table,
-  TextArea,
-  TextField,
-  toast,
-} from '@heroui/react';
-import { ChevronLeft, ChevronRight, Download, Pencil, Plus, Trash2, Upload } from 'lucide-react';
+import { App, Button, Input } from 'antd';
+import { Download, Pencil, Plus, Trash2, Upload } from 'lucide-react';
 import {
   studentSchema,
   type Classroom,
@@ -17,8 +8,8 @@ import {
   type StudentInput,
 } from '@halfacre/contracts';
 import { errorMessage, request } from '../api';
-import { AppModal, EmptyState, ErrorNotice } from '../components';
-import { DataTable, ListToolbar } from '../framework/DataTable';
+import { AppModal, ErrorNotice } from '../components';
+import { DataTable, ListToolbar, TablePagination } from '../framework/DataTable';
 import { useRemoteList } from '../hooks/useRemoteList';
 import { rosterFilename } from '../students/import-preview';
 import { downloadRoster } from '../students/workbook-job';
@@ -35,6 +26,7 @@ export function ClassStudents({
   classroom: Classroom;
   onChanged: () => Promise<void>;
 }) {
+  const { message } = App.useApp();
   const path = `/classes/${classroom.id}/students`;
   const students = useRemoteList<Student>(path);
   const [search, setSearch] = useState('');
@@ -48,6 +40,7 @@ export function ClassStudents({
   const [exporting, setExporting] = useState(false);
   const exportController = useRef<AbortController | null>(null);
   const active = useRef(true);
+  const saving = useRef(false);
   useEffect(() => {
     active.current = true;
     return () => {
@@ -68,7 +61,7 @@ export function ClassStudents({
       const roster = await request<Student[]>(path, { signal: abort.signal });
       await downloadRoster(roster, rosterFilename(classroom.name), abort.signal);
     } catch (cause) {
-      if (active.current && !abort.signal.aborted) toast.danger(errorMessage(cause));
+      if (active.current && !abort.signal.aborted) void message.error(errorMessage(cause));
     } finally {
       if (active.current) setExporting(false);
     }
@@ -106,12 +99,13 @@ export function ClassStudents({
   }
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!editing || pending) return;
+    if (!editing || saving.current) return;
     const parsed = studentSchema.safeParse(values);
     if (!parsed.success) {
       setFormError(parsed.error.issues[0]?.message ?? '请检查学生信息。');
       return;
     }
+    saving.current = true;
     setPending(true);
     setFormError(null);
     try {
@@ -121,29 +115,32 @@ export function ClassStudents({
       });
       if (!active.current) return;
       setEditing(null);
-      toast.success(editing === 'new' ? '学生已添加' : '学生信息已更新');
+      void message.success(editing === 'new' ? '学生已添加' : '学生信息已更新');
       await students.reload();
       if (active.current) await onChanged();
     } catch (cause) {
       if (active.current) setFormError(errorMessage(cause));
     } finally {
+      saving.current = false;
       if (active.current) setPending(false);
     }
   }
   async function remove() {
-    if (!deleteTarget || pending) return;
+    if (!deleteTarget || saving.current) return;
+    saving.current = true;
     setPending(true);
     setFormError(null);
     try {
       await request(`${path}/${deleteTarget.id}`, { method: 'DELETE' });
       if (!active.current) return;
       setDeleteTarget(null);
-      toast.success('学生已删除');
+      void message.success('学生已删除');
       await students.reload();
       if (active.current) await onChanged();
     } catch (cause) {
       if (active.current) setFormError(errorMessage(cause));
     } finally {
+      saving.current = false;
       if (active.current) setPending(false);
     }
   }
@@ -166,9 +163,9 @@ export function ClassStudents({
             actions={{
               extra: (
                 <Button
-                  variant="secondary"
-                  isPending={exporting}
-                  onPress={() => void exportStudents()}
+                  type="default"
+                  loading={exporting}
+                  onClick={() => void exportStudents()}
                   aria-label="导出当前班级全部学生"
                 >
                   <Download size={16} />
@@ -176,13 +173,13 @@ export function ClassStudents({
                 </Button>
               ),
               import: (
-                <Button variant="secondary" onPress={() => setImportOpen(true)}>
+                <Button type="default" onClick={() => setImportOpen(true)}>
                   <Upload size={16} />
                   导入学生
                 </Button>
               ),
               create: (
-                <Button onPress={() => edit('new')}>
+                <Button type="primary" onClick={() => edit('new')}>
                   <Plus size={16} />
                   添加学生
                 </Button>
@@ -197,96 +194,75 @@ export function ClassStudents({
         }
         pagination={
           totalPages > 1 && (
-            <>
-              <span>
-                共 {students.items.length} 条 · 第 {currentPage} / {totalPages} 页
-              </span>
-              <div className="row-actions">
-                <Button
-                  size="sm"
-                  variant="secondary"
-                  isDisabled={currentPage === 1}
-                  onPress={() => setPage(currentPage - 1)}
-                >
-                  <ChevronLeft size={16} />
-                  上一页
-                </Button>
-                <Button
-                  size="sm"
-                  variant="secondary"
-                  isDisabled={currentPage === totalPages}
-                  onPress={() => setPage(currentPage + 1)}
-                >
-                  下一页
-                  <ChevronRight size={16} />
-                </Button>
-              </div>
-            </>
+            <TablePagination
+              total={students.items.length}
+              page={currentPage}
+              pageSize={pageSize}
+              onPageChange={setPage}
+            />
           )
         }
-      >
-        <Table.Header>
-          <Table.Column>学号</Table.Column>
-          <Table.Column isRowHeader>姓名</Table.Column>
-          <Table.Column>备注</Table.Column>
-          <Table.Column>操作</Table.Column>
-        </Table.Header>
-        <Table.Body
-          items={students.items.slice((currentPage - 1) * pageSize, currentPage * pageSize)}
-          renderEmptyState={() => (
-            <EmptyState
-              description={
-                students.loading
-                  ? '正在读取学生'
-                  : students.submittedPath !== path
-                    ? '没有找到匹配的学生'
-                    : '暂无学生，点击「添加学生」开始'
-              }
-            />
-          )}
-        >
-          {(student) => (
-            <Table.Row id={student.id}>
-              <Table.Cell>
-                <span className="student-number">{student.studentNumber || '—'}</span>
-              </Table.Cell>
-              <Table.Cell>
-                <strong className="student-name">{student.name}</strong>
-              </Table.Cell>
-              <Table.Cell>
-                <span className="student-notes">
-                  {student.notes || <span className="muted">未填写</span>}
-                </span>
-              </Table.Cell>
-              <Table.Cell>
-                <div className="row-actions">
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    aria-label={`编辑学生${student.name}`}
-                    onPress={() => edit(student)}
-                  >
-                    <Pencil size={14} />
-                    编辑
-                  </Button>
-                  <Button
-                    size="sm"
-                    variant="danger-soft"
-                    isIconOnly
-                    aria-label={`删除学生${student.name}`}
-                    onPress={() => {
-                      setDeleteTarget(student);
-                      setFormError(null);
-                    }}
-                  >
-                    <Trash2 size={15} />
-                  </Button>
-                </div>
-              </Table.Cell>
-            </Table.Row>
-          )}
-        </Table.Body>
-      </DataTable>
+        dataSource={students.items.slice((currentPage - 1) * pageSize, currentPage * pageSize)}
+        emptyDescription={
+          students.loading
+            ? '正在读取学生'
+            : students.submittedPath !== path
+              ? '没有找到匹配的学生'
+              : '暂无学生，点击「添加学生」开始'
+        }
+        columns={[
+          {
+            title: '学号',
+            dataIndex: 'studentNumber',
+            key: 'studentNumber',
+            render: (number: string) => <span className="student-number">{number || '—'}</span>,
+          },
+          {
+            title: '姓名',
+            dataIndex: 'name',
+            key: 'name',
+            rowScope: 'row',
+            render: (name: string) => <strong className="student-name">{name}</strong>,
+          },
+          {
+            title: '备注',
+            dataIndex: 'notes',
+            key: 'notes',
+            render: (notes: string) => (
+              <span className="student-notes">
+                {notes || <span className="muted">未填写</span>}
+              </span>
+            ),
+          },
+          {
+            title: '操作',
+            key: 'actions',
+            render: (_, student: Student) => (
+              <div className="row-actions">
+                <Button
+                  size="small"
+                  type="text"
+                  aria-label={`编辑学生${student.name}`}
+                  onClick={() => edit(student)}
+                  icon={<Pencil size={14} />}
+                >
+                  编辑
+                </Button>
+                <Button
+                  size="small"
+                  danger
+                  aria-label={`删除学生${student.name}`}
+                  onClick={() => {
+                    setDeleteTarget(student);
+                    setFormError(null);
+                  }}
+                  icon={<Trash2 size={15} />}
+                />
+              </div>
+            ),
+          },
+        ]}
+      />
       {importOpen && (
         <StudentImportModal
           classroom={classroom}
@@ -303,40 +279,60 @@ export function ClassStudents({
       >
         {formError && <ErrorNotice message={formError} />}
         <form className="form-grid" onSubmit={(event) => void save(event)}>
-          <TextField
-            name="name"
-            isRequired
-            isDisabled={pending}
-            value={values.name}
-            onChange={(name) => setValues((current) => ({ ...current, name }))}
-          >
-            <Label>姓名</Label>
-            <Input autoFocus maxLength={60} placeholder="请输入学生姓名" />
-          </TextField>
-          <TextField
-            name="studentNumber"
-            isDisabled={pending}
-            value={values.studentNumber}
-            onChange={(studentNumber) => setValues((current) => ({ ...current, studentNumber }))}
-          >
-            <Label>学号</Label>
-            <Input maxLength={40} placeholder="选填" />
-          </TextField>
-          <TextField
-            name="notes"
-            isDisabled={pending}
-            value={values.notes}
-            onChange={(notes) => setValues((current) => ({ ...current, notes }))}
-          >
-            <Label>备注</Label>
-            <TextArea rows={3} maxLength={500} placeholder="选填" />
-            <Description>{values.notes.length} / 500</Description>
-          </TextField>
+          <div className="form-field">
+            <label htmlFor="student-name">姓名</label>
+            <Input
+              id="student-name"
+              name="name"
+              required
+              disabled={pending}
+              value={values.name}
+              onChange={(event) =>
+                setValues((current) => ({ ...current, name: event.target.value }))
+              }
+              autoFocus
+              maxLength={60}
+              placeholder="请输入学生姓名"
+            />
+          </div>
+          <div className="form-field">
+            <label htmlFor="student-studentNumber">学号</label>
+            <Input
+              id="student-studentNumber"
+              name="studentNumber"
+              disabled={pending}
+              value={values.studentNumber}
+              onChange={(event) =>
+                setValues((current) => ({ ...current, studentNumber: event.target.value }))
+              }
+              maxLength={40}
+              placeholder="选填"
+            />
+          </div>
+          <div className="form-field">
+            <label htmlFor="student-notes">备注</label>
+            <Input.TextArea
+              id="student-notes"
+              name="notes"
+              disabled={pending}
+              value={values.notes}
+              onChange={(event) =>
+                setValues((current) => ({ ...current, notes: event.target.value }))
+              }
+              rows={3}
+              maxLength={500}
+              placeholder="选填"
+              aria-describedby="student-notes-count"
+            />
+          </div>
+          <p className="field-description" id="student-notes-count">
+            {values.notes.length} / 500
+          </p>
           <div className="form-actions">
-            <Button variant="secondary" isDisabled={pending} onPress={() => setEditing(null)}>
+            <Button type="default" disabled={pending} onClick={() => setEditing(null)}>
               取消
             </Button>
-            <Button type="submit" isPending={pending}>
+            <Button type="primary" htmlType="submit" loading={pending}>
               {editing === 'new' ? '添加学生' : '保存修改'}
             </Button>
           </div>
@@ -351,10 +347,10 @@ export function ClassStudents({
       >
         {formError && <ErrorNotice message={formError} />}
         <div className="form-actions">
-          <Button variant="secondary" isDisabled={pending} onPress={() => setDeleteTarget(null)}>
+          <Button type="default" disabled={pending} onClick={() => setDeleteTarget(null)}>
             取消
           </Button>
-          <Button variant="danger" isPending={pending} onPress={() => void remove()}>
+          <Button type="primary" danger loading={pending} onClick={() => void remove()}>
             确认删除
           </Button>
         </div>

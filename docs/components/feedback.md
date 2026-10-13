@@ -4,17 +4,17 @@
 
 ## 职责与边界
 
-三个反馈组件统一常见信息的样式和可访问语义，均由调用者传入当前状态。它们不请求接口、不重试网络、不记录错误，也不决定状态切换。
+三个反馈组件基于 Ant Design `Alert`、`Spin`、`Empty`，统一常见信息的样式和可访问语义，均由调用者传入当前状态。它们不请求接口、不重试网络、不记录错误，也不决定状态切换。
 
 源码：[`components.tsx`](../../apps/web/src/components.tsx)。品牌相关组件另见[品牌与图标](branding.md)。
 
 ## 公开接口
 
-| 组件          | 参数                                             | 生成的语义                                                 | 实际消费者                                                 |
-| ------------- | ------------------------------------------------ | ---------------------------------------------------------- | ---------------------------------------------------------- |
-| `ErrorNotice` | 必填 `message: string`；可选 `retry: () => void` | `role="alert"`；固定标题“暂时未能完成”；有回调才显示“重试” | `DataTable`、`AppShell`、`LoginPage`、各管理/班级/点名表单 |
-| `LoadingPage` | 无                                               | `role="status"`、名称“正在加载”，全页 Spinner 与提示       | `Application` 的首次会话加载                               |
-| `EmptyState`  | 必填 `description: string`                       | 图标与说明文字；没有按钮、请求状态或独立 live region       | 列表 `Table.Body.renderEmptyState`、班级/授权选择器等      |
+| 组件          | 参数                                             | 生成的语义                                                                      | 实际消费者                                                 |
+| ------------- | ------------------------------------------------ | ------------------------------------------------------------------------------- | ---------------------------------------------------------- |
+| `ErrorNotice` | 必填 `message: string`；可选 `retry: () => void` | `role="alert"`；固定标题“暂时未能完成”；有回调才显示“重试”                      | `DataTable`、`AppShell`、`LoginPage`、各管理/班级/点名表单 |
+| `LoadingPage` | 无                                               | `role="status"`、名称“正在加载”，全页 `Spin` 与提示                             | `Application` 的首次会话加载                               |
+| `EmptyState`  | 必填 `description: string`                       | `Empty.PRESENTED_IMAGE_SIMPLE` 与说明文字；没有按钮、请求状态或独立 live region | `DataTable.emptyDescription`、班级/授权选择器等            |
 
 使用 `LoadingPage` 表示整个应用尚未准备好；列表局部加载使用 `DataTable.loading`，避免替换掉可继续操作的全页内容。使用 `EmptyState` 描述真正的空结果，并在文案中区分“尚未创建”和“当前查询没有匹配”。错误提示不能被空结果说明掩盖。
 

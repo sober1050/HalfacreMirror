@@ -1,19 +1,6 @@
 import { useState, type FormEvent } from 'react';
-import {
-  Avatar,
-  Button,
-  Checkbox,
-  Chip,
-  Description,
-  Input,
-  Label,
-  ListBox,
-  Select,
-  Table,
-  TextField,
-  toast,
-} from '@heroui/react';
-import { ChevronLeft, ChevronRight, KeyRound, Pencil, Plus, Users } from 'lucide-react';
+import { App, Avatar, Button, Checkbox, Input, Select, Tag } from 'antd';
+import { KeyRound, Pencil, Plus, Users } from 'lucide-react';
 import {
   createAccountSchema,
   resetPasswordSchema,
@@ -24,9 +11,9 @@ import {
   type UpdateAccountInput,
 } from '@halfacre/contracts';
 import { errorMessage, request } from '../api';
-import { AppModal, EmptyState, ErrorNotice } from '../components';
+import { AppModal, ErrorNotice } from '../components';
 import { useSession } from '../session';
-import { DataTable, ListToolbar } from '../framework/DataTable';
+import { DataTable, ListToolbar, TablePagination } from '../framework/DataTable';
 import { useRemoteList } from '../hooks/useRemoteList';
 
 type AccountValues = CreateAccountInput & Pick<UpdateAccountInput, 'status'>;
@@ -40,6 +27,7 @@ const emptyAccount: AccountValues = {
 const pageSize = 10;
 
 export function AccountsPage() {
+  const { message } = App.useApp();
   const { user, refresh } = useSession();
   const [search, setSearch] = useState('');
   const [status, setStatus] = useState('all');
@@ -122,7 +110,7 @@ export function AccountsPage() {
       const isSelf = editing !== 'new' && editing.id === user?.id;
       setEditing(null);
       setValues(emptyAccount);
-      toast.success(editing === 'new' ? '教师账户已创建' : '账户信息已保存');
+      void message.success(editing === 'new' ? '教师账户已创建' : '账户信息已保存');
       await load();
       if (isSelf) await refresh();
     } catch (cause) {
@@ -146,7 +134,7 @@ export function AccountsPage() {
         } satisfies UpdateAccountInput,
       });
       setStatusTarget(null);
-      toast.success(disabling ? '账户已停用' : '账户已启用');
+      void message.success(disabling ? '账户已停用' : '账户已启用');
       await load();
     } catch (cause) {
       setFormError(errorMessage(cause));
@@ -172,7 +160,7 @@ export function AccountsPage() {
       const isSelf = resetTarget.id === user?.id;
       setResetTarget(null);
       setResetPasswordValue('');
-      toast.success('密码已重置，请将新密码安全地告知账户本人。');
+      void message.success('密码已重置，请将新密码安全地告知账户本人。');
       if (isSelf) await refresh();
     } catch (cause) {
       setFormError(errorMessage(cause));
@@ -183,7 +171,7 @@ export function AccountsPage() {
 
   return (
     <>
-      <DataTable
+      <DataTable<Account>
         label="教师账户列表"
         loading={loading}
         error={error}
@@ -200,35 +188,18 @@ export function AccountsPage() {
               <Select
                 aria-label="账户状态"
                 value={status}
-                onChange={(value) => setStatus(String(value ?? 'all'))}
+                onChange={setStatus}
                 className="status-filter"
-              >
-                <Select.Trigger>
-                  <Select.Value />
-                  <Select.Indicator />
-                </Select.Trigger>
-                <Select.Popover>
-                  <ListBox>
-                    <ListBox.Item id="all" textValue="全部状态">
-                      全部状态
-                      <ListBox.ItemIndicator />
-                    </ListBox.Item>
-                    <ListBox.Item id="active" textValue="正常">
-                      正常
-                      <ListBox.ItemIndicator />
-                    </ListBox.Item>
-                    <ListBox.Item id="disabled" textValue="已停用">
-                      已停用
-                      <ListBox.ItemIndicator />
-                    </ListBox.Item>
-                  </ListBox>
-                </Select.Popover>
-              </Select>
+                options={[
+                  { value: 'all', label: '全部状态' },
+                  { value: 'active', label: '正常' },
+                  { value: 'disabled', label: '已停用' },
+                ]}
+              />
             }
             actions={{
               create: (
-                <Button onPress={() => edit('new')}>
-                  <Plus size={17} />
+                <Button type="primary" icon={<Plus size={17} />} onClick={() => edit('new')}>
                   创建账户
                 </Button>
               ),
@@ -242,31 +213,12 @@ export function AccountsPage() {
         }
         pagination={
           totalPages > 1 && (
-            <>
-              <span>
-                共 {accounts.length} 条 · 第 {currentPage} / {totalPages} 页
-              </span>
-              <div className="row-actions">
-                <Button
-                  size="sm"
-                  variant="secondary"
-                  isDisabled={currentPage === 1}
-                  onPress={() => setPage(currentPage - 1)}
-                >
-                  <ChevronLeft size={16} />
-                  上一页
-                </Button>
-                <Button
-                  size="sm"
-                  variant="secondary"
-                  isDisabled={currentPage === totalPages}
-                  onPress={() => setPage(currentPage + 1)}
-                >
-                  下一页
-                  <ChevronRight size={16} />
-                </Button>
-              </div>
-            </>
+            <TablePagination
+              total={accounts.length}
+              page={currentPage}
+              pageSize={pageSize}
+              onPageChange={setPage}
+            />
           )
         }
         footnote={
@@ -275,109 +227,104 @@ export function AccountsPage() {
             账户由管理员统一创建；停用账户会立即撤销其登录会话。
           </>
         }
-      >
-        <Table.Header>
-          <Table.Column isRowHeader>教师</Table.Column>
-          <Table.Column>角色</Table.Column>
-          <Table.Column>状态</Table.Column>
-          <Table.Column>创建日期</Table.Column>
-          <Table.Column>操作</Table.Column>
-        </Table.Header>
-        <Table.Body
-          items={visibleAccounts}
-          renderEmptyState={() => (
-            <EmptyState
-              description={
-                loading
-                  ? '正在读取账户'
-                  : accountList.submittedPath !== '/accounts'
-                    ? '没有找到符合条件的账户'
-                    : '还没有教师账户，点击「创建账户」开始'
-              }
-            />
-          )}
-        >
-          {(account) => (
-            <Table.Row id={account.id}>
-              <Table.Cell>
-                <div className="table-person">
-                  <Avatar size="sm" color="success">
-                    <Avatar.Fallback>{account.displayName.slice(0, 1)}</Avatar.Fallback>
-                  </Avatar>
-                  <div>
-                    <strong>
-                      {account.displayName}
-                      {account.id === user?.id && <span className="self-label">我</span>}
-                    </strong>
-                    <span>@{account.username}</span>
-                  </div>
+        dataSource={visibleAccounts}
+        emptyDescription={
+          loading
+            ? '正在读取账户'
+            : accountList.submittedPath !== '/accounts'
+              ? '没有找到符合条件的账户'
+              : '还没有教师账户，点击「创建账户」开始'
+        }
+        columns={[
+          {
+            title: '教师',
+            key: 'teacher',
+            rowScope: 'row',
+            render: (_, account) => (
+              <div className="table-person">
+                <Avatar size="small">{account.displayName.slice(0, 1)}</Avatar>
+                <div>
+                  <strong>
+                    {account.displayName}
+                    {account.id === user?.id && <span className="self-label">我</span>}
+                  </strong>
+                  <span>@{account.username}</span>
                 </div>
-              </Table.Cell>
-              <Table.Cell>
-                {account.roleNames.length ? (
-                  <div className="chip-list">
-                    {account.roleNames.map((name, index) => (
-                      <Chip key={account.roleIds[index]} size="sm" variant="soft">
-                        {name}
-                      </Chip>
-                    ))}
-                  </div>
-                ) : (
-                  <span className="muted">暂未分配</span>
-                )}
-              </Table.Cell>
-              <Table.Cell>
-                <span
-                  className={`status-label ${account.status === 'disabled' ? 'is-disabled' : ''}`}
+              </div>
+            ),
+          },
+          {
+            title: '角色',
+            key: 'roles',
+            render: (_, account) =>
+              account.roleNames.length ? (
+                <div className="chip-list">
+                  {account.roleNames.map((name, index) => (
+                    <Tag key={account.roleIds[index]}>{name}</Tag>
+                  ))}
+                </div>
+              ) : (
+                <span className="muted">暂未分配</span>
+              ),
+          },
+          {
+            title: '状态',
+            key: 'status',
+            render: (_, account) => (
+              <Tag className={`status-tag ${account.status === 'disabled' ? 'is-disabled' : ''}`}>
+                {account.status === 'active' ? '正常' : '已停用'}
+              </Tag>
+            ),
+          },
+          {
+            title: '创建日期',
+            key: 'createdAt',
+            render: (_, account) =>
+              new Intl.DateTimeFormat('zh-CN').format(new Date(account.createdAt)),
+          },
+          {
+            title: '操作',
+            key: 'actions',
+            render: (_, account) => (
+              <div className="row-actions">
+                <Button
+                  size="small"
+                  type="text"
+                  icon={<Pencil size={14} />}
+                  disabled={!canManage(account)}
+                  onClick={() => edit(account)}
                 >
-                  <i />
-                  {account.status === 'active' ? '正常' : '已停用'}
-                </span>
-              </Table.Cell>
-              <Table.Cell>
-                {new Intl.DateTimeFormat('zh-CN').format(new Date(account.createdAt))}
-              </Table.Cell>
-              <Table.Cell>
-                <div className="row-actions">
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    isDisabled={!canManage(account)}
-                    onPress={() => edit(account)}
-                  >
-                    <Pencil size={14} />
-                    编辑
-                  </Button>
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    isDisabled={!canManage(account)}
-                    onPress={() => {
-                      setResetTarget(account);
-                      setResetPasswordValue('');
-                      setFormError(null);
-                    }}
-                  >
-                    <KeyRound size={14} />
-                    重置密码
-                  </Button>
-                  <Button
-                    size="sm"
-                    variant={account.status === 'active' ? 'danger-soft' : 'secondary'}
-                    isDisabled={!canManage(account) || account.id === user?.id}
-                    onPress={() => {
-                      setStatusTarget(account);
-                      setFormError(null);
-                    }}
-                  >
-                    {account.status === 'active' ? '停用账户' : '启用账户'}
-                  </Button>
-                </div>
-              </Table.Cell>
-            </Table.Row>
-          )}
-        </Table.Body>
-      </DataTable>
+                  编辑
+                </Button>
+                <Button
+                  size="small"
+                  type="text"
+                  icon={<KeyRound size={14} />}
+                  disabled={!canManage(account)}
+                  onClick={() => {
+                    setResetTarget(account);
+                    setResetPasswordValue('');
+                    setFormError(null);
+                  }}
+                >
+                  重置密码
+                </Button>
+                <Button
+                  size="small"
+                  danger={account.status === 'active'}
+                  disabled={!canManage(account) || account.id === user?.id}
+                  onClick={() => {
+                    setStatusTarget(account);
+                    setFormError(null);
+                  }}
+                >
+                  {account.status === 'active' ? '停用账户' : '启用账户'}
+                </Button>
+              </div>
+            ),
+          },
+        ]}
+      />
 
       <AppModal
         title={editing === 'new' ? '创建教师账户' : '编辑账户'}
@@ -396,53 +343,65 @@ export function AccountsPage() {
         {formError && <ErrorNotice message={formError} />}
         <form className="form-grid" onSubmit={(event) => void save(event)}>
           {editing === 'new' && (
-            <TextField
-              name="username"
-              isRequired
-              isDisabled={pending}
-              value={values.username}
-              onChange={(username) => setValues((current) => ({ ...current, username }))}
-            >
-              <Label>登录名</Label>
+            <div className="form-field">
+              <label htmlFor="account-username">登录名</label>
               <Input
+                id="account-username"
+                name="username"
+                required
+                disabled={pending}
+                value={values.username}
+                onChange={(event) =>
+                  setValues((current) => ({ ...current, username: event.target.value }))
+                }
                 autoComplete="off"
                 placeholder="如 zhang.laoshi"
                 minLength={3}
                 maxLength={40}
+                aria-describedby="account-username-description"
               />
-              <Description>
+              <p className="field-description" id="account-username-description">
                 3–40 位，仅支持字母、数字、点、下划线和短横线；英文字母将统一为小写。
-              </Description>
-            </TextField>
+              </p>
+            </div>
           )}
-          <TextField
-            name="displayName"
-            isRequired
-            isDisabled={pending}
-            value={values.displayName}
-            onChange={(displayName) => setValues((current) => ({ ...current, displayName }))}
-          >
-            <Label>姓名</Label>
-            <Input placeholder="请输入教师姓名" maxLength={60} />
-          </TextField>
+          <div className="form-field">
+            <label htmlFor="account-display-name">姓名</label>
+            <Input
+              id="account-display-name"
+              name="displayName"
+              required
+              disabled={pending}
+              value={values.displayName}
+              onChange={(event) =>
+                setValues((current) => ({ ...current, displayName: event.target.value }))
+              }
+              placeholder="请输入教师姓名"
+              maxLength={60}
+            />
+          </div>
           {editing === 'new' && (
-            <TextField
-              name="password"
-              isRequired
-              isDisabled={pending}
-              value={values.password}
-              onChange={(password) => setValues((current) => ({ ...current, password }))}
-            >
-              <Label>初始密码</Label>
-              <Input
-                type="password"
+            <div className="form-field">
+              <label htmlFor="account-password">初始密码</label>
+              <Input.Password
+                id="account-password"
+                name="password"
+                required
+                disabled={pending}
+                value={values.password}
+                onChange={(event) =>
+                  setValues((current) => ({ ...current, password: event.target.value }))
+                }
                 autoComplete="new-password"
                 placeholder="至少 12 位，建议使用长口令"
                 minLength={12}
                 maxLength={128}
+                aria-describedby="account-password-description"
               />
-              <Description>请通过安全方式告知账户本人，建议首次登录后自行修改。</Description>
-            </TextField>
+              <p className="field-description" id="account-password-description">
+                请通过安全方式告知账户本人，建议首次登录后自行修改。
+              </p>
+            </div>
           )}
           <fieldset className="role-checkboxes">
             <legend>分配角色</legend>
@@ -450,23 +409,18 @@ export function AccountsPage() {
               {assignable.map((role) => (
                 <Checkbox
                   key={role.id}
-                  isDisabled={pending}
-                  isSelected={values.roleIds.includes(role.id)}
-                  onChange={(selected) =>
+                  disabled={pending}
+                  checked={values.roleIds.includes(role.id)}
+                  onChange={(event) =>
                     setValues((current) => ({
                       ...current,
-                      roleIds: selected
+                      roleIds: event.target.checked
                         ? [...current.roleIds, role.id]
                         : current.roleIds.filter((id) => id !== role.id),
                     }))
                   }
                 >
-                  <Checkbox.Content>
-                    <Checkbox.Control>
-                      <Checkbox.Indicator />
-                    </Checkbox.Control>
-                    {role.name}
-                  </Checkbox.Content>
+                  {role.name}
                 </Checkbox>
               ))}
             </div>
@@ -478,47 +432,33 @@ export function AccountsPage() {
             </p>
           </fieldset>
           {editing !== 'new' && (
-            <Select
-              name="status"
-              value={values.status}
-              isDisabled={pending}
-              disabledKeys={editing?.id === user?.id ? ['disabled'] : []}
-              onChange={(value) => {
-                if (value === 'active' || value === 'disabled')
-                  setValues((current) => ({ ...current, status: value }));
-              }}
-            >
-              <Label>账户状态</Label>
-              <Select.Trigger>
-                <Select.Value />
-                <Select.Indicator />
-              </Select.Trigger>
-              <Select.Popover>
-                <ListBox>
-                  <ListBox.Item id="active" textValue="正常">
-                    正常
-                    <ListBox.ItemIndicator />
-                  </ListBox.Item>
-                  <ListBox.Item id="disabled" textValue="已停用">
-                    已停用
-                    <ListBox.ItemIndicator />
-                  </ListBox.Item>
-                </ListBox>
-              </Select.Popover>
-            </Select>
+            <div className="form-field">
+              <label htmlFor="account-status">账户状态</label>
+              <Select
+                id="account-status"
+                value={values.status}
+                disabled={pending}
+                onChange={(value: AccountValues['status']) =>
+                  setValues((current) => ({ ...current, status: value }))
+                }
+                options={[
+                  { value: 'active', label: '正常' },
+                  { value: 'disabled', label: '已停用', disabled: editing?.id === user?.id },
+                ]}
+              />
+            </div>
           )}
           <div className="form-actions">
             <Button
-              variant="secondary"
-              isDisabled={pending}
-              onPress={() => {
+              disabled={pending}
+              onClick={() => {
                 setEditing(null);
                 setValues(emptyAccount);
               }}
             >
               取消
             </Button>
-            <Button type="submit" isPending={pending}>
+            <Button type="primary" htmlType="submit" loading={pending}>
               {editing === 'new' ? '创建账户' : '保存修改'}
             </Button>
           </div>
@@ -536,34 +476,32 @@ export function AccountsPage() {
       >
         {formError && <ErrorNotice message={formError} />}
         <form className="form-grid" onSubmit={(event) => void resetPassword(event)}>
-          <TextField
-            name="password"
-            isRequired
-            isDisabled={pending}
-            value={resetPasswordValue}
-            onChange={setResetPasswordValue}
-          >
-            <Label>新密码</Label>
-            <Input
-              type="password"
+          <div className="form-field">
+            <label htmlFor="account-reset-password">新密码</label>
+            <Input.Password
+              id="account-reset-password"
+              name="password"
+              required
+              disabled={pending}
+              value={resetPasswordValue}
+              onChange={(event) => setResetPasswordValue(event.target.value)}
               autoComplete="new-password"
               placeholder="至少 12 位"
               minLength={12}
               maxLength={128}
             />
-          </TextField>
+          </div>
           <div className="form-actions">
             <Button
-              variant="secondary"
-              isDisabled={pending}
-              onPress={() => {
+              disabled={pending}
+              onClick={() => {
                 setResetTarget(null);
                 setResetPasswordValue('');
               }}
             >
               取消
             </Button>
-            <Button type="submit" isPending={pending}>
+            <Button type="primary" htmlType="submit" loading={pending}>
               确认重置密码
             </Button>
           </div>
@@ -582,13 +520,14 @@ export function AccountsPage() {
       >
         {formError && <ErrorNotice message={formError} />}
         <div className="form-actions">
-          <Button variant="secondary" isDisabled={pending} onPress={() => setStatusTarget(null)}>
+          <Button disabled={pending} onClick={() => setStatusTarget(null)}>
             取消
           </Button>
           <Button
-            variant={statusTarget?.status === 'active' ? 'danger' : 'primary'}
-            isPending={pending}
-            onPress={() => void changeStatus()}
+            type="primary"
+            danger={statusTarget?.status === 'active'}
+            loading={pending}
+            onClick={() => void changeStatus()}
           >
             确认{statusTarget?.status === 'active' ? '停用' : '启用'}
           </Button>

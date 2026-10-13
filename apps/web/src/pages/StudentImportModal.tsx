@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Button, Description, Label, Spinner, TextArea, TextField, toast } from '@heroui/react';
+import { App, Button, Input, Spin, Table } from 'antd';
 import { Download, FileSpreadsheet, List, Upload } from 'lucide-react';
 import {
   MAX_STUDENT_IMPORT_ROWS,
@@ -20,6 +20,7 @@ export function StudentImportModal({
   onClose: () => void;
   onImported: () => Promise<void>;
 }) {
+  const { message } = App.useApp();
   const [mode, setMode] = useState<'excel' | 'names'>('excel');
   const [names, setNames] = useState('');
   const [preview, setPreview] = useState<ImportPreview | null>(null);
@@ -29,6 +30,7 @@ export function StudentImportModal({
   const [templatePending, setTemplatePending] = useState(false);
   const controller = useRef<AbortController | null>(null);
   const active = useRef(true);
+  const saving = useRef(false);
   useEffect(() => {
     active.current = true;
     return () => {
@@ -87,9 +89,11 @@ export function StudentImportModal({
     }
   }
   async function submit() {
-    if (pending || reading || !preview || preview.errors.length || !preview.students.length) return;
+    if (saving.current || reading || !preview || preview.errors.length || !preview.students.length)
+      return;
     const abort = new AbortController();
     controller.current = abort;
+    saving.current = true;
     setPending(true);
     setError(null);
     try {
@@ -102,12 +106,13 @@ export function StudentImportModal({
         },
       );
       if (!active.current) return;
-      toast.success(`已导入 ${result.importedCount} 名学生`);
+      void message.success(`已导入 ${result.importedCount} 名学生`);
       onClose();
       await onImported();
     } catch (cause) {
       if (active.current && !abort.signal.aborted) setError(errorMessage(cause));
     } finally {
+      saving.current = false;
       if (active.current) setPending(false);
     }
   }
@@ -122,19 +127,19 @@ export function StudentImportModal({
     >
       <div className="student-import-methods" role="group" aria-label="导入方式">
         <Button
-          variant={mode === 'excel' ? 'secondary' : 'tertiary'}
+          type={mode === 'excel' ? 'primary' : 'default'}
           aria-pressed={mode === 'excel'}
-          isDisabled={pending || templatePending}
-          onPress={() => changeMode('excel')}
+          disabled={pending || templatePending}
+          onClick={() => changeMode('excel')}
         >
           <FileSpreadsheet size={16} />
           Excel 文件
         </Button>
         <Button
-          variant={mode === 'names' ? 'secondary' : 'tertiary'}
+          type={mode === 'names' ? 'primary' : 'default'}
           aria-pressed={mode === 'names'}
-          isDisabled={pending || templatePending}
-          onPress={() => changeMode('names')}
+          disabled={pending || templatePending}
+          onClick={() => changeMode('names')}
         >
           <List size={16} />
           姓名换行
@@ -156,36 +161,42 @@ export function StudentImportModal({
             {MAX_STUDENT_IMPORT_ROWS} 行，文件不超过 5 MB。
           </p>
           <Button
-            size="sm"
-            variant="tertiary"
-            isDisabled={reading || pending}
-            isPending={templatePending}
-            onPress={() => void downloadTemplate()}
+            size="small"
+            type="text"
+            disabled={reading || pending}
+            loading={templatePending}
+            onClick={() => void downloadTemplate()}
           >
             <Download size={15} />
             下载 Excel 模板
           </Button>
         </div>
       ) : (
-        <TextField
-          value={names}
-          onChange={(value) => {
-            setNames(value);
-            setError(null);
-            setPreview(value.trim() ? previewNames(value) : null);
-          }}
-          isDisabled={pending}
-        >
-          <Label>每行一个姓名</Label>
-          <TextArea rows={7} maxLength={120_000} placeholder={'张三\n李四\n王五'} />
-          <Description>
+        <div className="form-field">
+          <label htmlFor="student-import-names">每行一个姓名</label>
+          <Input.TextArea
+            id="student-import-names"
+            value={names}
+            onChange={(event) => {
+              const value = event.target.value;
+              setNames(value);
+              setError(null);
+              setPreview(value.trim() ? previewNames(value) : null);
+            }}
+            disabled={pending}
+            rows={7}
+            maxLength={120_000}
+            placeholder={'张三\n李四\n王五'}
+            aria-describedby="student-import-names-description"
+          />
+          <p className="field-description" id="student-import-names-description">
             自动忽略空行和首尾空格，学号与备注留空。每次最多 {MAX_STUDENT_IMPORT_ROWS} 人。
-          </Description>
-        </TextField>
+          </p>
+        </div>
       )}
       {reading && (
         <p className="student-import-loading" role="status">
-          <Spinner size="sm" aria-hidden="true" />
+          <Spin size="small" aria-hidden="true" />
           正在读取 Excel…
         </p>
       )}
@@ -213,24 +224,27 @@ export function StudentImportModal({
           {preview.students.length > 0 && (
             <>
               <div className="student-import-preview-scroll">
-                <table aria-label="导入预览">
-                  <thead>
-                    <tr>
-                      <th>学号</th>
-                      <th>姓名</th>
-                      <th>备注</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {preview.students.slice(0, 8).map((student, index) => (
-                      <tr key={index}>
-                        <td>{student.studentNumber || '—'}</td>
-                        <td>{student.name}</td>
-                        <td>{student.notes || '—'}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
+                <Table
+                  className="student-import-preview-table"
+                  aria-label="导入预览"
+                  size="small"
+                  pagination={false}
+                  rowKey="previewIndex"
+                  tableLayout="fixed"
+                  dataSource={preview.students.slice(0, 8).map((student, previewIndex) => ({
+                    ...student,
+                    previewIndex,
+                  }))}
+                  columns={[
+                    {
+                      title: '学号',
+                      dataIndex: 'studentNumber',
+                      render: (value: string) => value || '—',
+                    },
+                    { title: '姓名', dataIndex: 'name', rowScope: 'row' },
+                    { title: '备注', dataIndex: 'notes', render: (value: string) => value || '—' },
+                  ]}
+                />
               </div>
               {preview.students.length > 8 && (
                 <p className="student-import-hint">
@@ -242,19 +256,20 @@ export function StudentImportModal({
         </div>
       )}
       <div className="form-actions">
-        <Button variant="secondary" isDisabled={pending} onPress={onClose}>
+        <Button type="default" disabled={pending} onClick={onClose}>
           取消
         </Button>
         <Button
-          isPending={pending}
-          isDisabled={
+          type="primary"
+          loading={pending}
+          disabled={
             reading ||
             templatePending ||
             !preview ||
             preview.errors.length > 0 ||
             !preview.students.length
           }
-          onPress={() => void submit()}
+          onClick={() => void submit()}
         >
           <Upload size={16} />
           确认导入{preview && !preview.errors.length ? ` ${preview.students.length} 人` : ''}

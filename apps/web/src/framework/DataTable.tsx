@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
-import { Button, Input, Spinner, Table, TextField } from '@heroui/react';
+import { Button, Input, Spin, Table, type TableProps } from 'antd';
 import { ChevronLeft, ChevronRight, RotateCcw, Search, X } from 'lucide-react';
-import { ErrorNotice } from '../components';
+import { EmptyState, ErrorNotice } from '../components';
 
 type ListActions = {
   create?: ReactNode;
@@ -53,70 +53,56 @@ export function ListToolbar({
           }}
         >
           {search && (
-            <TextField
+            <Input
               className="list-search"
               aria-label={search.label}
               value={search.value}
-              onChange={search.onChange}
+              onChange={(event) => search.onChange(event.target.value)}
               maxLength={200}
-            >
-              <div className="list-search-field">
-                <Search size={16} aria-hidden="true" />
-                <Input
-                  type="search"
-                  placeholder={search.placeholder ?? search.label}
-                  onKeyDown={(event) => {
-                    if (
-                      event.key === 'Enter' &&
-                      (event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229)
-                    ) {
-                      event.preventDefault();
-                    }
-                  }}
-                />
-                {search.value && (
+              type="search"
+              prefix={<Search size={16} aria-hidden="true" />}
+              placeholder={search.placeholder ?? search.label}
+              suffix={
+                search.value && (
                   <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    isIconOnly
+                    type="text"
+                    size="small"
                     aria-label={`清空${search.label}`}
-                    onPress={() => search.onChange('')}
-                  >
-                    <X size={14} />
-                  </Button>
-                )}
-              </div>
-            </TextField>
+                    icon={<X size={14} />}
+                    onClick={() => search.onChange('')}
+                  />
+                )
+              }
+              onKeyDown={(event) => {
+                if (
+                  event.key === 'Enter' &&
+                  (event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229)
+                ) {
+                  event.preventDefault();
+                }
+              }}
+            />
           )}
           {filters}
           {(onSearch || onReset) && (
             <div className="list-query-actions">
               {onSearch && (
-                <span title={searchLabel}>
-                  <Button
-                    type="submit"
-                    variant="secondary"
-                    isIconOnly
-                    aria-label={searchLabel}
-                    aria-busy={loading}
-                  >
-                    {loading ? <Spinner size="sm" /> : <Search size={16} />}
-                  </Button>
-                </span>
+                <Button
+                  htmlType="submit"
+                  title={searchLabel}
+                  aria-label={searchLabel}
+                  aria-busy={loading}
+                  icon={loading ? <Spin size="small" /> : <Search size={16} />}
+                />
               )}
               {onReset && (
-                <span title="重置搜索条件">
-                  <Button
-                    type="button"
-                    variant="tertiary"
-                    isIconOnly
-                    aria-label="重置搜索条件"
-                    onPress={onReset}
-                  >
-                    <RotateCcw size={16} />
-                  </Button>
-                </span>
+                <Button
+                  type="text"
+                  title="重置搜索条件"
+                  aria-label="重置搜索条件"
+                  icon={<RotateCcw size={16} />}
+                  onClick={onReset}
+                />
               )}
             </div>
           )}
@@ -138,7 +124,7 @@ export function ListToolbar({
   );
 }
 
-/** Shared page count and navigation for tables with client-side display pagination. */
+/** Shared page count and navigation; the caller owns data slicing and page state. */
 export function TablePagination({
   total,
   page,
@@ -160,29 +146,26 @@ export function TablePagination({
       </span>
       <div className="row-actions">
         <Button
-          size="sm"
-          variant="secondary"
-          isDisabled={currentPage === 1}
-          onPress={() => onPageChange(currentPage - 1)}
+          size="small"
+          disabled={currentPage === 1}
+          onClick={() => onPageChange(currentPage - 1)}
+          icon={<ChevronLeft size={16} />}
         >
-          <ChevronLeft size={16} />
           上一页
         </Button>
         <Button
-          size="sm"
-          variant="secondary"
-          isDisabled={currentPage === pages}
-          onPress={() => onPageChange(currentPage + 1)}
+          size="small"
+          disabled={currentPage === pages}
+          onClick={() => onPageChange(currentPage + 1)}
         >
-          下一页
-          <ChevronRight size={16} />
+          下一页 <ChevronRight size={16} />
         </Button>
       </div>
     </>
   );
 }
 
-export function DataTable({
+export function DataTable<T extends object>({
   label,
   toolbar,
   loading = false,
@@ -190,7 +173,11 @@ export function DataTable({
   onRetry,
   pagination,
   footnote,
-  children,
+  columns,
+  dataSource,
+  rowKey = 'id',
+  rowSelection,
+  emptyDescription = '暂无数据',
 }: {
   label: string;
   toolbar: ReactNode;
@@ -199,10 +186,14 @@ export function DataTable({
   onRetry?: () => void;
   pagination?: ReactNode;
   footnote?: ReactNode;
-  children: ReactNode;
+  columns: TableProps<T>['columns'];
+  dataSource: T[];
+  rowKey?: TableProps<T>['rowKey'];
+  rowSelection?: TableProps<T>['rowSelection'];
+  emptyDescription?: ReactNode;
 }) {
   return (
-    <section className="surface management-surface" aria-label={label}>
+    <section className="surface management-surface" aria-label={label} aria-busy={loading}>
       {toolbar}
       {error && (
         <div className="table-alert">
@@ -211,18 +202,31 @@ export function DataTable({
       )}
       {loading && (
         <div className="table-loading" role="status">
-          <Spinner size="sm" />
+          <Spin size="small" />
           正在加载…
         </div>
       )}
-      <Table variant="secondary">
-        <Table.ScrollContainer className="table-scroll">
-          <Table.Content aria-label={label} aria-busy={loading}>
-            {children}
-          </Table.Content>
-        </Table.ScrollContainer>
-        {pagination && <Table.Footer className="table-pagination">{pagination}</Table.Footer>}
-      </Table>
+      <div className="table-scroll">
+        <Table<T>
+          columns={columns}
+          dataSource={dataSource}
+          rowKey={rowKey}
+          rowSelection={rowSelection}
+          pagination={false}
+          aria-label={label}
+          aria-busy={loading}
+          scroll={{ x: 'max-content' }}
+          locale={{
+            emptyText:
+              typeof emptyDescription === 'string' ? (
+                <EmptyState description={emptyDescription} />
+              ) : (
+                emptyDescription
+              ),
+          }}
+        />
+      </div>
+      {pagination && <div className="table-pagination">{pagination}</div>}
       {footnote && <div className="table-footnote">{footnote}</div>}
     </section>
   );

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Button, ListBox, Select, Spinner, Table } from '@heroui/react';
+import { Button, Select, Spin } from 'antd';
 import { ClipboardCheck, GraduationCap, History, Play, RefreshCw } from 'lucide-react';
 import type { AttendanceDetail, AttendanceRecord, Classroom } from '@halfacre/contracts';
 import { useSearchParams } from 'react-router-dom';
@@ -38,7 +38,7 @@ function AttendanceHistory({
   }
 
   return (
-    <DataTable
+    <DataTable<AttendanceRecord>
       label="点名记录"
       loading={records.loading}
       error={records.error}
@@ -51,32 +51,16 @@ function AttendanceHistory({
               value={status || 'all'}
               onChange={(value) => filter(value === 'all' ? '' : String(value ?? ''))}
               className="status-filter"
-            >
-              <Select.Trigger>
-                <Select.Value />
-                <Select.Indicator />
-              </Select.Trigger>
-              <Select.Popover>
-                <ListBox>
-                  <ListBox.Item id="all" textValue="全部状态">
-                    全部状态
-                    <ListBox.ItemIndicator />
-                  </ListBox.Item>
-                  <ListBox.Item id="in_progress" textValue="进行中">
-                    进行中
-                    <ListBox.ItemIndicator />
-                  </ListBox.Item>
-                  <ListBox.Item id="completed" textValue="已完成">
-                    已完成
-                    <ListBox.ItemIndicator />
-                  </ListBox.Item>
-                </ListBox>
-              </Select.Popover>
-            </Select>
+              options={[
+                { value: 'all', label: '全部状态' },
+                { value: 'in_progress', label: '进行中' },
+                { value: 'completed', label: '已完成' },
+              ]}
+            />
           }
           actions={{
             extra: (
-              <Button variant="secondary" onPress={() => void records.reload()}>
+              <Button onClick={() => void records.reload()}>
                 <RefreshCw size={16} />
                 刷新记录
               </Button>
@@ -97,55 +81,65 @@ function AttendanceHistory({
         )
       }
       footnote="记录保留开始点名时的班级与学生信息，可在之后补填缺勤原因或更正出勤状态。"
-    >
-      <Table.Header>
-        <Table.Column isRowHeader>班级</Table.Column>
-        <Table.Column>开始时间</Table.Column>
-        <Table.Column>出勤情况</Table.Column>
-        <Table.Column>状态</Table.Column>
-        <Table.Column>操作</Table.Column>
-      </Table.Header>
-      <Table.Body
-        items={records.items.slice((currentPage - 1) * pageSize, currentPage * pageSize)}
-        renderEmptyState={() => (
-          <EmptyState description={records.loading ? '正在读取点名记录' : '暂无点名记录'} />
-        )}
-      >
-        {(record) => (
-          <Table.Row id={record.id}>
-            <Table.Cell>
+      dataSource={records.items.slice((currentPage - 1) * pageSize, currentPage * pageSize)}
+      emptyDescription={records.loading ? '正在读取点名记录' : '暂无点名记录'}
+      columns={[
+        {
+          title: '班级',
+          key: 'className',
+          rowScope: 'row',
+          render: (_, record) => (
+            <>
               <strong className="student-name">{record.className}</strong>
               {!record.classId && <span className="muted">班级已删除</span>}
-            </Table.Cell>
-            <Table.Cell>
-              <time dateTime={record.startedAt}>{attendanceTime(record.startedAt)}</time>
-            </Table.Cell>
-            <Table.Cell>
+            </>
+          ),
+        },
+        {
+          title: '开始时间',
+          key: 'startedAt',
+          render: (_, record) => (
+            <time dateTime={record.startedAt}>{attendanceTime(record.startedAt)}</time>
+          ),
+        },
+        {
+          title: '出勤情况',
+          key: 'counts',
+          render: (_, record) => (
+            <>
               来了 {record.presentCount} · 没来 {record.absentCount} · 待点 {record.pendingCount}
-            </Table.Cell>
-            <Table.Cell>
-              <span className={`status-label ${record.completedAt ? '' : 'is-disabled'}`}>
-                <i />
-                {record.completedAt ? '已完成' : '进行中'}
-              </span>
-            </Table.Cell>
-            <Table.Cell>
-              <div className="row-actions">
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  isDisabled={disabled}
-                  aria-label={`查看${record.className} ${attendanceTime(record.startedAt)}的点名记录`}
-                  onPress={() => onOpen(record)}
-                >
-                  查看记录
-                </Button>
-              </div>
-            </Table.Cell>
-          </Table.Row>
-        )}
-      </Table.Body>
-    </DataTable>
+            </>
+          ),
+        },
+        {
+          title: '状态',
+          key: 'status',
+          render: (_, record) => (
+            <span className={`status-label ${record.completedAt ? '' : 'is-disabled'}`}>
+              <i />
+              {record.completedAt ? '已完成' : '进行中'}
+            </span>
+          ),
+        },
+        {
+          title: '操作',
+          key: 'actions',
+          render: (_, record) => (
+            <div className="row-actions">
+              <Button
+                type="text"
+                size="small"
+                disabled={disabled}
+                aria-label={`查看${record.className} ${attendanceTime(record.startedAt)}的点名记录`}
+                onClick={() => onOpen(record)}
+              >
+                查看记录
+              </Button>
+            </div>
+          ),
+        },
+      ]}
+    />
   );
 }
 
@@ -228,9 +222,9 @@ export function AttendancePage() {
         </div>
         <Button
           className="attendance-all-records"
-          variant={selectedId ? 'ghost' : 'secondary'}
-          isDisabled={starting || busy}
-          onPress={() => choose(null)}
+          type={selectedId ? 'text' : 'default'}
+          disabled={starting || busy}
+          onClick={() => choose(null)}
         >
           <History size={16} />
           全部点名记录
@@ -240,7 +234,7 @@ export function AttendancePage() {
         )}
         {classes.loading && (
           <div className="class-picker-loading" role="status">
-            <Spinner size="sm" />
+            <Spin size="small" />
             正在加载班级…
           </div>
         )}
@@ -248,11 +242,11 @@ export function AttendancePage() {
           {classes.items.map((classroom) => (
             <Button
               key={classroom.id}
-              variant="ghost"
+              type="text"
               className={`class-choice ${selectedId === classroom.id ? 'selected' : ''}`}
               aria-current={selectedId === classroom.id ? 'true' : undefined}
-              isDisabled={starting || busy}
-              onPress={() => choose(classroom.id)}
+              disabled={starting || busy}
+              onClick={() => choose(classroom.id)}
             >
               <GraduationCap size={18} aria-hidden="true" />
               <span className="class-choice-name">{classroom.name}</span>
@@ -289,9 +283,10 @@ export function AttendancePage() {
               </div>
               {selected && (
                 <Button
-                  isPending={starting}
-                  isDisabled={selected.studentCount === 0 || classes.loading}
-                  onPress={() => void start()}
+                  type="primary"
+                  loading={starting}
+                  disabled={selected.studentCount === 0 || classes.loading}
+                  onClick={() => void start()}
                 >
                   <Play size={15} />
                   开始点名

@@ -8,6 +8,8 @@
 
 ## 代码入口
 
+历史和明细使用公共 Ant Design 表格组合，班级与状态筛选使用 `Select`，缺勤原因使用公共弹窗；黑白毛玻璃面板复用[表格与分页](../components/data-table.md)，点名状态、快捷键和持久化规则保持在本模块。
+
 ### 职责、入口与数据归属
 
 [AttendancePage](../../apps/web/src/pages/AttendancePage.tsx) 管理班级选择、开始请求和历史列表；[AttendanceSession](../../apps/web/src/pages/AttendanceSession.tsx) 管理本次点名、快捷键、原因编辑与完成操作。同文件导出的 `attendanceTime` 用浏览器的 `Intl.DateTimeFormat('zh-CN')` 格式化时间，格式化不改变数据库时间，时区取浏览器环境。

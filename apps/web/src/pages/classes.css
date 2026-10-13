@@ -52,7 +52,7 @@
 }
 
 .class-picker .list-toolbar-actions,
-.class-picker .list-toolbar-actions > .button {
+.class-picker .list-toolbar-actions > .ant-btn {
   width: 100%;
 }
 
@@ -63,7 +63,7 @@
   margin-top: 14px;
 }
 
-.class-choice.button {
+.class-choice.ant-btn {
   width: 100%;
   height: auto;
   min-height: 46px;
@@ -75,9 +75,9 @@
 }
 
 .class-choice.selected {
-  color: #266458;
-  background: #edf6f0;
-  border-color: #d3e7db;
+  color: var(--foreground);
+  background: rgba(20, 20, 20, 0.07);
+  border-color: rgba(20, 20, 20, 0.15);
 }
 
 .class-choice > svg {
@@ -100,7 +100,7 @@
 
 .class-privacy-note {
   text-align: center;
-  border-top: 1px solid #e7ebe4;
+  border-top: 1px solid rgba(20, 20, 20, 0.1);
   padding-top: 14px;
   margin: 16px 0 0;
 }
@@ -183,9 +183,10 @@
   display: flex;
   gap: 8px;
   margin-bottom: 16px;
+  flex-wrap: wrap;
 }
 
-.student-import-methods .button {
+.student-import-methods .ant-btn {
   flex: 1;
 }
 
@@ -217,7 +218,7 @@
   overflow-wrap: anywhere;
 }
 
-.student-import-file > .button {
+.student-import-file > .ant-btn {
   justify-self: start;
 }
 
@@ -236,14 +237,14 @@
 .student-import-summary {
   font-size: 12px;
   margin-bottom: 10px;
-  color: #266458;
+  color: var(--foreground);
 }
 
 .student-import-errors {
   padding: 12px;
   border-radius: 8px;
-  background: #fff2ef;
-  color: #963c30;
+  background: rgba(20, 20, 20, 0.05);
+  color: var(--foreground);
   font-size: 12px;
   line-height: 1.8;
   margin-bottom: 12px;
@@ -255,31 +256,13 @@
 }
 
 .student-import-preview-scroll {
-  overflow-x: auto;
   max-height: 260px;
-  border: 1px solid #e7ebe4;
-  border-radius: 8px;
+  overflow: auto;
 }
 
-.student-import-preview table {
-  width: 100%;
-  border-collapse: collapse;
-  table-layout: fixed;
-  font-size: 12px;
-}
-
-.student-import-preview th,
-.student-import-preview td {
-  padding: 9px 10px;
-  text-align: left;
+.student-import-preview-table .ant-table-cell {
   overflow-wrap: anywhere;
   white-space: pre-wrap;
-  border-bottom: 1px solid #e7ebe4;
-}
-
-.student-import-preview th {
-  background: #f3f7f1;
-  font-weight: 500;
 }
 
 @media (max-width: 1100px) {

@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { Button } from '@heroui/react';
+import { Button } from 'antd';
 import { Compass, ShieldCheck } from 'lucide-react';
 import type { MenuId } from '@halfacre/contracts';
 import { Navigate, Route, Routes, useNavigate } from 'react-router-dom';
@@ -22,7 +22,9 @@ function PageResult({ title, description }: { title: string; description: string
       <ShieldCheck size={52} strokeWidth={1.2} aria-hidden="true" />
       <h1>{title}</h1>
       <p>{description}</p>
-      <Button onPress={() => navigate('/')}>返回工作台</Button>
+      <Button type="primary" onClick={() => navigate('/')}>
+        返回工作台
+      </Button>
     </section>
   );
 }
@@ -48,7 +50,9 @@ export function Application() {
           <Compass size={52} strokeWidth={1.2} />
           <h1>工作空间暂时无法连接</h1>
           <p>{error}</p>
-          <Button onPress={() => void refresh()}>重新连接</Button>
+          <Button type="primary" onClick={() => void refresh()}>
+            重新连接
+          </Button>
         </section>
       </div>
     );

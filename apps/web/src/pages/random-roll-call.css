@@ -18,22 +18,24 @@
   height: 48px;
   flex-shrink: 0;
   border-radius: 16px;
-  color: #168b78;
-  background: #e5f1e9;
+  color: #262626;
+  background: #ffffff80;
+  border: 1px solid #ffffff;
+  box-shadow: 0 4px 18px #00000006;
 }
 .random-intro h2 {
   font-size: 19px;
   font-weight: 600;
 }
 .random-intro p {
-  color: #7c8b7f;
+  color: #686868;
   font-size: 12px;
   margin-top: 5px;
 }
 .random-local-badge {
   margin-left: auto;
   font-size: 11px;
-  color: #648376;
+  color: #7b7b7b;
   white-space: nowrap;
 }
 .random-class-select {
@@ -43,14 +45,14 @@
   padding: 16px 20px;
 }
 .random-class-select > svg {
-  color: #719987;
+  color: #8f8f8f;
 }
-.random-class-select .select {
+.random-class-select .ant-select {
   width: min(360px, 65%);
 }
 .random-class-select > span {
   margin-left: auto;
-  color: #7c8b7f;
+  color: #686868;
   font-size: 12px;
 }
 .random-settings {
@@ -62,10 +64,13 @@
 .random-field {
   width: 200px;
 }
+.random-field .ant-select {
+  width: 100%;
+}
 .random-field > span,
 .random-theme-field > span {
   display: block;
-  color: #72877a;
+  color: #666666;
   font-size: 11px;
   margin-bottom: 9px;
 }
@@ -74,20 +79,22 @@
   flex-wrap: wrap;
   gap: 8px;
 }
-.random-themes .button {
+.random-themes .ant-btn {
   height: 46px;
   justify-content: flex-start;
   font-size: 12px;
   padding: 6px 12px;
   border: 1px solid transparent;
 }
-.random-themes .button[aria-pressed='true'] {
-  border-color: #b6d4c4;
+.random-themes .ant-btn[aria-pressed='true'] {
+  border-color: #454545;
+  background: #ffffffcc;
+  box-shadow: 0 2px 8px #00000005;
 }
 .random-themes small {
   display: block;
   font-size: 9px;
-  color: #819184;
+  color: #6b6b6b;
   text-align: left;
   margin-top: 2px;
 }
@@ -95,20 +102,20 @@
   width: 26px;
   height: 30px;
   border-radius: 6px;
-  background: linear-gradient(145deg, #e2f1df, #a2d4c0);
+  background: linear-gradient(145deg, #ededed, #c8c8c8);
 }
 .random-theme-swatch.cosmos {
-  background: radial-gradient(ellipse at top, #bca9f3, #24244d 65%);
+  background: radial-gradient(ellipse at top, #b2b2b2, #272727 65%);
 }
 .random-theme-swatch.apple {
-  background: radial-gradient(circle at 50% 50%, #e66e5e 25%, #f8e9ba 30%, #e5efcf);
+  background: radial-gradient(circle at 50% 50%, #868686 25%, #e9e9e9 30%, #ebebeb);
 }
 .random-roster-note {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  color: #819184;
+  color: #6b6b6b;
   font-size: 11px;
 }
 .random-panel {
@@ -130,7 +137,8 @@
 }
 .random-panel-tools {
   flex-shrink: 0;
-  background: #fff;
+  background: #ffffff8c;
+  backdrop-filter: blur(18px);
   border-bottom: 1px solid var(--border);
 }
 .random-panel-actions {
@@ -139,8 +147,12 @@
   flex-wrap: wrap;
   gap: 8px;
 }
-.random-panel-actions .button {
+.random-panel-actions .ant-btn {
   white-space: nowrap;
+}
+.random-panel-actions .ant-btn[aria-expanded='true'] {
+  background: #00000005;
+  border-color: var(--border);
 }
 .random-workbench {
   display: grid;
@@ -166,7 +178,8 @@
   max-height: 600px;
   border: 1px solid var(--border);
   border-radius: 14px;
-  background: #fbfdf9;
+  background: #ffffff70;
+  backdrop-filter: blur(16px);
   overflow: hidden;
 }
 .random-called-roster[hidden] {
@@ -187,7 +200,7 @@
 .random-called-heading p {
   margin-top: 5px;
   font-size: 11px;
-  color: #819184;
+  color: #6b6b6b;
 }
 .random-called-list {
   flex: 1;
@@ -204,7 +217,7 @@
   justify-content: space-between;
   gap: 12px;
   padding: 13px 0;
-  border-top: 1px solid #e9eee5;
+  border-top: 1px solid #ececec;
 }
 .random-called-list li > div {
   min-width: 0;
@@ -219,16 +232,16 @@
   display: block;
   margin-top: 4px;
   font-size: 10px;
-  color: #819184;
+  color: #6b6b6b;
   overflow-wrap: anywhere;
 }
 .random-called-list li > span {
-  color: #168b78;
+  color: #717171;
   font-size: 11px;
   white-space: nowrap;
 }
 .random-called-list .random-called-empty {
-  color: #819184;
+  color: #6b6b6b;
   font-size: 12px;
   line-height: 1.8;
 }
@@ -236,7 +249,7 @@
   flex-shrink: 0;
   padding: 13px 16px;
   font-size: 10px;
-  color: #819184;
+  color: #6b6b6b;
   border-top: 1px solid var(--border);
 }
 .random-panel-header h2 {
@@ -245,7 +258,7 @@
 }
 .random-panel-header p {
   font-size: 11px;
-  color: #819184;
+  color: #6b6b6b;
   margin-top: 4px;
 }
 .random-draw-controls {
@@ -261,17 +274,17 @@
 }
 .random-draw-controls p {
   font-size: 11px;
-  color: #819184;
+  color: #6b6b6b;
   margin-top: 5px;
 }
-.random-draw-controls > .button {
+.random-draw-controls > .ant-btn {
   min-width: 170px;
   flex-shrink: 0;
 }
 .random-end-note,
 .random-fullscreen-note {
   padding: 0 22px 14px;
-  color: #9c7138;
+  color: #767676;
   font-size: 12px;
 }
 .random-welcome {
@@ -290,7 +303,7 @@
   border-radius: 0;
   width: 100%;
   height: 100dvh;
-  background: #fff;
+  background: #f3f3f3;
   overflow: hidden;
 }
 .random-panel.random-expanded {
@@ -313,7 +326,8 @@
   position: sticky;
   bottom: 0;
   z-index: 6;
-  background: #fff;
+  background: #ffffffe6;
+  backdrop-filter: blur(20px);
   flex-shrink: 0;
 }
 .random-panel:is(:fullscreen, .random-expanded) .draw-stage {
@@ -381,7 +395,7 @@
     grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 4px;
   }
-  .random-themes .button {
+  .random-themes .ant-btn {
     padding: 6px;
     font-size: 11px;
     justify-content: center;
@@ -397,7 +411,7 @@
   .random-class-select > span {
     display: none;
   }
-  .random-class-select .select {
+  .random-class-select .ant-select {
     flex: 1;
     width: auto;
   }
@@ -416,7 +430,7 @@
     gap: 4px;
     justify-content: space-between;
   }
-  .random-panel-actions .button {
+  .random-panel-actions .ant-btn {
     padding-inline: 8px;
     font-size: 11px;
   }
@@ -429,7 +443,7 @@
   .random-panel:is(:fullscreen, .random-expanded) .random-settings .random-theme-field > span {
     display: none;
   }
-  .random-panel:is(:fullscreen, .random-expanded) .random-themes .button {
+  .random-panel:is(:fullscreen, .random-expanded) .random-themes .ant-btn {
     height: 30px;
   }
   .random-panel:is(:fullscreen, .random-expanded) .random-draw-controls {
@@ -444,7 +458,7 @@
     text-align: center;
     padding: 18px 16px;
   }
-  .random-draw-controls > .button {
+  .random-draw-controls > .ant-btn {
     width: 100%;
   }
   .random-draw-controls p {

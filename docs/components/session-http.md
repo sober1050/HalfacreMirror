@@ -54,61 +54,9 @@ request<T>(
 
 ## 使用示例
 
-以下为概念示例，未经独立执行。假定文件位于 `apps/web/src/pages/`，并由应用 Provider 包装；登录参数校验和可视化表单仍以 [`LoginPage.tsx`](../../apps/web/src/LoginPage.tsx) 为准。
+真实登录调用见 [`LoginPage.tsx`](../../apps/web/src/LoginPage.tsx)：原生表单提交时读取登录名和密码，使用 `request<SessionUser>('/auth/login', { method: 'POST', body: { username, password } })` 请求；成功响应交给 `useSession().authenticate`，失败将 `errorMessage(cause)` 显示为 `ErrorNotice`。输入控件使用 Ant Design `Input` / `Input.Password`，标签与控件 ID 关联，提交按钮使用 `htmlType="submit"` 和 `loading`。
 
-```tsx
-import { useState, type FormEvent } from 'react';
-import type { SessionUser } from '@halfacre/contracts';
-import { Button, Input, Label, TextField } from '@heroui/react';
-import { request, errorMessage } from '../api';
-import { ErrorNotice } from '../components';
-import { useSession } from '../session';
-
-export function LoginExample() {
-  const { authenticate } = useSession();
-  const [pending, setPending] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  async function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (pending) return;
-    const values = new FormData(event.currentTarget);
-    setPending(true);
-    setError(null);
-    try {
-      const user = await request<SessionUser>('/auth/login', {
-        method: 'POST',
-        body: {
-          username: String(values.get('username') ?? ''),
-          password: String(values.get('password') ?? ''),
-        },
-      });
-      authenticate(user);
-    } catch (cause) {
-      setError(errorMessage(cause));
-    } finally {
-      setPending(false);
-    }
-  }
-
-  return (
-    <form className="form-grid" onSubmit={submit}>
-      {error && <ErrorNotice message={error} />}
-      <TextField name="username" isRequired isDisabled={pending}>
-        <Label>登录名</Label>
-        <Input autoComplete="username" />
-      </TextField>
-      <TextField name="password" type="password" isRequired isDisabled={pending}>
-        <Label>密码</Label>
-        <Input autoComplete="current-password" />
-      </TextField>
-      <Button type="submit" isPending={pending}>
-        登录
-      </Button>
-    </form>
-  );
-}
-```
+表单校验、提交锁和错误状态属于登录页，`request` 不代替这些控制。页面须位于入口的 Ant Design、Router 和 SessionProvider 上下文内，见[应用壳接入](app-shell.md)。这里引用的是实际消费者，不提供独立执行的登录示例，也不记录真实凭据。
 
 可取消数组读取优先直接使用 [useRemoteList](remote-list.md)。自行写 effect 读取对象时，在 cleanup 中 abort；catch 先检查 signal，再展示 `errorMessage`；成功后还应核对资源身份和请求版本。取消客户端写请求不能证明服务端没有提交，点名等业务应使用其幂等与恢复规则。
 

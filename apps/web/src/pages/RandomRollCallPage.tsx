@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Button, ListBox, Select, Spinner, Table } from '@heroui/react';
+import { Button, Select, Spin, type GetRef } from 'antd';
 import {
   GraduationCap,
   Maximize,
@@ -38,7 +38,7 @@ const modes = [
   },
 ] as const;
 const themes = [
-  { id: 'default', name: '默认主题', description: '清新课堂' },
+  { id: 'default', name: '默认主题', description: '留白之间，自在发言' },
   { id: 'cosmos', name: '星空抽卡', description: '让星光替你选择' },
   { id: 'apple', name: '下一个是谁', description: '接住这颗幸运苹果' },
 ] as const;
@@ -77,8 +77,8 @@ function RandomSession({
   const [expanded, setExpanded] = useState(false);
   const [fullscreenNote, setFullscreenNote] = useState<string | null>(null);
   const panel = useRef<HTMLElement>(null);
-  const fullscreenButton = useRef<HTMLButtonElement>(null);
-  const rosterButton = useRef<HTMLButtonElement>(null);
+  const fullscreenButton = useRef<GetRef<typeof Button>>(null);
+  const rosterButton = useRef<GetRef<typeof Button>>(null);
   const active = useRef(false);
   const busy = useRef(false);
   const syncNeeded = useRef(false);
@@ -129,7 +129,7 @@ function RandomSession({
     if (!expanded) return;
     const onKey = (event: KeyboardEvent) => {
       // A disabled draw button can move focus to body. Keep window fullscreen
-      // keyboard handling at document level, while HeroUI owns open overlays.
+      // keyboard handling at document level, while Ant Design owns open overlays.
       if (event.defaultPrevented || resetOpen || modeOpen) return;
       if (event.key === 'Escape') {
         event.preventDefault();
@@ -294,12 +294,12 @@ function RandomSession({
             <div className="random-panel-actions">
               <Button
                 ref={rosterButton}
-                variant={showRoster ? 'secondary' : 'ghost'}
-                size="sm"
+                type="text"
+                size="small"
                 aria-label={showRoster ? '收起已点名单' : '查看已点名单'}
                 aria-expanded={showRoster}
                 aria-controls="random-called-roster"
-                onPress={() => setShowRoster(!showRoster)}
+                onClick={() => setShowRoster(!showRoster)}
               >
                 <Users size={16} />
                 <span>
@@ -307,20 +307,20 @@ function RandomSession({
                 </span>
               </Button>
               <Button
-                variant="secondary"
-                size="sm"
-                isDisabled={pending || disabled}
-                onPress={() => setResetOpen(true)}
+                type="default"
+                size="small"
+                disabled={pending || disabled}
+                onClick={() => setResetOpen(true)}
               >
                 <RotateCcw size={15} />
                 重新开始本班点名
               </Button>
               <Button
                 ref={fullscreenButton}
-                variant="ghost"
-                size="sm"
+                type="text"
+                size="small"
                 aria-label={isFullscreen ? '退出全屏' : '全屏点名'}
-                onPress={() => void toggleFullscreen()}
+                onClick={() => void toggleFullscreen()}
               >
                 {isFullscreen ? <Minimize size={17} /> : <Maximize size={17} />}
                 {isFullscreen ? '退出全屏' : '全屏'}
@@ -333,31 +333,18 @@ function RandomSession({
               <Select
                 aria-labelledby="random-mode-label"
                 value={state.mode}
-                isDisabled={blocked}
-                isOpen={modeOpen}
+                disabled={blocked}
+                open={modeOpen}
                 onOpenChange={setModeOpen}
                 onChange={(value) => {
                   if (value === 'unique' || value === 'random')
                     void change((current) => ({ ...current, mode: value }));
                 }}
-              >
-                <Select.Trigger>
-                  <Select.Value />
-                  <Select.Indicator />
-                </Select.Trigger>
-                <Select.Popover
-                  UNSTABLE_portalContainer={isFullscreen ? (panel.current ?? undefined) : undefined}
-                >
-                  <ListBox>
-                    {modes.map((mode) => (
-                      <ListBox.Item id={mode.id} key={mode.id} textValue={mode.name}>
-                        {mode.name}
-                        <ListBox.ItemIndicator />
-                      </ListBox.Item>
-                    ))}
-                  </ListBox>
-                </Select.Popover>
-              </Select>
+                getPopupContainer={(trigger) =>
+                  isFullscreen ? (panel.current ?? trigger.parentElement!) : document.body
+                }
+                options={modes.map((mode) => ({ value: mode.id, label: mode.name }))}
+              />
             </div>
             <div className="random-theme-field">
               <span id="random-theme-label">场景主题</span>
@@ -365,10 +352,10 @@ function RandomSession({
                 {themes.map((theme) => (
                   <Button
                     key={theme.id}
-                    variant={state.theme === theme.id ? 'secondary' : 'ghost'}
+                    type="text"
                     aria-pressed={state.theme === theme.id}
-                    isDisabled={blocked}
-                    onPress={() => void change((current) => ({ ...current, theme: theme.id }))}
+                    disabled={blocked}
+                    onClick={() => void change((current) => ({ ...current, theme: theme.id }))}
                   >
                     <span className={`random-theme-swatch ${theme.id}`} aria-hidden="true" />
                     <span>
@@ -412,10 +399,11 @@ function RandomSession({
                 <p>{modes.find((mode) => mode.id === state.mode)?.description}</p>
               </div>
               <Button
-                size="lg"
-                isDisabled={blocked || eligible.length === 0}
+                type="primary"
+                size="large"
+                disabled={blocked || eligible.length === 0}
                 aria-busy={drawing}
-                onPress={() => void change((current) => drawRandomStudent(current, students), true)}
+                onClick={() => void change((current) => drawRandomStudent(current, students), true)}
               >
                 <Shuffle size={20} />
                 {drawing ? '正在随机点名…' : '随机点名'}
@@ -443,11 +431,11 @@ function RandomSession({
                 </p>
               </div>
               <Button
-                isIconOnly
-                size="sm"
-                variant="ghost"
+                shape="circle"
+                size="small"
+                type="text"
                 aria-label="关闭已点名单，返回点名"
-                onPress={() => {
+                onClick={() => {
                   setShowRoster(false);
                   rosterButton.current?.focus();
                 }}
@@ -484,13 +472,14 @@ function RandomSession({
         >
           {storageError && <ErrorNotice message={storageError} />}
           <div className="modal-actions">
-            <Button variant="secondary" isDisabled={pending} onPress={() => setResetOpen(false)}>
+            <Button type="default" disabled={pending} onClick={() => setResetOpen(false)}>
               取消
             </Button>
             <Button
-              variant="danger"
-              isPending={pending}
-              onPress={() => void change((current) => ({ ...current, history: [] }), false, true)}
+              danger
+              type="primary"
+              loading={pending}
+              onClick={() => void change((current) => ({ ...current, history: [] }), false, true)}
             >
               确认重新开始
             </Button>
@@ -519,33 +508,33 @@ function RandomSession({
           )
         }
         footnote="记录只保存在当前浏览器，刷新或关闭网页后仍保留；手动重新开始会清空本班记录。清除浏览器站点数据也会删除记录。"
-      >
-        <Table.Header>
-          <Table.Column isRowHeader>姓名</Table.Column>
-          <Table.Column>学号</Table.Column>
-          <Table.Column>抽取时间</Table.Column>
-          <Table.Column>次序</Table.Column>
-        </Table.Header>
-        <Table.Body
-          items={history.slice((currentPage - 1) * 10, currentPage * 10)}
-          renderEmptyState={() => <EmptyState description="还没有点名记录，下一位会是谁？" />}
-        >
-          {(entry) => (
-            <Table.Row id={entry.drawId}>
-              <Table.Cell>
-                <strong>{entry.name}</strong>
-              </Table.Cell>
-              <Table.Cell>{entry.studentNumber || '—'}</Table.Cell>
-              <Table.Cell>
-                <time dateTime={entry.drawnAt}>
-                  {new Date(entry.drawnAt).toLocaleString('zh-CN', { hour12: false })}
-                </time>
-              </Table.Cell>
-              <Table.Cell>第 {state.history.indexOf(entry) + 1} 次</Table.Cell>
-            </Table.Row>
-          )}
-        </Table.Body>
-      </DataTable>
+        rowKey="drawId"
+        dataSource={history.slice((currentPage - 1) * 10, currentPage * 10)}
+        emptyDescription="还没有点名记录，下一位会是谁？"
+        columns={[
+          {
+            title: '姓名',
+            dataIndex: 'name',
+            rowScope: 'row',
+            render: (name: string) => <strong>{name}</strong>,
+          },
+          { title: '学号', dataIndex: 'studentNumber', render: (value: string) => value || '—' },
+          {
+            title: '抽取时间',
+            dataIndex: 'drawnAt',
+            render: (drawnAt: string) => (
+              <time dateTime={drawnAt}>
+                {new Date(drawnAt).toLocaleString('zh-CN', { hour12: false })}
+              </time>
+            ),
+          },
+          {
+            title: '次序',
+            key: 'order',
+            render: (_, entry) => `第 ${state.history.indexOf(entry) + 1} 次`,
+          },
+        ]}
+      />
     </>
   );
 }
@@ -565,10 +554,10 @@ function ClassSession({ accountId, classroom }: { accountId: string; classroom: 
       <div className="random-roster-note">
         <span>使用当前班级名册，切换主题与模式不会清空记录。</span>
         <Button
-          variant="ghost"
-          size="sm"
-          isDisabled={roster.loading || busy}
-          onPress={() => {
+          type="text"
+          size="small"
+          disabled={roster.loading || busy}
+          onClick={() => {
             if (!busyRef.current) void roster.reload();
           }}
         >
@@ -588,7 +577,7 @@ function ClassSession({ accountId, classroom }: { accountId: string; classroom: 
         />
       ) : (
         <div className="random-loading" role="status">
-          <Spinner />
+          <Spin size="small" />
           正在加载班级名册…
         </div>
       )}
@@ -619,32 +608,21 @@ export function RandomRollCallPage() {
         <Select
           aria-label="随机点名班级"
           placeholder="选择一个班级开始"
-          value={selected?.id ?? null}
-          isDisabled={classes.loading || Boolean(classes.error)}
+          value={selected?.id}
+          disabled={classes.loading || Boolean(classes.error)}
           onChange={(value) => setParams(value ? { class: String(value) } : {}, { replace: true })}
-        >
-          <Select.Trigger>
-            <Select.Value />
-            <Select.Indicator />
-          </Select.Trigger>
-          <Select.Popover>
-            <ListBox>
-              {classes.items.map((classroom) => (
-                <ListBox.Item key={classroom.id} id={classroom.id} textValue={classroom.name}>
-                  {classroom.name}
-                  <ListBox.ItemIndicator />
-                </ListBox.Item>
-              ))}
-            </ListBox>
-          </Select.Popover>
-        </Select>
+          options={classes.items.map((classroom) => ({
+            value: classroom.id,
+            label: classroom.name,
+          }))}
+        />
         <span>{selected ? `${selected.studentCount} 位同学` : '每个班级独立记录'}</span>
         <Button
-          variant="ghost"
-          size="sm"
-          isDisabled={classes.loading}
+          type="text"
+          size="small"
+          disabled={classes.loading}
           aria-label="刷新随机点名班级"
-          onPress={() => void classes.reload()}
+          onClick={() => void classes.reload()}
         >
           <RefreshCw size={15} />
         </Button>

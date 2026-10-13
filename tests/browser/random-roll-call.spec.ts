@@ -7,7 +7,7 @@ const headers = {
   'X-Requested-With': 'HalfacreMirror',
 };
 const drawButton = (page: Page) => page.getByRole('button', { name: '随机点名', exact: true });
-const history = (page: Page) => page.getByRole('grid', { name: '随机点名记录' });
+const history = (page: Page) => page.getByRole('table', { name: '随机点名记录' });
 
 const test = base.extend<{ classroom: Classroom }>({
   classroom: async ({ page }, use) => {
@@ -44,7 +44,7 @@ const test = base.extend<{ classroom: Classroom }>({
 
 async function openClass(page: Page, classroom: Classroom) {
   await page.goto('/random-roll-call');
-  await page.locator('.random-class-select .select').getByRole('button').click();
+  await page.getByRole('combobox', { name: '随机点名班级' }).click();
   await page.getByRole('option', { name: classroom.name, exact: true }).click();
   await expect(drawButton(page)).toBeEnabled();
 }
@@ -100,13 +100,13 @@ test('真实名册、三种主题、不重复耗尽、完全随机、刷新与�
     ['林小满', '陈星禾', '许知夏'].every((name) => names.some((row) => row.includes(name))),
   ).toBe(true);
   await page.screenshot({ path: testInfo.outputPath('random-apple-desktop.png'), fullPage: true });
-  await page.getByRole('button', { name: '点名模式' }).click();
+  await page.getByRole('combobox', { name: '点名模式' }).click();
   await page.getByRole('option', { name: '完全随机', exact: true }).click();
   await pick(page, 4);
   await expect(drawButton(page)).toBeEnabled();
   await page.reload();
   await expect(history(page).getByRole('row')).toHaveCount(5);
-  await expect(page.getByRole('button', { name: '点名模式' })).toContainText('完全随机');
+  await expect(page.locator('.random-field .ant-select')).toContainText('完全随机');
   await expect(page.getByRole('button', { name: /下一个是谁/ })).toHaveAttribute(
     'aria-pressed',
     'true',
@@ -125,7 +125,7 @@ test('真实名册、三种主题、不重复耗尽、完全随机、刷新与�
   await expect(history(page)).toContainText('还没有点名记录');
   await page.reload();
   await expect(history(page)).toContainText('还没有点名记录');
-  await expect(page.getByRole('button', { name: '点名模式' })).toContainText('完全随机');
+  await expect(page.locator('.random-field .ant-select')).toContainText('完全随机');
   expect(writes).toEqual([]);
   expect(errors).toEqual([]);
 });
@@ -151,7 +151,7 @@ test('动画中刷新不丢失，全屏点名和三主题移动端布局', async
   await page.getByRole('button', { name: '退出全屏' }).click();
   await page.getByRole('button', { name: '收起已点名单', exact: true }).click();
   await expect(history(page).getByRole('row')).toHaveCount(3);
-  await page.getByRole('button', { name: '点名模式' }).click();
+  await page.getByRole('combobox', { name: '点名模式' }).click();
   await page.getByRole('option', { name: '完全随机', exact: true }).click();
   await page.setViewportSize({ width: 390, height: 844 });
   for (const [theme, filename] of [

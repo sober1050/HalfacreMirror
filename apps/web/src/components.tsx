@@ -1,10 +1,8 @@
-import { Button, Modal, Spinner } from '@heroui/react';
+import { Alert, Button, Empty, Modal, Spin } from 'antd';
 import {
   BookOpen,
-  CircleAlert,
   ClipboardCheck,
   GraduationCap,
-  Inbox,
   LayoutGrid,
   RefreshCw,
   ShieldCheck,
@@ -38,26 +36,28 @@ export function Brand({ compact = false }: { compact?: boolean }) {
 
 export function ErrorNotice({ message, retry }: { message: string; retry?: () => void }) {
   return (
-    <div className="error-notice" role="alert">
-      <CircleAlert size={18} aria-hidden="true" />
-      <div>
-        <strong>暂时未能完成</strong>
-        <p>{message}</p>
-      </div>
-      {retry && (
-        <Button variant="tertiary" size="sm" onPress={retry}>
-          <RefreshCw size={14} />
-          重试
-        </Button>
-      )}
-    </div>
+    <Alert
+      className="error-notice"
+      role="alert"
+      type="error"
+      showIcon
+      title="暂时未能完成"
+      description={message}
+      action={
+        retry && (
+          <Button size="small" icon={<RefreshCw size={14} />} onClick={retry}>
+            重试
+          </Button>
+        )
+      }
+    />
   );
 }
 
 export function LoadingPage() {
   return (
     <div className="loading-page" role="status" aria-label="正在加载">
-      <Spinner size="lg" />
+      <Spin size="large" />
       <p>正在打开你的工作空间…</p>
     </div>
   );
@@ -65,10 +65,7 @@ export function LoadingPage() {
 
 export function EmptyState({ description }: { description: string }) {
   return (
-    <div className="empty-state">
-      <Inbox size={38} strokeWidth={1.3} aria-hidden="true" />
-      <p>{description}</p>
-    </div>
+    <Empty className="empty-state" image={Empty.PRESENTED_IMAGE_SIMPLE} description={description} />
   );
 }
 
@@ -90,27 +87,25 @@ export function AppModal({
   children: ReactNode;
 }) {
   return (
-    <Modal.Backdrop
-      UNSTABLE_portalContainer={portalContainer}
-      isOpen={open}
-      onOpenChange={(next) => {
-        if (!next && !busy) onClose();
+    <Modal
+      className="app-modal"
+      rootClassName="app-modal-root"
+      open={open}
+      title={title}
+      centered
+      width={560}
+      footer={null}
+      destroyOnHidden
+      closable={!busy}
+      mask={{ closable: !busy }}
+      keyboard={!busy}
+      onCancel={() => {
+        if (!busy) onClose();
       }}
-      isDismissable={!busy}
-      isKeyboardDismissDisabled={busy}
+      getContainer={portalContainer ? () => portalContainer as HTMLElement : undefined}
     >
-      <Modal.Container size="md" placement="center" scroll="inside">
-        <Modal.Dialog className="app-modal" aria-label={title}>
-          {!busy && <Modal.CloseTrigger aria-label="关闭对话框" />}
-          <Modal.Header>
-            <Modal.Heading>{title}</Modal.Heading>
-          </Modal.Header>
-          <Modal.Body>
-            {description && <p className="modal-description">{description}</p>}
-            {children}
-          </Modal.Body>
-        </Modal.Dialog>
-      </Modal.Container>
-    </Modal.Backdrop>
+      {description && <p className="modal-description">{description}</p>}
+      {children}
+    </Modal>
   );
 }

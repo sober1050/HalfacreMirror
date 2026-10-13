@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
-import { Button, Label, Spinner, Table, TextArea, TextField } from '@heroui/react';
+import { Button, Input, Progress, Spin } from 'antd';
 import { ArrowLeft, Check, CheckCheck, Clock3, Pencil, X } from 'lucide-react';
 import type { AttendanceDetail, AttendanceEntry, AttendanceStatus } from '@halfacre/contracts';
 import { errorMessage, request } from '../api';
-import { AppModal, EmptyState, ErrorNotice } from '../components';
+import { AppModal, ErrorNotice } from '../components';
 import { DataTable, ListToolbar, TablePagination } from '../framework/DataTable';
 
 export function attendanceTime(value: string) {
@@ -49,10 +49,14 @@ function ignoresAttendanceShortcut(event: KeyboardEvent) {
       ))
   )
     return true;
-  return Boolean(
-    document.querySelector(
+  return Array.from(
+    document.querySelectorAll<HTMLElement>(
       '[role="dialog"][aria-modal="true"], [role="alertdialog"][aria-modal="true"], [role="menu"]',
     ),
+  ).some(
+    (overlay) =>
+      overlay.getClientRects().length > 0 &&
+      (overlay.getAttribute('role') !== 'menu' || !overlay.closest('nav')),
   );
 }
 
@@ -222,7 +226,7 @@ export function AttendanceSession({
   return (
     <>
       <div className="attendance-record-toolbar">
-        <Button variant="ghost" isDisabled={pending} onPress={onBack}>
+        <Button type="text" disabled={pending} onClick={onBack}>
           <ArrowLeft size={16} />
           返回点名记录
         </Button>
@@ -235,7 +239,7 @@ export function AttendanceSession({
       </div>
       {loading && (
         <div className="surface table-loading" role="status">
-          <Spinner size="sm" />
+          <Spin size="small" />
           正在读取点名记录…
         </div>
       )}
@@ -284,23 +288,30 @@ export function AttendanceSession({
                     </span>
                     <span>{record.totalCount - record.pendingCount} 人已记录</span>
                   </div>
+                  <Progress
+                    percent={Math.round(
+                      ((record.totalCount - record.pendingCount) / record.totalCount) * 100,
+                    )}
+                    showInfo={false}
+                    aria-label="点名进度"
+                  />
                   <div className="attendance-student" aria-live="polite" aria-atomic="true">
                     <h3>{current.name}</h3>
                     <p>{current.studentNumber ? `学号 ${current.studentNumber}` : '未填写学号'}</p>
                   </div>
                   <div className="attendance-mark-actions">
                     <Button
-                      isDisabled={pending}
-                      onPress={() => void saveEntry(current.id, { status: 'present' }, true)}
+                      type="primary"
+                      disabled={pending}
+                      onClick={() => void saveEntry(current.id, { status: 'present' }, true)}
                       aria-label="来了（Y）"
                     >
                       <Check size={20} />
                       来了<kbd>Y</kbd>
                     </Button>
                     <Button
-                      variant="danger-soft"
-                      isDisabled={pending}
-                      onPress={() => void saveEntry(current.id, { status: 'absent' }, true)}
+                      disabled={pending}
+                      onClick={() => void saveEntry(current.id, { status: 'absent' }, true)}
                       aria-label="没来（N）"
                     >
                       <X size={20} />
@@ -323,16 +334,15 @@ export function AttendanceSession({
               <div className="attendance-complete">
                 <span>每条记录自动保存，离开后可继续点名。</span>
                 <Button
-                  variant="secondary"
-                  isDisabled={pending || record.pendingCount > 0}
-                  onPress={() => void complete()}
+                  disabled={pending || record.pendingCount > 0}
+                  onClick={() => void complete()}
                 >
                   完成点名
                 </Button>
               </div>
             </section>
           )}
-          <DataTable
+          <DataTable<AttendanceEntry>
             label="本次点名明细"
             toolbar={<ListToolbar summary={<span>共 {record.entries.length} 名学生</span>} />}
             pagination={
@@ -346,84 +356,90 @@ export function AttendanceSession({
               )
             }
             footnote="点击记录可更正出勤，缺勤原因可随时补填。"
-          >
-            <Table.Header>
-              <Table.Column>学号</Table.Column>
-              <Table.Column isRowHeader>姓名</Table.Column>
-              <Table.Column>出勤状态</Table.Column>
-              <Table.Column>缺勤原因</Table.Column>
-              <Table.Column>操作</Table.Column>
-            </Table.Header>
-            <Table.Body
-              items={record.entries.slice((currentPage - 1) * 10, currentPage * 10)}
-              renderEmptyState={() => <EmptyState description="本次点名没有学生" />}
-            >
-              {(entry) => (
-                <Table.Row id={entry.id}>
-                  <Table.Cell>
-                    <span className="student-number">{entry.studentNumber || '—'}</span>
-                  </Table.Cell>
-                  <Table.Cell>
-                    <strong className="student-name">{entry.name}</strong>
-                  </Table.Cell>
-                  <Table.Cell>
-                    <span
-                      className={`status-label ${entry.status === 'present' ? '' : 'is-disabled'}`}
-                    >
-                      <i />
-                      {statusLabels[entry.status]}
-                    </span>
-                  </Table.Cell>
-                  <Table.Cell>
-                    <span className="student-notes">
-                      {entry.status === 'absent'
-                        ? entry.absenceReason || <span className="muted">待补填</span>
-                        : '—'}
-                    </span>
-                  </Table.Cell>
-                  <Table.Cell>
-                    <div className="row-actions">
-                      {entry.status === 'pending' ? (
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          isDisabled={pending}
-                          aria-label={`点名${entry.name}`}
-                          onPress={() => {
-                            setCurrentId(entry.id);
-                            setFailure(null);
-                            cardRef.current?.focus();
-                            cardRef.current?.scrollIntoView({ block: 'nearest' });
-                          }}
-                        >
-                          点名
-                        </Button>
-                      ) : (
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          isDisabled={pending}
-                          aria-label={
-                            entry.status === 'absent'
-                              ? `${entry.absenceReason ? '编辑' : '填写'}${entry.name}缺勤原因`
-                              : `修改${entry.name}点名记录`
-                          }
-                          onPress={() => edit(entry)}
-                        >
-                          <Pencil size={14} />
-                          {entry.status === 'absent'
-                            ? entry.absenceReason
-                              ? '编辑记录'
-                              : '补填原因'
-                            : '修改记录'}
-                        </Button>
-                      )}
-                    </div>
-                  </Table.Cell>
-                </Table.Row>
-              )}
-            </Table.Body>
-          </DataTable>
+            dataSource={record.entries.slice((currentPage - 1) * 10, currentPage * 10)}
+            emptyDescription="本次点名没有学生"
+            columns={[
+              {
+                title: '学号',
+                key: 'studentNumber',
+                render: (_, entry) => (
+                  <span className="student-number">{entry.studentNumber || '—'}</span>
+                ),
+              },
+              {
+                title: '姓名',
+                key: 'name',
+                rowScope: 'row',
+                render: (_, entry) => <strong className="student-name">{entry.name}</strong>,
+              },
+              {
+                title: '出勤状态',
+                key: 'status',
+                render: (_, entry) => (
+                  <span
+                    className={`status-label ${entry.status === 'present' ? '' : 'is-disabled'}`}
+                  >
+                    <i />
+                    {statusLabels[entry.status]}
+                  </span>
+                ),
+              },
+              {
+                title: '缺勤原因',
+                key: 'absenceReason',
+                render: (_, entry) => (
+                  <span className="student-notes">
+                    {entry.status === 'absent'
+                      ? entry.absenceReason || <span className="muted">待补填</span>
+                      : '—'}
+                  </span>
+                ),
+              },
+              {
+                title: '操作',
+                key: 'actions',
+                render: (_, entry) => (
+                  <div className="row-actions">
+                    {entry.status === 'pending' ? (
+                      <Button
+                        type="text"
+                        size="small"
+                        disabled={pending}
+                        aria-label={`点名${entry.name}`}
+                        onClick={() => {
+                          setCurrentId(entry.id);
+                          setFailure(null);
+                          cardRef.current?.focus();
+                          cardRef.current?.scrollIntoView({ block: 'nearest' });
+                        }}
+                      >
+                        点名
+                      </Button>
+                    ) : (
+                      <Button
+                        type="text"
+                        size="small"
+                        disabled={pending}
+                        aria-label={
+                          entry.status === 'absent'
+                            ? `${entry.absenceReason ? '编辑' : '填写'}${entry.name}缺勤原因`
+                            : `修改${entry.name}点名记录`
+                        }
+                        onClick={() => edit(entry)}
+                      >
+                        <Pencil size={14} />
+                        {entry.status === 'absent'
+                          ? entry.absenceReason
+                            ? '编辑记录'
+                            : '补填原因'
+                          : '修改记录'}
+                      </Button>
+                    )}
+                  </div>
+                ),
+              },
+            ]}
+          />
         </>
       )}
       <AppModal
@@ -444,21 +460,19 @@ export function AttendanceSession({
               <legend>出勤状态</legend>
               <div>
                 <Button
-                  type="button"
-                  variant={editStatus === 'present' ? 'primary' : 'secondary'}
+                  type={editStatus === 'present' ? 'primary' : 'default'}
                   aria-pressed={editStatus === 'present'}
-                  isDisabled={pending}
-                  onPress={() => setEditStatus('present')}
+                  disabled={pending}
+                  onClick={() => setEditStatus('present')}
                 >
                   <Check size={16} />
                   来了
                 </Button>
                 <Button
-                  type="button"
-                  variant={editStatus === 'absent' ? 'danger' : 'secondary'}
+                  type={editStatus === 'absent' ? 'primary' : 'default'}
                   aria-pressed={editStatus === 'absent'}
-                  isDisabled={pending}
-                  onPress={() => setEditStatus('absent')}
+                  disabled={pending}
+                  onClick={() => setEditStatus('absent')}
                 >
                   <X size={16} />
                   没来
@@ -466,19 +480,30 @@ export function AttendanceSession({
               </div>
             </fieldset>
             {editStatus === 'absent' ? (
-              <TextField value={reason} onChange={setReason} isDisabled={pending} maxLength={500}>
-                <Label>缺勤原因</Label>
-                <TextArea rows={4} maxLength={500} placeholder="如病假、事假；可以暂时留空" />
-                <p className="field-help">最多 500 字，可在点名完成后继续补填。</p>
-              </TextField>
+              <div className="attendance-reason-field">
+                <label htmlFor="attendance-absence-reason">缺勤原因</label>
+                <Input.TextArea
+                  id="attendance-absence-reason"
+                  value={reason}
+                  onChange={(event) => setReason(event.target.value)}
+                  disabled={pending}
+                  rows={4}
+                  maxLength={500}
+                  placeholder="如病假、事假；可以暂时留空"
+                  aria-describedby="attendance-reason-help"
+                />
+                <p id="attendance-reason-help" className="field-help">
+                  最多 500 字，可在点名完成后继续补填。
+                </p>
+              </div>
             ) : (
               <p className="field-help">改为「来了」后，原缺勤原因会清空。</p>
             )}
             <div className="form-actions">
-              <Button variant="secondary" isDisabled={pending} onPress={closeEditor}>
+              <Button disabled={pending} onClick={closeEditor}>
                 取消
               </Button>
-              <Button type="submit" isPending={pending}>
+              <Button type="primary" htmlType="submit" loading={pending}>
                 保存记录
               </Button>
             </div>

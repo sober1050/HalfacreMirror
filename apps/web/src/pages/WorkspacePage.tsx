@@ -1,5 +1,5 @@
 import { ArrowRight, CircleCheck, Compass, UserRound } from 'lucide-react';
-import { Avatar, Card, Chip } from '@heroui/react';
+import { Avatar, Card, Tag } from 'antd';
 import { Link } from 'react-router-dom';
 import { MENU_DEFINITIONS } from '@halfacre/contracts';
 import { menuIcons } from '../components';
@@ -16,22 +16,25 @@ export function WorkspacePage() {
       <div className="section-heading">
         <div>
           <h2>常用入口</h2>
+          <p>日常教学，有条不紊。</p>
         </div>
-        <span className="entry-count">{entries.length} 个可用入口</span>
+        <Tag className="entry-count">{entries.length} 个可用入口</Tag>
       </div>
       {entries.length ? (
         <div className="shortcut-grid">
           {entries.map((menu, index) => (
-            <Link className={`shortcut-card shortcut-${index}`} to={menu.path} key={menu.id}>
-              <div className="shortcut-top">
-                <span className="shortcut-icon">{menuIcons[menu.id]}</span>
-                <ArrowRight size={18} aria-hidden="true" />
-              </div>
-              <h3>{menu.label}</h3>
-              <p>{menu.description}</p>
-              <span className="shortcut-link">
-                进入功能 <ArrowRight size={15} aria-hidden="true" />
-              </span>
+            <Link className="shortcut-card-link" to={menu.path} key={menu.id}>
+              <Card className="surface shortcut-card" hoverable>
+                <div className="shortcut-top">
+                  <span className="shortcut-icon">{menuIcons[menu.id]}</span>
+                  <span className="shortcut-index">{String(index + 1).padStart(2, '0')}</span>
+                </div>
+                <h3>{menu.label}</h3>
+                <p>{menu.description}</p>
+                <span className="shortcut-link">
+                  进入功能 <ArrowRight size={15} aria-hidden="true" />
+                </span>
+              </Card>
             </Link>
           ))}
         </div>
@@ -51,27 +54,20 @@ export function WorkspacePage() {
             <UserRound size={19} aria-hidden="true" />
           </div>
           <div className="profile-identity">
-            <Avatar size="lg" color="success" variant="soft">
-              <Avatar.Fallback>{Array.from(user.displayName)[0]}</Avatar.Fallback>
-            </Avatar>
+            <Avatar size={48}>{Array.from(user.displayName)[0]}</Avatar>
             <div>
               <h3>{user.displayName}</h3>
               <p>@{user.username}</p>
             </div>
-            <Chip className="active-label" size="sm" color="success" variant="soft">
-              <CircleCheck size={13} aria-hidden="true" />
-              <Chip.Label>正常</Chip.Label>
-            </Chip>
+            <Tag className="active-label" icon={<CircleCheck size={13} aria-hidden="true" />}>
+              正常
+            </Tag>
           </div>
           <div className="profile-row">
             <span>当前角色</span>
             <div>
               {user.roles.length ? (
-                user.roles.map((role) => (
-                  <Chip size="sm" variant="soft" key={role.id}>
-                    {role.name}
-                  </Chip>
-                ))
+                user.roles.map((role) => <Tag key={role.id}>{role.name}</Tag>)
               ) : (
                 <span>暂未分配</span>
               )}
@@ -86,7 +82,7 @@ export function WorkspacePage() {
         <Card className="surface getting-started">
           <div className="panel-heading">
             <h2>从这里开始</h2>
-            <span className="soft-label small">一点小提示</span>
+            <Tag>一点小提示</Tag>
           </div>
           <div className="guide-item">
             <span>01</span>

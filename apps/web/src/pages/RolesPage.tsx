@@ -1,16 +1,6 @@
 import { useState, type FormEvent } from 'react';
-import {
-  Button,
-  Chip,
-  Description,
-  Input,
-  Label,
-  Table,
-  TextArea,
-  TextField,
-  toast,
-} from '@heroui/react';
-import { ChevronLeft, ChevronRight, Pencil, Plus, ShieldCheck, Trash2 } from 'lucide-react';
+import { App, Button, Input, Tag } from 'antd';
+import { Pencil, Plus, ShieldCheck, Trash2 } from 'lucide-react';
 import {
   MENU_DEFINITIONS,
   createRoleSchema,
@@ -20,15 +10,16 @@ import {
 } from '@halfacre/contracts';
 import { Link } from 'react-router-dom';
 import { errorMessage, request } from '../api';
-import { AppModal, EmptyState, ErrorNotice } from '../components';
+import { AppModal, ErrorNotice } from '../components';
 import { useSession } from '../session';
-import { DataTable, ListToolbar } from '../framework/DataTable';
+import { DataTable, ListToolbar, TablePagination } from '../framework/DataTable';
 import { useRemoteList } from '../hooks/useRemoteList';
 
 const emptyRole: CreateRoleInput = { code: '', name: '', description: '' };
 const pageSize = 10;
 
 export function RolesPage() {
+  const { message } = App.useApp();
   const { user, refresh } = useSession();
   const [search, setSearch] = useState('');
   const [page, setPage] = useState(1);
@@ -82,7 +73,7 @@ export function RolesPage() {
     try {
       if (editing === 'new') await request('/roles', { method: 'POST', body: parsed.data });
       else await request(`/roles/${editing.id}`, { method: 'PATCH', body: parsed.data });
-      toast.success(
+      void message.success(
         editing === 'new' ? '角色已创建，可前往「菜单授权」配置功能。' : '角色信息已更新',
       );
       setEditing(null);
@@ -101,7 +92,7 @@ export function RolesPage() {
     try {
       await request(`/roles/${deleteTarget.id}`, { method: 'DELETE' });
       setDeleteTarget(null);
-      toast.success('角色已删除');
+      void message.success('角色已删除');
       await load();
     } catch (cause) {
       setFormError(errorMessage(cause));
@@ -111,7 +102,7 @@ export function RolesPage() {
   }
   return (
     <>
-      <DataTable
+      <DataTable<Role>
         label="角色列表"
         loading={loading}
         error={error}
@@ -126,8 +117,7 @@ export function RolesPage() {
             }}
             actions={{
               create: (
-                <Button onPress={() => edit('new')}>
-                  <Plus size={17} />
+                <Button type="primary" icon={<Plus size={17} />} onClick={() => edit('new')}>
                   创建角色
                 </Button>
               ),
@@ -141,31 +131,12 @@ export function RolesPage() {
         }
         pagination={
           totalPages > 1 && (
-            <>
-              <span>
-                共 {roles.length} 条 · 第 {currentPage} / {totalPages} 页
-              </span>
-              <div className="row-actions">
-                <Button
-                  size="sm"
-                  variant="secondary"
-                  isDisabled={currentPage === 1}
-                  onPress={() => setPage(currentPage - 1)}
-                >
-                  <ChevronLeft size={16} />
-                  上一页
-                </Button>
-                <Button
-                  size="sm"
-                  variant="secondary"
-                  isDisabled={currentPage === totalPages}
-                  onPress={() => setPage(currentPage + 1)}
-                >
-                  下一页
-                  <ChevronRight size={16} />
-                </Button>
-              </div>
-            </>
+            <TablePagination
+              total={roles.length}
+              page={currentPage}
+              pageSize={pageSize}
+              onPageChange={setPage}
+            />
           )
         }
         footnote={
@@ -174,97 +145,89 @@ export function RolesPage() {
             内建角色保留名称与标识；教师角色的菜单可继续配置。
           </>
         }
-      >
-        <Table.Header>
-          <Table.Column isRowHeader>角色</Table.Column>
-          <Table.Column>角色说明</Table.Column>
-          <Table.Column>可访问菜单</Table.Column>
-          <Table.Column>关联账户</Table.Column>
-          <Table.Column>操作</Table.Column>
-        </Table.Header>
-        <Table.Body
-          items={visibleRoles}
-          renderEmptyState={() => (
-            <EmptyState
-              description={
-                loading
-                  ? '正在读取角色'
-                  : roleList.submittedPath !== '/roles'
-                    ? '没有找到匹配的角色'
-                    : '暂无角色，点击「创建角色」开始'
-              }
-            />
-          )}
-        >
-          {(role) => (
-            <Table.Row id={role.id}>
-              <Table.Cell>
-                <div className="role-name-cell">
-                  <strong>
-                    {role.name}
-                    {role.builtIn && (
-                      <Chip size="sm" variant="soft" className="builtin-tag">
-                        内建
-                      </Chip>
-                    )}
-                  </strong>
-                  <span>{role.code}</span>
+        dataSource={visibleRoles}
+        emptyDescription={
+          loading
+            ? '正在读取角色'
+            : roleList.submittedPath !== '/roles'
+              ? '没有找到匹配的角色'
+              : '暂无角色，点击「创建角色」开始'
+        }
+        columns={[
+          {
+            title: '角色',
+            key: 'role',
+            rowScope: 'row',
+            render: (_, role) => (
+              <div className="role-name-cell">
+                <strong>
+                  {role.name}
+                  {role.builtIn && <Tag className="builtin-tag">内建</Tag>}
+                </strong>
+                <span>{role.code}</span>
+              </div>
+            ),
+          },
+          {
+            title: '角色说明',
+            key: 'description',
+            render: (_, role) => role.description || <span className="muted">未填写说明</span>,
+          },
+          {
+            title: '可访问菜单',
+            key: 'menus',
+            render: (_, role) => (
+              <div className="chip-list">
+                {MENU_DEFINITIONS.filter(
+                  (menu) => menu.id === 'workspace' || role.menuIds.includes(menu.id),
+                ).map((menu) => (
+                  <Tag key={menu.id}>{menu.label}</Tag>
+                ))}
+              </div>
+            ),
+          },
+          {
+            title: '关联账户',
+            key: 'accounts',
+            render: (_, role) => <span className="numeric-text">{role.accountCount} 人</span>,
+          },
+          {
+            title: '操作',
+            key: 'actions',
+            render: (_, role) => (
+              <div className="role-actions">
+                <div className="row-actions">
+                  <Button
+                    type="text"
+                    size="small"
+                    icon={<Pencil size={14} />}
+                    disabled={role.builtIn || !withinScope(role)}
+                    onClick={() => edit(role)}
+                  >
+                    编辑
+                  </Button>
+                  <Button
+                    danger
+                    size="small"
+                    icon={<Trash2 size={15} />}
+                    aria-label={`删除${role.name}`}
+                    disabled={role.builtIn || role.accountCount > 0 || !withinScope(role)}
+                    onClick={() => {
+                      setDeleteTarget(role);
+                      setFormError(null);
+                    }}
+                  />
                 </div>
-              </Table.Cell>
-              <Table.Cell>
-                {role.description || <span className="muted">未填写说明</span>}
-              </Table.Cell>
-              <Table.Cell>
-                <div className="chip-list">
-                  {MENU_DEFINITIONS.filter(
-                    (menu) => menu.id === 'workspace' || role.menuIds.includes(menu.id),
-                  ).map((menu) => (
-                    <Chip key={menu.id} size="sm" variant="soft">
-                      {menu.label}
-                    </Chip>
-                  ))}
-                </div>
-              </Table.Cell>
-              <Table.Cell>
-                <span className="numeric-text">{role.accountCount} 人</span>
-              </Table.Cell>
-              <Table.Cell>
-                <div className="role-actions">
-                  <div className="row-actions">
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      isDisabled={role.builtIn || !withinScope(role)}
-                      onPress={() => edit(role)}
-                    >
-                      <Pencil size={14} />
-                      编辑
-                    </Button>
-                    <Button
-                      variant="danger-soft"
-                      size="sm"
-                      isIconOnly
-                      aria-label={`删除${role.name}`}
-                      isDisabled={role.builtIn || role.accountCount > 0 || !withinScope(role)}
-                      onPress={() => {
-                        setDeleteTarget(role);
-                        setFormError(null);
-                      }}
-                    >
-                      <Trash2 size={15} />
-                    </Button>
-                  </div>
-                  {user?.menuIds.includes('authorization') && (
-                    <Link className="authorization-link" to={`/authorization?role=${role.id}`}>
-                      菜单授权 →
-                    </Link>
-                  )}
-                </div>
-              </Table.Cell>
-            </Table.Row>
-          )}
-        </Table.Body>
-      </DataTable>
+                {user?.menuIds.includes('authorization') && (
+                  <Link className="authorization-link" to={`/authorization?role=${role.id}`}>
+                    菜单授权 →
+                  </Link>
+                )}
+              </div>
+            ),
+          },
+        ]}
+      />
       <AppModal
         title={editing === 'new' ? '创建角色' : '编辑角色'}
         open={editing !== null}
@@ -274,44 +237,65 @@ export function RolesPage() {
       >
         {formError && <ErrorNotice message={formError} />}
         <form className="form-grid" onSubmit={(event) => void save(event)}>
-          <TextField
-            name="name"
-            isRequired
-            isDisabled={pending}
-            value={values.name}
-            onChange={(name) => setValues((current) => ({ ...current, name }))}
-          >
-            <Label>角色名称</Label>
-            <Input placeholder="如 教研组长" maxLength={40} />
-          </TextField>
-          <TextField
-            name="code"
-            isRequired
-            isDisabled={editing !== 'new' || pending}
-            value={values.code}
-            onChange={(code) => setValues((current) => ({ ...current, code }))}
-          >
-            <Label>角色标识</Label>
-            <Input placeholder="如 teaching_lead" minLength={2} maxLength={40} />
-            <Description>
+          <div className="form-field">
+            <label htmlFor="role-name">角色名称</label>
+            <Input
+              id="role-name"
+              name="name"
+              required
+              disabled={pending}
+              value={values.name}
+              onChange={(event) =>
+                setValues((current) => ({ ...current, name: event.target.value }))
+              }
+              placeholder="如 教研组长"
+              maxLength={40}
+            />
+          </div>
+          <div className="form-field">
+            <label htmlFor="role-code">角色标识</label>
+            <Input
+              id="role-code"
+              name="code"
+              required
+              disabled={editing !== 'new' || pending}
+              value={values.code}
+              onChange={(event) =>
+                setValues((current) => ({ ...current, code: event.target.value }))
+              }
+              placeholder="如 teaching_lead"
+              minLength={2}
+              maxLength={40}
+              aria-describedby="role-code-description"
+            />
+            <p className="field-description" id="role-code-description">
               2–40 位，以小写字母开头，仅支持小写字母、数字、下划线和短横线；创建后不可修改。
-            </Description>
-          </TextField>
-          <TextField
-            name="description"
-            isDisabled={pending}
-            value={values.description}
-            onChange={(description) => setValues((current) => ({ ...current, description }))}
-          >
-            <Label>角色说明</Label>
-            <TextArea rows={3} maxLength={200} placeholder="简单描述这个角色的职责" />
-            <Description>{values.description.length} / 200</Description>
-          </TextField>
+            </p>
+          </div>
+          <div className="form-field">
+            <label htmlFor="role-description">角色说明</label>
+            <Input.TextArea
+              id="role-description"
+              name="description"
+              disabled={pending}
+              value={values.description}
+              onChange={(event) =>
+                setValues((current) => ({ ...current, description: event.target.value }))
+              }
+              rows={3}
+              maxLength={200}
+              placeholder="简单描述这个角色的职责"
+              aria-describedby="role-description-count"
+            />
+            <p className="field-description" id="role-description-count">
+              {values.description.length} / 200
+            </p>
+          </div>
           <div className="form-actions">
-            <Button variant="secondary" isDisabled={pending} onPress={() => setEditing(null)}>
+            <Button disabled={pending} onClick={() => setEditing(null)}>
               取消
             </Button>
-            <Button type="submit" isPending={pending}>
+            <Button type="primary" htmlType="submit" loading={pending}>
               {editing === 'new' ? '创建角色' : '保存修改'}
             </Button>
           </div>
@@ -326,10 +310,10 @@ export function RolesPage() {
       >
         {formError && <ErrorNotice message={formError} />}
         <div className="form-actions">
-          <Button variant="secondary" isDisabled={pending} onPress={() => setDeleteTarget(null)}>
+          <Button disabled={pending} onClick={() => setDeleteTarget(null)}>
             取消
           </Button>
-          <Button variant="danger" isPending={pending} onPress={() => void remove()}>
+          <Button type="primary" danger loading={pending} onClick={() => void remove()}>
             确认删除
           </Button>
         </div>

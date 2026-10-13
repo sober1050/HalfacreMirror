@@ -51,7 +51,7 @@
 
 新增教师工具时，在共享 `menuIds` / `MENU_DEFINITIONS` 登记菜单，并完成 [菜单授权扩展](roles-authorization.md#扩展入口) 的服务端、数据库和前端注册。符合条件的卡片会由工作台自动展示，不需要再硬编码一张卡片。
 
-工作台使用 [menuIcons](../../apps/web/src/components.tsx)、HeroUI 卡片和账户头像；页面外壳、顶部账户菜单、滚动容器由公共框架拥有。修改这些结构先查 [公共组件目录](../components/README.md)，避免在工作台重复实现。
+工作台沿用统一的黑白半透明卡片与毛玻璃表面，使用 [menuIcons](../../apps/web/src/components.tsx)、Ant Design 卡片和账户头像；页面外壳、顶部账户菜单、滚动容器由公共框架拥有。修改这些结构先查 [公共组件目录](../components/README.md)，避免在工作台重复实现。
 
 ### 成功接入与边界场景
 

@@ -72,7 +72,7 @@ async function mockApi(context: BrowserContext) {
 }
 
 const stage = (page: Page) => page.locator('.random-panel');
-const records = (page: Page) => page.getByRole('grid', { name: '随机点名记录' });
+const records = (page: Page) => page.getByRole('table', { name: '随机点名记录' });
 const drawButton = (page: Page) => page.getByRole('button', { name: '随机点名', exact: true });
 const summary = (page: Page, count: number) =>
   page.getByText(`共 ${count} 次 · 点到 ${count} 人`, { exact: true });
@@ -160,14 +160,14 @@ test('桌面原生全屏可以切换模式、查看合并名单和取消或确�
   await expectNativeFullscreen(page);
   await expect(restart).toBeInViewport();
 
-  await page.getByRole('button', { name: '点名模式' }).click();
+  await page.getByRole('combobox', { name: '点名模式' }).click();
   const uniqueMode = page.getByRole('option', { name: '不重复点名', exact: true });
   await expect(uniqueMode).toBeVisible();
   expect(
     await uniqueMode.evaluate((element) => document.fullscreenElement?.contains(element)),
   ).toBe(true);
   await uniqueMode.click();
-  await expect(page.getByRole('button', { name: '点名模式' })).toContainText('不重复点名');
+  await expect(page.locator('.random-field .ant-select')).toContainText('不重复点名');
   await expect(stage(page)).toContainText('还有 1 人未点到');
   await expectNativeFullscreen(page);
 
@@ -209,7 +209,7 @@ test('桌面原生全屏可以切换模式、查看合并名单和取消或确�
   await expect(roster).toContainText('已点到 0 人 · 共 0 次');
   await expect(roster).toContainText('还没有点到同学');
   expect(await storedHistory(page)).toEqual([]);
-  await expect(page.getByRole('button', { name: '点名模式' })).toContainText('不重复点名');
+  await expect(page.locator('.random-field .ant-select')).toContainText('不重复点名');
   await expect(stage(page)).toContainText('还有 3 人未点到');
   await page.getByRole('button', { name: '退出全屏', exact: true }).click();
   await expect.poll(() => page.evaluate(() => document.fullscreenElement === null)).toBe(true);
@@ -288,7 +288,7 @@ test('手机窗口全屏中 Esc 先关闭模式菜单或重开弹窗，名单返
   await expect(stage(page)).toHaveClass(/random-expanded/);
   await expect(drawButton(page)).toBeInViewport();
 
-  const mode = page.getByRole('button', { name: '点名模式' });
+  const mode = page.getByRole('combobox', { name: '点名模式' });
   await mode.click();
   await expect(page.getByRole('option', { name: '不重复点名', exact: true })).toBeVisible();
   await page.keyboard.press('Escape');
@@ -488,7 +488,7 @@ test('旧班名册迟到不会覆盖新班，抽取只使用当前选中班级',
   });
   await page.goto(`/random-roll-call?class=${firstClass.id}`);
   await received;
-  await page.getByRole('button', { name: `${firstClass.name} 随机点名班级`, exact: true }).click();
+  await page.getByRole('combobox', { name: '随机点名班级', exact: true }).click();
   await page.getByRole('option', { name: secondClass.name, exact: true }).click();
   await expect(
     stage(page).getByRole('heading', { name: secondClass.name, exact: true }),
@@ -579,7 +579,7 @@ test('等待跨标签锁时禁止刷新名册，切班后取消旧班待执行�
   await drawButton(page).click();
   await expect(drawButton(page)).toBeDisabled();
   await expect(page.getByRole('button', { name: '更新名册', exact: true })).toBeDisabled();
-  await page.getByRole('button', { name: `${firstClass.name} 随机点名班级`, exact: true }).click();
+  await page.getByRole('combobox', { name: '随机点名班级', exact: true }).click();
   await page.getByRole('option', { name: secondClass.name, exact: true }).click();
   await expect(
     stage(page).getByRole('heading', { name: secondClass.name, exact: true }),

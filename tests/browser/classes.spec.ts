@@ -84,7 +84,7 @@ test('左侧班级、学生增删改查、持久化与移动端布局', async ({
   await dialog(page).getByLabel('姓名', { exact: true }).fill('只填姓名');
   await dialog(page).getByRole('button', { name: '添加学生', exact: true }).click();
   await expect(dialog(page)).not.toBeVisible();
-  await expect(page.getByRole('grid').getByText('只填姓名', { exact: true })).toBeVisible();
+  await expect(page.getByRole('table').getByText('只填姓名', { exact: true })).toBeVisible();
   await expect(
     classList(page).getByRole('button', { name: `${first} 1 人`, exact: true }),
   ).toBeVisible();
@@ -95,17 +95,17 @@ test('左侧班级、学生增删改查、持久化与移动端布局', async ({
   await dialog(page).getByLabel('备注', { exact: true }).fill('喜欢阅读\n数学小组');
   await dialog(page).getByRole('button', { name: '添加学生', exact: true }).click();
   await expect(dialog(page)).not.toBeVisible();
-  await expect(page.getByRole('grid').getByText('001', { exact: true })).toBeVisible();
+  await expect(page.getByRole('table').getByText('001', { exact: true })).toBeVisible();
   await expect(
     classList(page).getByRole('button', { name: `${first} 2 人`, exact: true }),
   ).toBeVisible();
 
   await page.getByLabel('搜索学生', { exact: true }).fill('数学小组');
   await page.getByRole('button', { name: '查询学生', exact: true }).click();
-  await expect(page.getByRole('grid').getByText('完整信息', { exact: true })).toBeVisible();
-  await expect(page.getByRole('grid').getByText('只填姓名', { exact: true })).toHaveCount(0);
+  await expect(page.getByRole('table').getByText('完整信息', { exact: true })).toBeVisible();
+  await expect(page.getByRole('table').getByText('只填姓名', { exact: true })).toHaveCount(0);
   await page.getByRole('button', { name: '重置搜索条件', exact: true }).click();
-  await expect(page.getByRole('grid').getByText('只填姓名', { exact: true })).toBeVisible();
+  await expect(page.getByRole('table').getByText('只填姓名', { exact: true })).toBeVisible();
 
   await page.getByRole('button', { name: '编辑学生完整信息', exact: true }).click();
   await dialog(page).getByLabel('姓名', { exact: true }).fill('已修改姓名');
@@ -113,8 +113,8 @@ test('左侧班级、学生增删改查、持久化与移动端布局', async ({
   await dialog(page).getByLabel('备注', { exact: true }).fill('');
   await dialog(page).getByRole('button', { name: '保存修改', exact: true }).click();
   await expect(dialog(page)).not.toBeVisible();
-  await expect(page.getByRole('grid').getByText('已修改姓名', { exact: true })).toBeVisible();
-  await expect(page.getByRole('grid').getByText('001', { exact: true })).toHaveCount(0);
+  await expect(page.getByRole('table').getByText('已修改姓名', { exact: true })).toBeVisible();
+  await expect(page.getByRole('table').getByText('001', { exact: true })).toHaveCount(0);
 
   await page.getByRole('button', { name: '编辑班级', exact: true }).click();
   await dialog(page).getByLabel('班级名称', { exact: true }).fill(renamed);
@@ -123,7 +123,7 @@ test('左侧班级、学生增删改查、持久化与移动端布局', async ({
   await expect(page.getByRole('heading', { name: renamed, exact: true })).toBeVisible();
   await page.reload();
   await expect(page.getByRole('heading', { name: renamed, exact: true })).toBeVisible();
-  await expect(page.getByRole('grid').getByText('已修改姓名', { exact: true })).toBeVisible();
+  await expect(page.getByRole('table').getByText('已修改姓名', { exact: true })).toBeVisible();
   const studentsResponse = await page.request.get(`/api/classes/${firstId}/students`);
   const students = (await studentsResponse.json()) as Student[];
   expect(students.find((student) => student.name === '已修改姓名')).toMatchObject({
@@ -135,15 +135,15 @@ test('左侧班级、学生增删改查、持久化与移动端布局', async ({
   await classList(page)
     .getByRole('button', { name: `${second} 0 人`, exact: true })
     .click();
-  await expect(page.getByRole('grid').getByText('暂无学生，点击「添加学生」开始')).toBeVisible();
-  await expect(page.getByRole('grid').getByText('只填姓名', { exact: true })).toHaveCount(0);
+  await expect(page.getByRole('table').getByText('暂无学生，点击「添加学生」开始')).toBeVisible();
+  await expect(page.getByRole('table').getByText('只填姓名', { exact: true })).toHaveCount(0);
   await classList(page)
     .getByRole('button', { name: `${renamed} 2 人`, exact: true })
     .click();
-  await expect(page.getByRole('grid').getByText('只填姓名', { exact: true })).toBeVisible();
+  await expect(page.getByRole('table').getByText('只填姓名', { exact: true })).toBeVisible();
   await page.getByRole('button', { name: '删除学生只填姓名', exact: true }).click();
   await dialog(page).getByRole('button', { name: '取消', exact: true }).click();
-  await expect(page.getByRole('grid').getByText('只填姓名', { exact: true })).toBeVisible();
+  await expect(page.getByRole('table').getByText('只填姓名', { exact: true })).toBeVisible();
   await page.getByRole('button', { name: '删除学生只填姓名', exact: true }).click();
   await dialog(page).getByRole('button', { name: '确认删除', exact: true }).click();
   await expect(dialog(page)).not.toBeVisible();
@@ -152,7 +152,7 @@ test('左侧班级、学生增删改查、持久化与移动端布局', async ({
   ).toBeVisible();
 
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.getByRole('grid').scrollIntoViewIfNeeded();
+  await page.getByRole('table').scrollIntoViewIfNeeded();
   await page.screenshot({ path: testInfo.outputPath('classes-mobile.png') });
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await page.getByRole('button', { name: '删除班级', exact: true }).click();
@@ -210,11 +210,11 @@ test('切换班级丢弃迟到的学生响应，读取失败可以重试', async
     await classList(page)
       .getByRole('button', { name: `${second.name} 1 人`, exact: true })
       .click();
-    await expect(page.getByRole('grid').getByText('乙班的学生', { exact: true })).toBeVisible();
+    await expect(page.getByRole('table').getByText('乙班的学生', { exact: true })).toBeVisible();
     release();
     await finished;
-    await expect(page.getByRole('grid').getByText('甲班的学生', { exact: true })).toHaveCount(0);
-    await expect(page.getByRole('grid').getByText('乙班的学生', { exact: true })).toBeVisible();
+    await expect(page.getByRole('table').getByText('甲班的学生', { exact: true })).toHaveCount(0);
+    await expect(page.getByRole('table').getByText('乙班的学生', { exact: true })).toBeVisible();
   } finally {
     release();
     await page.unrouteAll({ behavior: 'wait' });
@@ -226,7 +226,7 @@ test('切换班级丢弃迟到的学生响应，读取失败可以重试', async
   await expect(page.getByRole('alert')).toContainText('测试读取失败');
   await page.unroute(`**/api/classes/${second.id}/students`);
   await page.getByRole('button', { name: '重试', exact: true }).click();
-  await expect(page.getByRole('grid').getByText('乙班的学生', { exact: true })).toBeVisible();
+  await expect(page.getByRole('table').getByText('乙班的学生', { exact: true })).toBeVisible();
 });
 
 test('姓名换行导入追加学生，导出覆盖完整名册且保留顺序', async ({ page }, testInfo) => {
@@ -280,7 +280,7 @@ test('姓名换行导入追加学生，导出覆盖完整名册且保留顺序',
 
   await page.getByLabel('搜索学生', { exact: true }).fill('不存在的学生');
   await page.getByRole('button', { name: '查询学生', exact: true }).click();
-  await expect(page.getByRole('grid')).toContainText('没有找到匹配的学生');
+  await expect(page.getByRole('table')).toContainText('没有找到匹配的学生');
   const downloading = page.waitForEvent('download');
   await page.getByRole('button', { name: '导出当前班级全部学生', exact: true }).click();
   const download = await downloading;
@@ -362,7 +362,7 @@ test('Excel 模板下载、文件校验、预览导入与手机端可用', async
     classList(page).getByRole('button', { name: `${name} 2 人`, exact: true }),
   ).toBeVisible();
   await page.reload();
-  await expect(page.getByRole('grid')).toContainText('0007');
+  await expect(page.getByRole('table')).toContainText('0007');
   const roster = (await (
     await page.request.get(`/api/classes/${classroom.id}/students`)
   ).json()) as Student[];

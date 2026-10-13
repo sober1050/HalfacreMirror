@@ -7,7 +7,7 @@ const writeHeaders = {
 };
 const menuLink = (page: Page, name: string) =>
   page.getByRole('navigation', { name: '主导航' }).getByRole('link', { name, exact: true });
-const table = (page: Page) => page.getByRole('grid');
+const table = (page: Page) => page.getByRole('table');
 const copyright = () => `© ${new Date().getFullYear()} Sober`;
 
 async function login(page: Page) {
@@ -177,8 +177,8 @@ test('账户仅提交查询，编辑与清空不查询，重置立即恢复全�
   await search.press('Enter');
   await responseItems<Account>(await repeated);
   await expectNoListRequest(page, 'accounts', async () => {
-    await page.getByRole('button', { name: '账户状态' }).click();
-    await page.getByRole('option', { name: '正常', exact: true }).click();
+    await page.getByRole('combobox', { name: '账户状态' }).click();
+    await page.locator('.ant-select-dropdown').getByText('正常', { exact: true }).click();
   });
   const active = listResponse(page, 'accounts', username.toUpperCase(), 'active');
   await submit.click();
@@ -187,8 +187,8 @@ test('账户仅提交查询，编辑与清空不查询，重置立即恢复全�
   expect(activeAccounts.every((account) => account.status === 'active')).toBe(true);
 
   await expectNoListRequest(page, 'accounts', async () => {
-    await page.getByRole('button', { name: '账户状态' }).click();
-    await page.getByRole('option', { name: '已停用', exact: true }).click();
+    await page.getByRole('combobox', { name: '账户状态' }).click();
+    await page.locator('.ant-select-dropdown').getByText('已停用', { exact: true }).click();
   });
   await expect(table(page).getByText(`@${username.toLowerCase()}`, { exact: true })).toBeVisible();
   const disabled = listResponse(page, 'accounts', username.toUpperCase(), 'disabled');
@@ -216,7 +216,7 @@ test('账户仅提交查询，编辑与清空不查询，重置立即恢复全�
   await reset.click();
   await responseItems<Account>(await resetResponse);
   await expect(search).toHaveValue('');
-  await expect(page.getByRole('button', { name: '账户状态' })).toContainText('全部状态');
+  await expect(page.locator('.status-filter')).toContainText('全部状态');
   await expect(table(page).getByText(`@${username.toLowerCase()}`, { exact: true })).toBeVisible();
   const resetAgain = listResponse(page, 'accounts');
   await reset.click();
@@ -281,7 +281,7 @@ test('角色真实搜索、授权草稿、保存刷新与删除形成闭环', as
     .getByRole('link', { name: '菜单授权' })
     .click();
   await expect(page.getByRole('heading', { name, exact: true })).toBeVisible();
-  // HeroUI exposes a visually hidden input; users click its visible content label.
+  // Click the visible menu label to exercise the checkbox and its accessible association.
   await page.locator('.menu-option').getByText('账户管理', { exact: true }).click();
   await expect(page.getByRole('checkbox', { name: /账户管理/ })).toBeChecked();
   await expect(page.getByRole('button', { name: '保存授权' })).toBeEnabled();

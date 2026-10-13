@@ -2,7 +2,7 @@
 
 面向单个学校或团队的教师工具箱，账户由管理员创建。当前提供登录与会话、账户管理、角色与菜单授权、个人班级和学生名册、Excel 导入导出、出勤点名与历史记录，以及支持全屏和三种主题的随机点名。
 
-Web 使用 React、HeroUI v3 和 Tailwind CSS v4，API 使用 Fastify、Zod、Drizzle 与 PostgreSQL。技术选择及边界见[技术栈文档](docs/architecture/technology.md)。
+Web 使用 React、Ant Design 和原生 CSS，以黑白、半透明面板与毛玻璃效果统一界面；API 使用 Fastify、Zod、Drizzle 与 PostgreSQL。技术选择及边界见[技术栈文档](docs/architecture/technology.md)。
 
 ## 从这里开始
 

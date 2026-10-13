@@ -8,6 +8,8 @@
 
 ## 代码入口
 
+登录页和应用壳中的改密表单使用 Ant Design 输入与按钮，保持原有校验和会话规则；黑白毛玻璃视觉与消息上下文由[公共入口](../components/app-shell.md)提供。
+
 ### 职责与真实入口
 
 服务端 [app.ts](../../apps/api/src/app.ts) 拥有登录、Cookie 和会话写入流程；[store.ts](../../apps/api/src/store.ts) 的 `authenticate` / `userForAccount` 从数据库确认会话、账户状态、角色与当前权限；[password.ts](../../apps/api/src/password.ts) 只负责密码和 token 摘要。

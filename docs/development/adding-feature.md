@@ -32,7 +32,7 @@
 ## 4. Web 页面与封装复用
 
 - 在 `pages/` 放业务内容，通过 `Application.tsx` 的 `AppShell` 子路由与 `ProtectedPage` 接入。
-- 列表使用[公共表格组合](../components/data-table.md)，弹窗表单使用[AppModal](../components/modal.md)，内联表单沿用 HeroUI，请求使用[会话与 HTTP](../components/session-http.md)。
+- 列表使用[公共表格组合](../components/data-table.md)，弹窗表单使用[AppModal](../components/modal.md)，表单与筛选使用 Ant Design 组件并提供关联的中文标签，请求使用[会话与 HTTP](../components/session-http.md)。复用入口主题和公共毛玻璃表面，不在业务页单独配置配色。
 - 远程列表分开管理草稿条件与已提交查询；切换账户、班级或记录时处理旧请求、未保存草稿和组件重挂载。
 - 输入控件、按钮、错误、空状态和手机布局都属于交付行为。仅添加 API 或仅显示入口不能算完成功能。
 

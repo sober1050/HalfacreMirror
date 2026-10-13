@@ -8,7 +8,8 @@
   overflow: hidden;
   border: 1px solid var(--border);
   border-radius: 18px;
-  background: #f9fcf6;
+  background: #ffffff80;
+  backdrop-filter: blur(20px);
   container-type: inline-size;
 }
 
@@ -26,13 +27,13 @@
   display: flex;
   gap: 7px;
   align-items: center;
-  color: #4e7b68;
+  color: #707070;
   letter-spacing: 1px;
 }
 
 .draw-stage-count {
   right: 24px;
-  color: #77897b;
+  color: #707070;
   font-variant-numeric: tabular-nums;
 }
 
@@ -96,7 +97,7 @@
   min-width: 0;
   place-items: center;
   padding: 78px 30px 76px;
-  background: radial-gradient(ellipse at 50% 46%, #eaf5e580, transparent 65%);
+  background: radial-gradient(ellipse at 50% 46%, #f2f2f280, transparent 65%);
 }
 
 .draw-default-content {
@@ -116,16 +117,17 @@
   height: 62px;
   place-items: center;
   border-radius: 21px;
-  border: 1px solid #dceadd;
-  color: #6a9173;
-  background: #fffdf5;
-  box-shadow: 0 7px 20px #54774d07;
+  border: 1px solid #ffffff;
+  color: #454545;
+  background: #ffffffb3;
+  backdrop-filter: blur(12px);
+  box-shadow: 0 7px 20px #6d6d6d07;
   transform: rotate(-7deg);
 }
 
 .draw-default-content .draw-scene-eyebrow,
 .draw-default-content .draw-student-number {
-  color: #7d9483;
+  color: #666666;
 }
 
 .draw-default-welcome {
@@ -143,7 +145,7 @@
 .draw-default-welcome span {
   font-size: 12px;
   line-height: 1.8;
-  color: #8a9b89;
+  color: #707070;
 }
 
 .draw-default-orbit {
@@ -151,7 +153,7 @@
   left: 50%;
   top: 50%;
   pointer-events: none;
-  border: 1px solid #dae6d680;
+  border: 1px solid #e2e2e280;
   border-radius: 50%;
   transform: translate(-50%, -50%);
 }
@@ -171,7 +173,7 @@
 .draw-default-spark {
   position: absolute;
   font-size: 27px;
-  color: #b6cba6;
+  color: #c4c4c4;
 }
 
 .draw-default-spark-one {
@@ -183,7 +185,7 @@
 .draw-default-spark-two {
   bottom: 25%;
   right: 17%;
-  color: #bfaa6f;
+  color: #aaaaaa;
 }
 
 .draw-default-bottom {
@@ -194,20 +196,20 @@
   align-items: center;
   font-size: 10px;
   letter-spacing: 2px;
-  color: #9aaa91;
+  color: #707070;
 }
 
 .draw-default-bottom i {
   width: 29px;
   height: 1px;
-  background: #dce6d3;
+  background: #e3e3e3;
 }
 
 .draw-name-window {
   width: 100%;
   height: 78px;
   overflow: hidden;
-  mask-image: linear-gradient(transparent, #000 20%, #000 80%, transparent);
+  mask-image: linear-gradient(transparent, #000000 20%, #000000 80%, transparent);
 }
 
 .draw-name-reel {
@@ -221,7 +223,7 @@
   font-size: clamp(28px, 6cqw, 58px);
   line-height: 78px;
   font-weight: 500;
-  color: #48715a;
+  color: #676767;
   text-overflow: ellipsis;
   white-space: nowrap;
   filter: blur(1px);
@@ -232,17 +234,17 @@
 }
 
 .draw-stage-cosmos {
-  border-color: #343351;
-  background: #10142c;
-  color: #f7e9cd;
+  border-color: #353535;
+  background: #151515;
+  color: #eaeaea;
 }
 
 .draw-stage-cosmos .draw-stage-label {
-  color: #d9c49b;
+  color: #c6c6c6;
 }
 
 .draw-stage-cosmos .draw-stage-count {
-  color: #aaaac4;
+  color: #acacac;
 }
 
 .draw-cosmos-scene {
@@ -254,7 +256,7 @@
   padding: 82px 20px 76px;
   place-items: center;
   perspective: 1100px;
-  background: radial-gradient(ellipse at 50% 90%, #55426b 0%, #262644 36%, #10142c 80%);
+  background: radial-gradient(ellipse at 50% 90%, #494949 0%, #282828 36%, #151515 80%);
 }
 
 .draw-cosmos-nebula {
@@ -262,8 +264,8 @@
   inset: 0;
   opacity: 0.7;
   background:
-    radial-gradient(ellipse at 20% 30%, #355d842e 0%, transparent 47%),
-    radial-gradient(ellipse at 85% 38%, #795b8533 0%, transparent 45%);
+    radial-gradient(ellipse at 20% 30%, #5757572e 0%, transparent 47%),
+    radial-gradient(ellipse at 85% 38%, #64646433 0%, transparent 45%);
 }
 
 .draw-cosmos-stars {
@@ -277,9 +279,9 @@
   top: var(--star-y);
   width: var(--star-size);
   height: var(--star-size);
-  background: #e3d8bf;
+  background: #d9d9d9;
   border-radius: 50%;
-  box-shadow: 0 0 6px #fff2caaa;
+  box-shadow: 0 0 6px #f2f2f2aa;
   opacity: 0.65;
   animation: draw-star-twinkle 3.8s var(--star-delay) ease-in-out infinite alternate;
 }
@@ -290,17 +292,17 @@
   height: 170px;
   bottom: -55px;
   border-radius: 50%;
-  border: 1px solid #b8a07838;
+  border: 1px solid #a2a2a238;
   box-shadow:
-    0 -15px 65px #c3a57609,
-    0 -1px 14px #c3a57618;
+    0 -15px 65px #a8a8a809,
+    0 -1px 14px #a8a8a818;
 }
 
 .draw-cosmos-horizon::after {
   position: absolute;
   content: '';
   inset: -30px;
-  border: 1px solid #b8a07818;
+  border: 1px solid #a2a2a218;
   border-radius: 50%;
 }
 
@@ -333,14 +335,14 @@
   height: 160px;
   place-items: center;
   padding: 12px;
-  border: 1px solid #bc9c6c;
+  border: 1px solid #9f9f9f;
   border-radius: 10px;
-  color: #d3ba8a;
-  background: linear-gradient(145deg, #313855, #292d47);
+  color: #bcbcbc;
+  background: linear-gradient(145deg, #393939, #2e2e2e);
   box-shadow:
-    0 5px 30px #08091f80,
-    inset 0 0 0 6px #272940,
-    inset 0 0 0 7px #82785880;
+    0 5px 30px #0a0a0a80,
+    inset 0 0 0 6px #2a2a2a,
+    inset 0 0 0 7px #78787880;
   transform: rotateY(var(--card-angle)) translateZ(var(--orbit-radius));
 }
 
@@ -380,23 +382,23 @@
   align-items: center;
   justify-content: center;
   gap: 18px;
-  border: 1px solid #c5aa7e;
+  border: 1px solid #adadad;
   border-radius: 14px;
   text-align: center;
   backface-visibility: hidden;
   -webkit-backface-visibility: hidden;
   box-shadow:
-    0 16px 50px #090c2180,
-    0 0 45px #b59b6733;
+    0 16px 50px #0d0d0d80,
+    0 0 45px #9d9d9d33;
 }
 
 .draw-cosmos-card-back {
-  background: linear-gradient(155deg, #333b5b, #1b223e);
-  color: #cfb37c;
+  background: linear-gradient(155deg, #3c3c3c, #232323);
+  color: #b5b5b5;
   box-shadow:
-    inset 0 0 0 8px #242d46,
-    inset 0 0 0 9px #a7916755,
-    0 16px 50px #090c2180;
+    inset 0 0 0 8px #2d2d2d,
+    inset 0 0 0 9px #93939355,
+    0 16px 50px #0d0d0d80;
 }
 
 .draw-cosmos-card-back > span {
@@ -417,13 +419,13 @@
 
 .draw-cosmos-card-front {
   gap: 15px;
-  color: #493f37;
-  background: radial-gradient(ellipse at 50% 30%, #fff9e8, #e8d8b7);
+  color: #414141;
+  background: radial-gradient(ellipse at 50% 30%, #f9f9f9, #d9d9d9);
   transform: rotateY(180deg);
   box-shadow:
-    inset 0 0 0 8px #f4ead5,
-    inset 0 0 0 9px #bca17188,
-    0 16px 50px #090c2180;
+    inset 0 0 0 8px #ebebeb,
+    inset 0 0 0 9px #a3a3a388,
+    0 16px 50px #0d0d0d80;
 }
 
 .draw-cosmos-card-front .draw-student-name {
@@ -434,17 +436,17 @@
 }
 
 .draw-cosmos-card-front .draw-student-number {
-  color: #8f7959;
+  color: #686868;
   font-size: 10px;
 }
 
 .draw-cosmos-card-front small {
-  color: #9b835c;
+  color: #686868;
   margin-top: 10px;
 }
 
 .draw-cosmos-card-star {
-  color: #ad8e57;
+  color: #919191;
   font-size: 28px;
 }
 
@@ -453,7 +455,7 @@
   left: 20px;
   right: 20px;
   bottom: 28px;
-  color: #c1b7cd;
+  color: #bbbbbb;
   font-size: 11px;
   line-height: 1.7;
   text-align: center;
@@ -473,8 +475,8 @@
 }
 
 .draw-stage-apple {
-  background: #f8f8e9;
-  border-color: #e1e6cc;
+  background: #f5f5f5b3;
+  border-color: #e3e3e3;
 }
 
 .draw-apple-scene {
@@ -482,7 +484,7 @@
   flex: 1;
   min-width: 0;
   min-height: 460px;
-  background: linear-gradient(#f0f6e8 0%, #fcf9e9 64%, #e8eecf 100%);
+  background: linear-gradient(#f4f4f4 0%, #f8f8f8 64%, #eaeaea 100%);
 }
 
 .draw-apple-sun {
@@ -492,10 +494,10 @@
   width: 58px;
   height: 58px;
   border-radius: 50%;
-  background: #efd58f;
+  background: #d5d5d5;
   box-shadow:
-    0 0 0 11px #efd58f1c,
-    0 0 0 23px #efd58f13;
+    0 0 0 11px #d5d5d51c,
+    0 0 0 23px #d5d5d513;
 }
 
 .draw-apple-cloud {
@@ -503,7 +505,7 @@
   width: 100px;
   height: 21px;
   border-radius: 40px;
-  background: #fffef8;
+  background: #fefefe;
   opacity: 0.9;
 }
 
@@ -547,13 +549,13 @@
 .draw-apple-hill-back {
   left: -50%;
   bottom: -30%;
-  background: #dce6bc;
+  background: #e1e1e1;
   transform: rotate(8deg);
 }
 
 .draw-apple-hill-front {
   right: -35%;
-  background: #e5ebc9;
+  background: #e7e7e7;
   transform: rotate(-9deg);
 }
 
@@ -572,7 +574,7 @@
   left: 43px;
   width: 10px;
   height: 105px;
-  background: #b1a074;
+  background: #a0a0a0;
   border-radius: 5px;
 }
 .draw-apple-tree i {
@@ -581,7 +583,7 @@
   left: 0;
   width: 66px;
   height: 85px;
-  background: #afc491;
+  background: #bcbcbc;
   border-radius: 50%;
   transform: rotate(-30deg);
 }
@@ -605,7 +607,7 @@
 }
 
 .draw-apple-heading .draw-scene-eyebrow {
-  color: #8d9475;
+  color: #686868;
 }
 .draw-apple-heading > strong {
   display: block;
@@ -613,18 +615,18 @@
   font-size: clamp(24px, 4.8cqw, 43px);
   font-weight: 500;
   letter-spacing: 3px;
-  color: #566945;
+  color: #626262;
 }
 .draw-apple-heading .draw-result {
   margin-top: 20px;
   gap: 8px;
 }
 .draw-apple-heading .draw-student-name {
-  color: #56714d;
+  color: #696969;
   font-size: clamp(28px, 5.5cqw, 56px);
 }
 .draw-apple-heading .draw-student-number {
-  color: #8a987b;
+  color: #707070;
 }
 
 .draw-apple-crowd {
@@ -658,14 +660,14 @@
   width: 124%;
   height: 12px;
   border-radius: 50%;
-  background: #8fa46d2a;
+  background: #9c9c9c2a;
 }
 .draw-classmate-hit {
   position: absolute;
   top: -22px;
   left: 50%;
   font-size: 24px;
-  color: #d79b47;
+  color: #a2a2a2;
   opacity: 0;
   transform: translateX(-50%);
 }
@@ -676,7 +678,7 @@
   bottom: calc(24% + clamp(28px, 6cqw, 64px) * 1.3056 + 6px);
   width: clamp(26px, 5cqw, 42px);
   transform: translateX(-50%) rotate(-15deg);
-  filter: drop-shadow(0 3px 4px #79694612);
+  filter: drop-shadow(0 3px 4px #6a6a6a12);
   z-index: 3;
 }
 
@@ -696,7 +698,7 @@
     transform 350ms;
 }
 .has-result .draw-classmate.is-selected {
-  filter: drop-shadow(0 0 8px #f8dc8480);
+  filter: drop-shadow(0 0 8px #dcdcdc80);
 }
 
 .draw-apple-caption {
@@ -704,7 +706,7 @@
   bottom: 32px;
   left: 20px;
   right: 20px;
-  color: #8b9a71;
+  color: #707070;
   text-align: center;
   font-size: 11px;
   line-height: 1.8;

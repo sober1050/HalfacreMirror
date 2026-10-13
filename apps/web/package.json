@@ -12,8 +12,7 @@
   },
   "dependencies": {
     "@halfacre/contracts": "workspace:*",
-    "@heroui/react": "3.2.6",
-    "@heroui/styles": "3.2.6",
+    "antd": "6.6.6",
     "lucide-react": "1.49.0",
     "react": "^19.2.0",
     "react-dom": "^19.2.0",
@@ -21,12 +20,10 @@
     "xlsx": "https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz"
   },
   "devDependencies": {
-    "@tailwindcss/vite": "4.3.3",
     "@types/node": "^24.0.0",
     "@types/react": "^19.2.0",
     "@types/react-dom": "^19.2.0",
     "@vitejs/plugin-react": "^6.1.1",
-    "tailwindcss": "4.3.3",
     "typescript": "^5.9.2",
     "vite": "^8.3.1"
   }

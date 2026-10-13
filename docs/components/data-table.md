@@ -12,18 +12,22 @@
 
 ### `DataTable` API
 
-| 参数         | 类型 / 默认值           | 使用方式                                                           |
-| ------------ | ----------------------- | ------------------------------------------------------------------ |
-| `label`      | 必填 `string`           | 同时作为外层 section 和表格内容的可访问名称，应反映业务对象        |
-| `toolbar`    | 必填 `ReactNode`        | 一般传 `ListToolbar`，确实无需工具栏时可传 `null`                  |
-| `children`   | 必填 `ReactNode`        | 传 HeroUI `Table.Header` 与 `Table.Body`，不再嵌套另一套完整 Table |
-| `loading`    | `boolean`，默认 `false` | 显示局部加载提示并设置表格 `aria-busy`；不移除已存在的行           |
-| `error`      | `string \| null`，可选  | 有值时在表格上方显示 `ErrorNotice`                                 |
-| `onRetry`    | `() => void`，可选      | 传入 `ErrorNotice.retry`，由调用者负责请求与错误捕获               |
-| `pagination` | `ReactNode`，可选       | 值为真时包入统一 `Table.Footer`                                    |
-| `footnote`   | `ReactNode`，可选       | 表格后的辅助说明区，可含小图标和文本                               |
+| 参数               | 类型 / 默认值                          | 使用方式                                         |
+| ------------------ | -------------------------------------- | ------------------------------------------------ |
+| `label`            | 必填 `string`                          | 业务对象的可访问名称                             |
+| `toolbar`          | 必填 `ReactNode`                       | 一般传 `ListToolbar`；不需要时可传 `null`        |
+| `columns`          | 必填 `TableProps<T>['columns']`        | Ant Design 列定义；业务提供表头、字段及 `render` |
+| `dataSource`       | 必填 `T[]`                             | 当前要展示的行；需要分页时由页面先切片           |
+| `rowKey`           | `TableProps<T>['rowKey']`，默认 `'id'` | 稳定行标识，字段名或取值函数                     |
+| `rowSelection`     | 可选 `TableProps<T>['rowSelection']`   | 选择配置；选中值与业务行为由页面持有             |
+| `emptyDescription` | `ReactNode`，默认“暂无数据”            | 字符串由 `EmptyState` 呈现，其他节点直接展示     |
+| `loading`          | `boolean`，默认 `false`                | 显示局部加载状态；保留已有行                     |
+| `error`            | 可选 `string \| null`                  | 在表格上方显示 `ErrorNotice`                     |
+| `onRetry`          | 可选 `() => void`                      | 交给 `ErrorNotice.retry`，调用者处理重新请求     |
+| `pagination`       | 可选 `ReactNode`                       | 值为真时显示公共分页区                           |
+| `footnote`         | 可选 `ReactNode`                       | 表格后的辅助说明                                 |
 
-组件内部固定使用 HeroUI `Table variant="secondary"` 和公共滚动容器。它不持有选中行、排序、查询结果或批量操作状态，也不提供服务端分页协议。
+`DataTable<T>` 直接组合 Ant Design `Table`，不再接受表头和行的 `children`。内置分页关闭，列表查询、页码与切片由页面维护。表格使用原生 table 语义；浏览器测试使用 `getByRole('table', { name: label })` 定位，不使用 grid。它不提供服务端分页协议，也不自行持有选中行或批量操作状态。
 
 ### `ListToolbar` API
 
@@ -36,7 +40,7 @@
 | `onSearch`    | 可选 `() => void`                                                                                | 点击查询或普通 Enter 提交时调用；省略后不显示查询按钮                     |
 | `searchLabel` | `string`，默认“查询列表”                                                                         | 查询按钮可访问名称；没有搜索输入时也用于查询表单命名                      |
 | `onReset`     | 可选 `() => void`                                                                                | 显示“重置搜索条件”按钮；页面同时重置草稿、筛选、页码并发起所需请求        |
-| `loading`     | `boolean`，默认 `false`                                                                          | 查询按钮显示 Spinner 和 `aria-busy`；不自动禁用按钮                       |
+| `loading`     | `boolean`，默认 `false`                                                                          | 查询按钮显示加载状态；请求生命周期由页面控制                              |
 | `className`   | `string`，默认空串                                                                               | 额外布局类，公共表格视觉规则继续由框架维护                                |
 
 搜索框右侧“清空”只调用 `search.onChange('')`，不会查询。普通 Enter 使用表单提交；中文输入法组合状态或 keyCode 229 的 Enter 会被阻止。工具栏不 debounce，也不因草稿变化自动请求。
@@ -58,112 +62,75 @@
 
 ## 使用示例
 
-以下为概念示例，未经独立执行。假定保存于 `apps/web/src/pages/`；实际查询和表格组合见 [`ClassStudents.tsx`](../../apps/web/src/pages/ClassStudents.tsx)，公共分页调用见 [`AttendancePage.tsx`](../../apps/web/src/pages/AttendancePage.tsx)。父组件切换班级时应使用 `<StudentListExample key={classId} classId={classId} onSelect={...} />`。
+以下是说明性示例，未独立执行。假定文件位于 `apps/web/src/pages/`，并在应用 Provider 内；父组件提供已查询的学生列表。真实远程查询、草稿与写操作见 [`ClassStudents.tsx`](../../apps/web/src/pages/ClassStudents.tsx)，筛选和历史表见 [`AttendancePage.tsx`](../../apps/web/src/pages/AttendancePage.tsx)。
 
 ```tsx
 import { useState } from 'react';
-import { Button, Table } from '@heroui/react';
+import { Button } from 'antd';
 import type { Student } from '@halfacre/contracts';
-import { EmptyState } from '../components';
 import { DataTable, ListToolbar, TablePagination } from '../framework/DataTable';
-import { useRemoteList } from '../hooks/useRemoteList';
 
-export function StudentListExample({
-  classId,
+export function StudentTableExample({
+  students,
   onSelect,
 }: {
-  classId: string;
+  students: Student[];
   onSelect: (student: Student) => void;
 }) {
-  const path = `/classes/${encodeURIComponent(classId)}/students`;
-  const students = useRemoteList<Student>(path);
-  const [draft, setDraft] = useState('');
   const [page, setPage] = useState(1);
   const pageSize = 10;
-  const totalPages = Math.max(1, Math.ceil(students.items.length / pageSize));
+  const totalPages = Math.max(1, Math.ceil(students.length / pageSize));
   const currentPage = Math.min(page, totalPages);
 
-  function search() {
-    const query = new URLSearchParams();
-    if (draft.trim()) query.set('search', draft.trim());
-    setPage(1);
-    void students.search(query.size ? `${path}?${query}` : path);
-  }
-
-  function reset() {
-    setDraft('');
-    setPage(1);
-    void students.search(path);
-  }
-
   return (
-    <DataTable
+    <DataTable<Student>
       label="学生示例列表"
-      loading={students.loading}
-      error={students.error}
-      onRetry={() => void students.reload()}
-      toolbar={
-        <ListToolbar
-          search={{ value: draft, onChange: setDraft, label: '搜索学生' }}
-          onSearch={search}
-          searchLabel="查询学生"
-          onReset={reset}
-          loading={students.loading}
-          summary={<span>共 {students.items.length} 名学生</span>}
-        />
-      }
+      toolbar={<ListToolbar summary={<span>共 {students.length} 名学生</span>} />}
+      dataSource={students.slice((currentPage - 1) * pageSize, currentPage * pageSize)}
+      emptyDescription="当前没有可显示的学生"
+      columns={[
+        { title: '学号', dataIndex: 'studentNumber', render: (value: string) => value || '—' },
+        { title: '姓名', dataIndex: 'name' },
+        {
+          title: '操作',
+          key: 'actions',
+          render: (_, student) => (
+            <div className="row-actions">
+              <Button size="small" type="text" onClick={() => onSelect(student)}>
+                查看
+              </Button>
+            </div>
+          ),
+        },
+      ]}
       pagination={
         totalPages > 1 && (
           <TablePagination
-            total={students.items.length}
+            total={students.length}
             page={currentPage}
             pageSize={pageSize}
             onPageChange={setPage}
           />
         )
       }
-    >
-      <Table.Header>
-        <Table.Column>学号</Table.Column>
-        <Table.Column isRowHeader>姓名</Table.Column>
-        <Table.Column>操作</Table.Column>
-      </Table.Header>
-      <Table.Body
-        items={students.items.slice((currentPage - 1) * pageSize, currentPage * pageSize)}
-        renderEmptyState={() => <EmptyState description="当前没有可显示的学生" />}
-      >
-        {(student) => (
-          <Table.Row id={student.id}>
-            <Table.Cell>{student.studentNumber || '—'}</Table.Cell>
-            <Table.Cell>{student.name}</Table.Cell>
-            <Table.Cell>
-              <div className="row-actions">
-                <Button size="sm" variant="ghost" onPress={() => onSelect(student)}>
-                  查看
-                </Button>
-              </div>
-            </Table.Cell>
-          </Table.Row>
-        )}
-      </Table.Body>
-    </DataTable>
+    />
   );
 }
 ```
 
 ## 状态与副作用
 
-用 `DataTable` 包裹并不自动统一所有视觉：调用者提供的 toolbar、分页和 cell 内容也必须沿用公共组合。行操作包在 `.row-actions` 中，状态沿用 `.status-label` 与圆点，非正常/待处理状态可使用 `.is-disabled`；通用标签使用 HeroUI `Chip`。筛选控件使用 HeroUI `Select` / `ListBox`，参考 Accounts 或 Attendance 的实际组合。
+用 `DataTable` 包裹并不自动统一所有视觉：调用者提供的 toolbar、分页和 cell 内容也必须沿用公共组合。行操作包在 `.row-actions` 中，状态沿用 `.status-label` 与圆点，非正常/待处理状态可使用 `.is-disabled`；通用标签使用 Ant Design `Tag`。筛选控件使用 Ant Design `Select` 的 `options` / `onChange`，参考 Accounts 或 Attendance 的实际组合。
 
-当前公共表格最小宽度为 910px，由内部滚动容器处理窄屏。页面 CSS 应只管理业务布局，不独立覆盖 `.table-scroll` 的宽度、表头、单元格、分页或重做一套工具栏。需要调整共享密度时，在公共样式中统一修改并检查所有消费者。
+公共表格由内部横向滚动处理窄屏，半透明表面、表头、边框和选中状态沿用公共黑白主题。页面 CSS 应只管理业务布局，不独立覆盖表头、单元格、分页或重做一套工具栏。需要调整共享密度时，在公共样式中统一修改并检查所有消费者。
 
 请求失败、取消与迟到响应交给 [useRemoteList](remote-list.md)；写入锁、表单草稿和行操作失败由业务组件管理。表格不会因 `loading` 或 `error` 自动禁用所有按钮。
 
 ## 真实消费者
 
-- `DataTable`：[`AccountsPage`](../../apps/web/src/pages/AccountsPage.tsx)、[`RolesPage`](../../apps/web/src/pages/RolesPage.tsx)、[`ClassStudents`](../../apps/web/src/pages/ClassStudents.tsx)、[`AttendancePage`](../../apps/web/src/pages/AttendancePage.tsx) 的历史表、[`AttendanceSession`](../../apps/web/src/pages/AttendanceSession.tsx) 的明细表。
+- `DataTable`：[`AccountsPage`](../../apps/web/src/pages/AccountsPage.tsx)、[`RolesPage`](../../apps/web/src/pages/RolesPage.tsx)、[`ClassStudents`](../../apps/web/src/pages/ClassStudents.tsx)、[`AttendancePage`](../../apps/web/src/pages/AttendancePage.tsx) 的历史表、[`AttendanceSession`](../../apps/web/src/pages/AttendanceSession.tsx) 的明细表、[`RandomRollCallPage`](../../apps/web/src/pages/RandomRollCallPage.tsx) 的本地抽取记录表。
 - `ListToolbar`：以上列表，以及 [`ClassesPage`](../../apps/web/src/pages/ClassesPage.tsx) 的班级选择器、[`AuthorizationPage`](../../apps/web/src/pages/AuthorizationPage.tsx) 的角色选择器。
-- `TablePagination`：当前两个点名表。其他既有列表仍在调用处组合相同的总数、页码与方向按钮；新增列表使用公共分页组件。
+- `TablePagination`：由表格页面提供总数、有效页码和切片结果；调用位置与 `DataTable` 同文件。
 
 ## 验证方式
 
@@ -183,6 +150,6 @@ PLAYWRIGHT_CHANNEL=chrome pnpm exec playwright test tests/browser/attendance.spe
 
 1. 新增表格同时使用 `DataTable`、`ListToolbar` 与适用的 `TablePagination`；行操作包在 `.row-actions`。
 2. `pagination` 仍以 `totalPages > 1` 条件传入，确保单页没有空 footer；多页切片与显示页码一致。
-3. 工具栏筛选使用 HeroUI，统一状态和单元格样式，公共 CSS 变更检查全部消费者。
+3. 工具栏筛选使用 Ant Design，统一状态和单元格样式，公共 CSS 变更检查全部消费者。
 4. 比较账户、角色、学生、点名历史/明细在桌面与移动端的空表、长文字、错误和分页布局。
 5. 参数或状态行为变化同步本页、[组件目录](README.md)和实际调用处，不以仅使用 DataTable 外壳作为样式一致的证据。

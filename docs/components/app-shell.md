@@ -18,32 +18,13 @@
 | `PageResult`，私有     | `title: string`、`description: string`  | 无权限或未知路径提示，提供返回工作台操作                 |
 | `ChangePassword`，私有 | `open: boolean`、`onClose: () => void`  | 改密表单、请求状态与成功后清除会话                       |
 
-这些组件依赖 [SessionProvider](session-http.md) 和 React Router 上下文。`ProtectedPage` 与 `ChangePassword` 只在各自文件内组合，其他页面通过壳访问其能力。
+这些组件依赖入口安装的 Ant Design `ConfigProvider` / `App`、[SessionProvider](session-http.md) 和 React Router 上下文。导航使用 Ant Design `Menu`，移动侧栏使用 `Drawer`，账户菜单使用 `Dropdown`。`ProtectedPage` 与 `ChangePassword` 只在各自文件内组合，其他页面通过壳访问其能力。
 
 ## 使用示例
 
-以下是与当前入口一致的概念示例，未经独立执行。位置假定为 `apps/web/src/main.tsx`；实际代码见[入口源码](../../apps/web/src/main.tsx)。
+真实接入见 [`main.tsx`](../../apps/web/src/main.tsx)：最外层保留 React `StrictMode`，Ant Design `ConfigProvider` 提供中文 locale 和统一主题，`App` 提供消息上下文；内部安装 `BrowserRouter` 与 `SessionProvider` 后渲染 `Application`。页面在这一上下文内调用 `App.useApp()` 取得 `message`，让成功、失败提示使用同一主题。
 
-```tsx
-import React from 'react';
-import ReactDOM from 'react-dom/client';
-import { Toast } from '@heroui/react';
-import { BrowserRouter } from 'react-router-dom';
-import { SessionProvider } from './session';
-import { Application } from './Application';
-import './styles.css';
-
-ReactDOM.createRoot(document.getElementById('root')!).render(
-  <React.StrictMode>
-    <Toast.Provider placement="top" />
-    <BrowserRouter>
-      <SessionProvider>
-        <Application />
-      </SessionProvider>
-    </BrowserRouter>
-  </React.StrictMode>,
-);
-```
+全局主色、文字、背景、边框等 token 由入口统一维护；透明表面、细边框和背景模糊由 [`styles.css`](../../apps/web/src/styles.css) 与 [`framework.css`](../../apps/web/src/framework/framework.css) 维护。壳使用黑白侧栏、半透明顶栏和毛玻璃内容面板；业务页不重复创建 Provider 或改变整站配色。完整入口即为实际接入示例，未额外提供或执行独立启动片段。
 
 添加菜单页时，在共享契约中登记菜单与权限，在 [`menuIcons`](branding.md) 中登记图标，再于 `Application` 的 `AppShell` 子路由内使用私有 `ProtectedPage`。例如当前 `attendance` 路由将 `AttendancePage` 包在 `menuId="attendance"` 的保护层内，并以 `user?.id` 作为页面 key。菜单授权页面的能力描述也须覆盖新增菜单，业务接口继续在服务端校验权限。
 
@@ -56,7 +37,7 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
 - 菜单来源是共享 `MENU_DEFINITIONS`，工作台始终显示，其余菜单按 `user.menuIds` 筛选。桌面侧栏与移动抽屉复用同一份 JSX；点菜单会关闭抽屉。
 - 顶栏当前页面名按菜单 `path === location.pathname` 查找。新增嵌套路径时应一并核对顶栏匹配规则，query 参数不改变 pathname。
 - `ProtectedPage` 控制展示，不能替代服务端授权或账户数据隔离。壳也不提供业务表单未保存提示、导航拦截或写入锁。
-- 退出登录先请求 `/auth/logout`，成功才 `clear()`；失败显示 toast 并保留会话。
+- 退出登录先请求 `/auth/logout`，成功才 `clear()`；失败通过 Ant Design `message` 提示并保留会话。
 - 改密弹窗每次打开重建表单并清错误；先检查两次新密码一致，再请求 `/auth/change-password`。成功后关闭弹窗、清会话并提示重新登录；失败在弹窗内显示错误。`pending` 传给 `AppModal.busy`，同时禁用表单和取消按钮。
 
 ## 真实消费者

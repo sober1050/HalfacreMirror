@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { Button, Input, Label, Spinner, TextField, toast } from '@heroui/react';
+import { App, Button, Input, Spin } from 'antd';
 import { GraduationCap, Pencil, Plus, Trash2 } from 'lucide-react';
 import { classSchema, type Classroom } from '@halfacre/contracts';
 import { useSearchParams } from 'react-router-dom';
@@ -11,6 +11,7 @@ import { ClassStudents } from './ClassStudents';
 import './classes.css';
 
 export function ClassesPage() {
+  const { message } = App.useApp();
   const classes = useRemoteList<Classroom>('/classes');
   const [params, setParams] = useSearchParams();
   const [search, setSearch] = useState('');
@@ -20,6 +21,7 @@ export function ClassesPage() {
   const [pending, setPending] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
   const active = useRef(true);
+  const saving = useRef(false);
   useEffect(() => {
     active.current = true;
     return () => {
@@ -41,12 +43,13 @@ export function ClassesPage() {
   }
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!editing || pending) return;
+    if (!editing || saving.current) return;
     const parsed = classSchema.safeParse({ name });
     if (!parsed.success) {
       setFormError(parsed.error.issues[0]?.message ?? '请检查班级名称。');
       return;
     }
+    saving.current = true;
     setPending(true);
     setFormError(null);
     try {
@@ -63,15 +66,17 @@ export function ClassesPage() {
       // Show the saved class even when its name no longer matches the previous search.
       setSearch('');
       await classes.search('/classes');
-      if (active.current) toast.success(editing === 'new' ? '班级已创建' : '班级名称已更新');
+      if (active.current) void message.success(editing === 'new' ? '班级已创建' : '班级名称已更新');
     } catch (cause) {
       if (active.current) setFormError(errorMessage(cause));
     } finally {
+      saving.current = false;
       if (active.current) setPending(false);
     }
   }
   async function remove() {
-    if (!deleteTarget || pending) return;
+    if (!deleteTarget || saving.current) return;
+    saving.current = true;
     setPending(true);
     setFormError(null);
     try {
@@ -80,10 +85,11 @@ export function ClassesPage() {
       setDeleteTarget(null);
       setParams({}, { replace: true });
       await classes.reload();
-      if (active.current) toast.success('班级及班内学生已删除');
+      if (active.current) void message.success('班级及班内学生已删除');
     } catch (cause) {
       if (active.current) setFormError(errorMessage(cause));
     } finally {
+      saving.current = false;
       if (active.current) setPending(false);
     }
   }
@@ -108,7 +114,7 @@ export function ClassesPage() {
             loading={classes.loading}
             actions={{
               create: (
-                <Button onPress={() => edit('new')}>
+                <Button type="primary" onClick={() => edit('new')}>
                   <Plus size={16} />
                   创建班级
                 </Button>
@@ -120,7 +126,7 @@ export function ClassesPage() {
           )}
           {classes.loading && (
             <div className="class-picker-loading" role="status">
-              <Spinner size="sm" />
+              <Spin size="small" />
               正在加载班级…
             </div>
           )}
@@ -128,10 +134,10 @@ export function ClassesPage() {
             {classes.items.map((item) => (
               <Button
                 key={item.id}
-                variant="ghost"
+                type="text"
                 className={`class-choice ${selected?.id === item.id ? 'selected' : ''}`}
                 aria-current={selected?.id === item.id ? 'true' : undefined}
-                onPress={() => setParams({ class: item.id }, { replace: true })}
+                onClick={() => setParams({ class: item.id }, { replace: true })}
               >
                 <GraduationCap size={18} aria-hidden="true" />
                 <span className="class-choice-name">{item.name}</span>
@@ -159,13 +165,13 @@ export function ClassesPage() {
                   <p>学生名册 · 共 {selected.studentCount} 人</p>
                 </div>
                 <div className="row-actions">
-                  <Button variant="secondary" onPress={() => edit(selected)}>
+                  <Button type="default" onClick={() => edit(selected)}>
                     <Pencil size={15} />
                     编辑班级
                   </Button>
                   <Button
-                    variant="danger-soft"
-                    onPress={() => {
+                    danger
+                    onClick={() => {
                       setDeleteTarget(selected);
                       setFormError(null);
                     }}
@@ -198,15 +204,25 @@ export function ClassesPage() {
       >
         {formError && <ErrorNotice message={formError} />}
         <form className="form-grid" onSubmit={(event) => void save(event)}>
-          <TextField name="name" isRequired isDisabled={pending} value={name} onChange={setName}>
-            <Label>班级名称</Label>
-            <Input autoFocus placeholder="如 三年级一班" maxLength={60} />
-          </TextField>
+          <div className="form-field">
+            <label htmlFor="class-name">班级名称</label>
+            <Input
+              id="class-name"
+              name="name"
+              required
+              disabled={pending}
+              value={name}
+              onChange={(event) => setName(event.target.value)}
+              autoFocus
+              placeholder="如 三年级一班"
+              maxLength={60}
+            />
+          </div>
           <div className="form-actions">
-            <Button variant="secondary" isDisabled={pending} onPress={() => setEditing(null)}>
+            <Button type="default" disabled={pending} onClick={() => setEditing(null)}>
               取消
             </Button>
-            <Button type="submit" isPending={pending}>
+            <Button type="primary" htmlType="submit" loading={pending}>
               {editing === 'new' ? '创建班级' : '保存修改'}
             </Button>
           </div>
@@ -221,10 +237,10 @@ export function ClassesPage() {
       >
         {formError && <ErrorNotice message={formError} />}
         <div className="form-actions">
-          <Button variant="secondary" isDisabled={pending} onPress={() => setDeleteTarget(null)}>
+          <Button type="default" disabled={pending} onClick={() => setDeleteTarget(null)}>
             取消
           </Button>
-          <Button variant="danger" isPending={pending} onPress={() => void remove()}>
+          <Button type="primary" danger loading={pending} onClick={() => void remove()}>
             确认删除
           </Button>
         </div>

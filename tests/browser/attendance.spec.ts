@@ -9,7 +9,7 @@ const writeHeaders = {
   'X-Requested-With': 'HalfacreMirror',
 };
 const currentStudent = (page: Page) => page.getByRole('region', { name: '当前点名学生' });
-const details = (page: Page) => page.getByRole('grid', { name: '本次点名明细' });
+const details = (page: Page) => page.getByRole('table', { name: '本次点名明细' });
 const recordDialog = (page: Page) => page.getByRole('dialog', { name: '修改点名记录' });
 
 async function login(page: Page) {
@@ -197,7 +197,7 @@ test('选班点名、Y/N、刷新恢复、完成后补缺勤原因和更正及�
   expect(saved.entries[1]!.absenceReason).toBe('');
 
   await page.getByRole('button', { name: '返回点名记录', exact: true }).click();
-  const historyRow = page.getByRole('grid', { name: '点名记录' }).getByRole('row').filter({
+  const historyRow = page.getByRole('table', { name: '点名记录' }).getByRole('row').filter({
     hasText: classroom.name,
   });
   await expect(historyRow).toContainText('已完成');
@@ -228,7 +228,7 @@ test('选班点名、Y/N、刷新恢复、完成后补缺勤原因和更正及�
   await page.screenshot({ path: testInfo.outputPath('attendance-mobile.png') });
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await page.getByRole('button', { name: '返回点名记录', exact: true }).click();
-  await expect(page.getByRole('grid', { name: '点名记录' })).toBeVisible();
+  await expect(page.getByRole('table', { name: '点名记录' })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   expect(errors).toEqual([]);
 });
@@ -367,7 +367,7 @@ test('切换点名记录后，迟到的详情响应不会覆盖当前记录', as
   try {
     const requested = page.waitForRequest(firstDetailUrl);
     await page
-      .getByRole('grid', { name: '点名记录' })
+      .getByRole('table', { name: '点名记录' })
       .getByRole('row')
       .filter({ hasText: '已完成' })
       .getByRole('button', { name: /查看.*的点名记录/ })
@@ -375,7 +375,7 @@ test('切换点名记录后，迟到的详情响应不会覆盖当前记录', as
     await requested;
     await page.getByRole('button', { name: '全部点名记录', exact: true }).click();
     await page
-      .getByRole('grid', { name: '点名记录' })
+      .getByRole('table', { name: '点名记录' })
       .getByRole('row')
       .filter({ hasText: classroom.name })
       .filter({ hasText: '进行中' })

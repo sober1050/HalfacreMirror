@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Alert, Button, Checkbox, Chip, Spinner, toast } from '@heroui/react';
+import { Alert, App, Button, Checkbox, Spin, Tag } from 'antd';
 import { CircleCheck, LockKeyhole, RotateCcw, Save, ShieldCheck } from 'lucide-react';
 import type { MenuDefinition, MenuId, Role } from '@halfacre/contracts';
 import { useSearchParams } from 'react-router-dom';
@@ -21,6 +21,7 @@ const capabilityDescriptions: Record<MenuId, string> = {
 const normalize = (ids: MenuId[]): MenuId[] => [...new Set<MenuId>(['workspace', ...ids])].sort();
 
 export function AuthorizationPage() {
+  const { message } = App.useApp();
   const { user, refresh } = useSession();
   const [params, setParams] = useSearchParams();
   const initialRole = useRef(params.get('role'));
@@ -115,7 +116,7 @@ export function AuthorizationPage() {
       });
       setSelected(updated);
       setSelectedMenus(normalize(updated.menuIds));
-      toast.success('菜单授权已保存，关联账户的权限立即生效。');
+      void message.success('菜单授权已保存，关联账户的权限立即生效。');
       await roleList.reload();
       await refresh();
     } catch (cause) {
@@ -133,7 +134,7 @@ export function AuthorizationPage() {
       )}
       {loading && (
         <div className="authorization-loading" role="status">
-          <Spinner size="sm" />
+          <Spin size="small" />
           <span>正在加载角色与菜单…</span>
         </div>
       )}
@@ -158,12 +159,11 @@ export function AuthorizationPage() {
           <div className="role-picker-list">
             {roles.map((role) => (
               <Button
-                type="button"
-                variant="ghost"
+                type="text"
                 key={role.id}
                 className={`role-choice ${selectedId === role.id ? 'selected' : ''}`}
-                onPress={() => chooseRole(role)}
-                isDisabled={saving || loading}
+                onClick={() => chooseRole(role)}
+                disabled={saving || loading}
                 aria-pressed={selectedId === role.id}
               >
                 <span className="role-choice-icon">
@@ -191,38 +191,35 @@ export function AuthorizationPage() {
                 <div>
                   <div className="authorization-role-title">
                     <h2>{selected.name}</h2>
-                    {selected.builtIn && (
-                      <Chip size="sm" variant="soft">
-                        内建角色
-                      </Chip>
-                    )}
+                    {selected.builtIn && <Tag>内建角色</Tag>}
                   </div>
                   <p>{selected.description || '为这个角色配置可以访问的菜单。'}</p>
                 </div>
                 <Button
-                  variant="primary"
-                  isDisabled={!canEdit || !dirty || loading}
-                  isPending={saving}
-                  onPress={() => void save()}
+                  type="primary"
+                  disabled={!canEdit || !dirty || loading}
+                  loading={saving}
+                  icon={<Save size={17} />}
+                  onClick={() => void save()}
                 >
-                  {saving ? <Spinner size="sm" color="current" /> : <Save size={17} />}保存授权
+                  保存授权
                 </Button>
               </div>
               {isAdminRole && (
-                <Alert className="authorization-notice" status="accent">
-                  <Alert.Indicator />
-                  <Alert.Content>
-                    <Alert.Title>管理员角色始终拥有全部菜单，其授权配置固定。</Alert.Title>
-                  </Alert.Content>
-                </Alert>
+                <Alert
+                  className="authorization-notice"
+                  type="info"
+                  showIcon
+                  title="管理员角色始终拥有全部菜单，其授权配置固定。"
+                />
               )}
               {!isAdminRole && !withinScope && (
-                <Alert className="authorization-notice" status="warning">
-                  <Alert.Indicator />
-                  <Alert.Content>
-                    <Alert.Title>这个角色的权限超出你的授权范围，请联系管理员调整。</Alert.Title>
-                  </Alert.Content>
-                </Alert>
+                <Alert
+                  className="authorization-notice"
+                  type="warning"
+                  showIcon
+                  title="这个角色的权限超出你的授权范围，请联系管理员调整。"
+                />
               )}
               {saveError && (
                 <div className="authorization-notice">
@@ -231,21 +228,18 @@ export function AuthorizationPage() {
               )}
               <div className="authorization-selection-bar">
                 <Checkbox
-                  isSelected={allChecked}
-                  isIndeterminate={!allChecked && selectedMenus.some((id) => id !== 'workspace')}
-                  isDisabled={!canEdit || saving || loading}
-                  onChange={(checked) =>
+                  checked={allChecked}
+                  indeterminate={!allChecked && selectedMenus.some((id) => id !== 'workspace')}
+                  disabled={!canEdit || saving || loading}
+                  onChange={(event) =>
                     setSelectedMenus(
-                      checked ? normalize(grantable.map((menu) => menu.id)) : ['workspace'],
+                      event.target.checked
+                        ? normalize(grantable.map((menu) => menu.id))
+                        : ['workspace'],
                     )
                   }
                 >
-                  <Checkbox.Content>
-                    <Checkbox.Control>
-                      <Checkbox.Indicator />
-                    </Checkbox.Control>
-                    选择全部可授权菜单
-                  </Checkbox.Content>
+                  选择全部可授权菜单
                 </Checkbox>
                 <span>已选 {selectedMenus.length} 项</span>
               </div>
@@ -268,14 +262,11 @@ export function AuthorizationPage() {
                               className={`menu-option ${selectedMenus.includes(menu.id) ? 'checked' : ''} ${!owned ? 'out-of-scope' : ''}`}
                             >
                               <Checkbox
-                                isSelected={selectedMenus.includes(menu.id)}
-                                isDisabled={disabled}
-                                onChange={(checked) => toggle(menu.id, checked)}
+                                checked={selectedMenus.includes(menu.id)}
+                                disabled={disabled}
+                                onChange={(event) => toggle(menu.id, event.target.checked)}
                               >
-                                <Checkbox.Content>
-                                  <Checkbox.Control>
-                                    <Checkbox.Indicator />
-                                  </Checkbox.Control>
+                                <span className="menu-option-label">
                                   <span className="menu-option-title">
                                     {menuIcons[menu.id]} {menu.label}
                                   </span>
@@ -283,7 +274,7 @@ export function AuthorizationPage() {
                                     <span className="required-menu">默认开放</span>
                                   )}
                                   {!owned && <span className="required-menu">超出授权范围</span>}
-                                </Checkbox.Content>
+                                </span>
                               </Checkbox>
                               <p>{capabilityDescriptions[menu.id]}</p>
                             </div>
@@ -309,9 +300,8 @@ export function AuthorizationPage() {
                 </span>
                 {dirty && (
                   <Button
-                    variant="secondary"
-                    isDisabled={saving}
-                    onPress={() => {
+                    disabled={saving}
+                    onClick={() => {
                       setSelectedMenus(normalize(selected.menuIds));
                       setSaveError(null);
                     }}
@@ -334,12 +324,11 @@ export function AuthorizationPage() {
         description="当前菜单配置尚未保存。"
       >
         <div className="modal-actions">
-          <Button variant="secondary" onPress={() => setPendingRole(null)}>
-            继续编辑
-          </Button>
+          <Button onClick={() => setPendingRole(null)}>继续编辑</Button>
           <Button
-            variant="danger"
-            onPress={() => {
+            type="primary"
+            danger
+            onClick={() => {
               if (pendingRole) applyRole(pendingRole);
             }}
           >

@@ -1,5 +1,5 @@
-import { useState, type FormEvent } from 'react';
-import { Button, FieldError, Form, Input, Label, Spinner, TextField } from '@heroui/react';
+import { useRef, useState, type FormEvent } from 'react';
+import { Button, Input } from 'antd';
 import { ArrowRight, LockKeyhole, UserRound } from 'lucide-react';
 import type { SessionUser } from '@halfacre/contracts';
 import { Brand, ErrorNotice } from './components';
@@ -11,9 +11,12 @@ export function LoginPage() {
   const { authenticate } = useSession();
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const submitting = useRef(false);
 
   async function login(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (submitting.current) return;
+    submitting.current = true;
     const values = new FormData(event.currentTarget);
     setPending(true);
     setError(null);
@@ -30,6 +33,7 @@ export function LoginPage() {
     } catch (cause) {
       setError(errorMessage(cause));
     } finally {
+      submitting.current = false;
       setPending(false);
     }
   }
@@ -39,16 +43,25 @@ export function LoginPage() {
       <section className="login-brand-panel">
         <Brand />
         <div className="login-story">
+          <span className="login-eyebrow">教师工具箱</span>
+          <h1>
+            让教学，
+            <br />
+            回归热爱。
+          </h1>
+          <p>
+            一份清晰的名册，一次从容的课堂。
+            <br />
+            在半亩方塘，安放日常教学的点滴。
+          </p>
           <div className="pond-art" aria-hidden="true">
-            <div className="pond-sun" />
-            <div className="pond-hill hill-one" />
-            <div className="pond-hill hill-two" />
-            <div className="pond-water" />
-            <div className="pond-island" />
-            <div className="pond-ripple ripple-one" />
-            <div className="pond-ripple ripple-two" />
-            <div className="pond-leaf leaf-one" />
-            <div className="pond-leaf leaf-two" />
+            <div className="pond-orbit orbit-one" />
+            <div className="pond-orbit orbit-two" />
+            <div className="pond-orbit orbit-three" />
+            <div className="pond-stone stone-back" />
+            <div className="pond-stone stone-front">
+              <span>方塘</span>
+            </div>
           </div>
         </div>
         <p className="login-poem">问渠那得清如许，为有源头活水来。</p>
@@ -57,46 +70,62 @@ export function LoginPage() {
         <div className="login-mobile-brand">
           <Brand />
         </div>
-        <div className="login-form-wrap">
+        <div className="login-form-wrap surface">
+          <div className="login-form-heading">
+            <span className="login-eyebrow">我的方塘</span>
+            <h2>欢迎回来</h2>
+            <p>登录，开启你的工作空间。</p>
+          </div>
           {error && (
             <div className="form-alert">
               <ErrorNotice message={error} />
             </div>
           )}
-          <Form className="form-grid login-form" onSubmit={login}>
-            <TextField name="username" isRequired isDisabled={pending} autoComplete="username">
-              <Label>登录名</Label>
-              <div className="input-with-icon">
-                <UserRound size={16} aria-hidden="true" />
-                <Input placeholder="请输入管理员分配的登录名" autoFocus maxLength={40} />
-              </div>
-              <FieldError>请输入登录名</FieldError>
-            </TextField>
-            <TextField
-              name="password"
-              type="password"
-              isRequired
-              isDisabled={pending}
-              autoComplete="current-password"
+          <form className="form-grid login-form" onSubmit={(event) => void login(event)}>
+            <div className="form-field">
+              <label htmlFor="login-username">登录名</label>
+              <Input
+                id="login-username"
+                name="username"
+                required
+                disabled={pending}
+                autoComplete="username"
+                prefix={<UserRound size={16} aria-hidden="true" />}
+                placeholder="请输入管理员分配的登录名"
+                autoFocus
+                maxLength={40}
+                size="large"
+              />
+            </div>
+            <div className="form-field">
+              <label htmlFor="login-password">密码</label>
+              <Input.Password
+                id="login-password"
+                name="password"
+                required
+                disabled={pending}
+                autoComplete="current-password"
+                prefix={<LockKeyhole size={16} aria-hidden="true" />}
+                placeholder="请输入密码"
+                maxLength={128}
+                size="large"
+              />
+            </div>
+            <Button
+              type="primary"
+              htmlType="submit"
+              block
+              loading={pending}
+              className="login-submit"
             >
-              <Label>密码</Label>
-              <div className="input-with-icon">
-                <LockKeyhole size={16} aria-hidden="true" />
-                <Input placeholder="请输入密码" maxLength={128} />
-              </div>
-              <FieldError>请输入密码</FieldError>
-            </TextField>
-            <Button type="submit" fullWidth isPending={pending} className="login-submit">
-              {pending && <Spinner size="sm" color="current" />}登录工作空间{' '}
-              <ArrowRight size={16} />
+              登录工作空间 <ArrowRight size={16} aria-hidden="true" />
             </Button>
-          </Form>
-          <div className="login-help">
-            <span className="help-dot" />
+          </form>
+          <p className="login-help">
             账户由学校或团队管理员开通。
             <br />
-            <span>忘记密码？请联系管理员重置。</span>
-          </div>
+            忘记密码？请联系管理员重置。
+          </p>
         </div>
         <footer>
           <Copyright />

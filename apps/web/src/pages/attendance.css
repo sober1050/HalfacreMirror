@@ -4,7 +4,7 @@
   gap: 16px;
 }
 
-.attendance-all-records.button {
+.attendance-all-records.ant-btn {
   width: 100%;
   justify-content: flex-start;
 }
@@ -16,8 +16,9 @@
   gap: 16px;
 }
 .attendance-start-icon {
-  color: var(--accent);
-  background: #edf6f0;
+  color: var(--foreground);
+  background: rgb(255 255 255 / 56%);
+  border: 1px solid rgb(0 0 0 / 7%);
   padding: 14px;
   border-radius: 12px;
 }
@@ -74,7 +75,7 @@
   gap: 7px;
   font-size: 11px;
   color: var(--muted);
-  border-left: 1px solid #e8eee5;
+  border-left: 1px solid rgb(0 0 0 / 9%);
   padding-left: 20px;
 }
 .attendance-counts > span:first-child {
@@ -87,15 +88,13 @@
   line-height: 1;
   color: var(--foreground);
 }
-.attendance-counts .present strong {
-  color: #27836d;
-}
-.attendance-counts .absent strong {
-  color: #b45e55;
-}
 .attendance-rollcall {
   padding: 22px 24px 0;
   outline: none;
+}
+.attendance-rollcall:focus-visible {
+  outline: 2px solid var(--foreground);
+  outline-offset: 3px;
 }
 .attendance-progress {
   display: flex;
@@ -125,7 +124,7 @@
   justify-content: center;
   gap: 14px;
 }
-.attendance-mark-actions .button {
+.attendance-mark-actions .ant-btn {
   width: min(190px, 45%);
   height: 52px;
   font-size: 16px;
@@ -155,7 +154,7 @@
   justify-content: space-between;
   align-items: center;
   padding: 16px 0;
-  border-top: 1px solid #e8eee5;
+  border-top: 1px solid rgb(0 0 0 / 9%);
 }
 .attendance-complete > span {
   color: var(--muted);
@@ -170,7 +169,7 @@
   padding: 22px 0 30px;
 }
 .attendance-all-marked svg {
-  color: var(--accent);
+  color: var(--foreground);
 }
 .attendance-all-marked h3 {
   font-size: 18px;
@@ -194,8 +193,16 @@
   display: flex;
   gap: 10px;
 }
-.attendance-edit-status .button {
+.attendance-edit-status .ant-btn {
   flex: 1;
+}
+.attendance-reason-field {
+  display: grid;
+  gap: 8px;
+}
+.attendance-reason-field label {
+  font-size: 12px;
+  font-weight: 500;
 }
 
 @media (max-width: 720px) {
@@ -209,7 +216,7 @@
   .attendance-start > div:nth-child(2) {
     min-width: 140px;
   }
-  .attendance-start > .button {
+  .attendance-start > .ant-btn {
     width: 100%;
   }
   .attendance-counts > span {
@@ -224,7 +231,7 @@
   .attendance-mark-actions {
     gap: 10px;
   }
-  .attendance-mark-actions .button {
+  .attendance-mark-actions .ant-btn {
     width: 50%;
     gap: 8px;
   }
