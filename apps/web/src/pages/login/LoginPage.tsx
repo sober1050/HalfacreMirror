@@ -56,11 +56,11 @@ export function LoginPage() {
         <Brand />
         <div className="login-story">
           <span className="login-eyebrow">{t('authentication:teacherToolbox')}</span>
-          <h1>
+          <h2>
             {t('authentication:bringTeaching')}
             <br />
             {t('authentication:backToJoy')}
-          </h1>
+          </h2>
           <p>
             {t('authentication:aClearRosterACalmerClassroom')}
             <br />
@@ -84,9 +84,7 @@ export function LoginPage() {
         </div>
         <div className="login-form-wrap surface">
           <div className="login-form-heading">
-            <span className="login-eyebrow">{t('authentication:myWorkspace')}</span>
-            <h2>{t('authentication:welcomeBack')}</h2>
-            <p>{t('authentication:signInToOpenYourWorkspace')}</p>
+            <h1>{t('authentication:signIn')}</h1>
           </div>
           {error && (
             <div className="form-alert">
@@ -103,7 +101,6 @@ export function LoginPage() {
                 disabled={pending}
                 autoComplete="username"
                 prefix={<UserRound size={16} aria-hidden="true" />}
-                placeholder={t('authentication:enterTheUsernameAssignedByYourAdministrator')}
                 autoFocus
                 maxLength={40}
                 size="large"
@@ -118,7 +115,6 @@ export function LoginPage() {
                 disabled={pending}
                 autoComplete="current-password"
                 prefix={<LockKeyhole size={16} aria-hidden="true" />}
-                placeholder={t('authentication:enterYourPassword')}
                 maxLength={128}
                 size="large"
               />
@@ -134,11 +130,6 @@ export function LoginPage() {
               <ArrowRight size={16} aria-hidden="true" />
             </Button>
           </form>
-          <p className="login-help">
-            {t('authentication:yourSchoolOrTeamAdministratorCreatesAccounts')}
-            <br />
-            {t('authentication:forgotYourPasswordAskYourAdministratorToResetIt')}
-          </p>
         </div>
         <footer>
           <Copyright />

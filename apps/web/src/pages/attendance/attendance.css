@@ -137,6 +137,7 @@
 }
 .attendance-mark-actions {
   display: flex;
+  margin-bottom: 20px;
   justify-content: center;
   gap: 14px;
 }
@@ -174,7 +175,7 @@
   border-radius: 5px;
   opacity: 0.75;
 }
-.attendance-shortcut-hint {
+.attendance-saving {
   text-align: center;
   font-size: 11px;
   color: var(--muted);
@@ -186,14 +187,10 @@
   display: flex;
   flex-wrap: wrap;
   gap: 12px;
-  justify-content: space-between;
+  justify-content: flex-end;
   align-items: center;
   padding: 16px 0;
   border-top: 1px solid var(--border);
-}
-.attendance-complete > span {
-  color: var(--muted);
-  font-size: 12px;
 }
 .attendance-all-marked {
   display: flex;
@@ -208,11 +205,6 @@
 }
 .attendance-all-marked h3 {
   font-size: 18px;
-}
-.attendance-all-marked p {
-  color: var(--muted);
-  font-size: 12px;
-  line-height: 1.8;
 }
 .attendance-edit-status {
   border: 0;
@@ -269,10 +261,6 @@
   .attendance-mark-actions .ant-btn {
     width: 50%;
     gap: 8px;
-  }
-  .attendance-complete > span {
-    flex: 1 1 170px;
-    line-height: 1.7;
   }
 }
 

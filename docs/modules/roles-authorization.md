@@ -29,13 +29,13 @@
 
 ### 角色页面状态
 
-前端以 `useRemoteList` 加载，查询草稿提交后才请求，列表每页 10 条。保存后刷新列表和当前会话；从角色跳转菜单授权可携带 `?role=<id>`。按钮的 `withinScope` 提示不能替代服务端检查。
+前端以 `useRemoteList` 加载，查询草稿提交后才请求，列表每页 10 条。保存后刷新列表和当前会话；从角色跳转菜单授权可携带 `?role=<id>`。按钮的 `withinScope` 状态不能替代服务端检查。自定义角色描述属于业务数据，保留编辑和展示；不展示内建角色的功能说明、表尾教程或字段规则段落。
 
 ### 授权草稿由页面拥有
 
 `AuthorizationPage` 分别保存服务器选中角色与 `selectedMenus` 草稿，通过去重、强制 `workspace` 和排序判断 dirty。切换角色遇到未保存草稿时先显示确认；dirty 时注册 `beforeunload`。这些保护不等于拦截所有应用内路由切换。
 
-角色查询仍为显式提交；查询结果不会覆盖正在编辑的授权草稿。`processedRoles` 只消费每份成功列表一次，避免保存/还原草稿后再套用旧列表。保存成功更新当前角色和草稿，再刷新角色列表和 SessionProvider。全选仅针对操作者可授予的目录。
+角色查询仍为显式提交；查询结果不会覆盖正在编辑的授权草稿。`processedRoles` 只消费每份成功列表一次，避免保存/还原草稿后再套用旧列表。保存成功更新当前角色和草稿，再刷新角色列表和 SessionProvider。全选仅针对操作者可授予的目录。菜单项仅展示名称、勾选状态和必要的“只读”或“超范围”状态，不展示功能介绍和服务端鉴权解释；未保存状态及丢弃确认保留。
 
 ## 数据与接口
 
@@ -66,7 +66,7 @@ Web 页面为 [AuthorizationPage](../../apps/web/src/pages/authorization/Authori
 | `GET /api/roles`           | `roles.read` 或 `accounts.manage`       | 可选 `search`           | `200 Role[]`，用于选择目标角色       |
 | `PUT /api/roles/:id/menus` | `roles.grant`，另检查目标和要授予的菜单 | `{ menuIds: MenuId[] }` | `200 Role`                           |
 
-`MenuDefinition` 包含 `id,label,path,description,group,permissions`；`group` 是“工作空间”或“系统管理”。菜单列表接口返回完整目录，当前用户可使用哪些菜单由 `SessionUser.menuIds` 决定。
+`MenuDefinition` 包含 `id,label,path,description,group,permissions,adminOnly?`；`label` 与 `description` 是翻译 key，`group` 是 `workspace` 或 `administration`。管理界面使用名称，描述字段不用于展示功能介绍。菜单列表接口返回完整目录，当前用户可使用哪些菜单由 `SessionUser.menuIds` 决定。
 
 随机点名菜单 `random-roll-call` 授予 `random-roll-call.use`，可独立使用其班级选择和精简名册读取；不授予班级编辑或出勤记录访问权限。
 
@@ -88,7 +88,7 @@ Web 页面为 [AuthorizationPage](../../apps/web/src/pages/authorization/Authori
 
 ### 扩展入口
 
-新增菜单须同步：共享 `menuIds` / `MENU_DEFINITIONS` 和权限联合类型、[Application](../../apps/web/src/App.tsx) 路由与 `ProtectedPage`、[menuIcons](../../apps/web/src/components/index.tsx)、授权页 `capabilityDescriptions`、后端接口权限校验、schema 的 `role_menus` CHECK、新版本迁移和 seed 的首次默认授权策略。
+新增菜单须同步：共享 `menuIds` / `MENU_DEFINITIONS` 和权限联合类型、[Application](../../apps/web/src/App.tsx) 路由与 `ProtectedRoute`、[menuIcons](../../apps/web/src/components/index.tsx)、三语菜单名称、后端接口权限校验、schema 的 `role_menus` CHECK、新版本迁移和 seed 的首次默认授权策略。
 
 新数据库基线通过首次 seed 为 teacher 授予随机点名等工具菜单；重复 seed 不恢复已撤销的教师权限。审计菜单仅内建系统管理员可见，不进入普通角色可授予集合，直接提交 audit 授权会被拒绝。授权算法与事务规则见 [后端授权](../backend/authorization.md)，表约束见 [数据库](../backend/database.md)。
 
@@ -113,7 +113,7 @@ Web 页面为 [AuthorizationPage](../../apps/web/src/pages/authorization/Authori
 
 ## 维护清单
 
-- 新菜单同步共享目录、接口权限、图标、路由、授权描述、数据库 CHECK、新迁移与首次 seed 策略。
+- 新菜单同步共享目录、接口权限、图标、路由、三语名称、数据库 CHECK、新迁移与首次 seed 策略。
 - 改角色/授权数据时保留内建角色规则、菜单全量替换与 workspace 强制存在，并同步账户角色选择器。
 - 草稿或请求生命周期变化同步真实消费者、授权浏览器测试和本页；权限模型变化同步[后端授权](../backend/authorization.md)。
 

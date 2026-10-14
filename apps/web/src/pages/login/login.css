@@ -33,7 +33,7 @@
   font-size: var(--font-size-small);
   letter-spacing: 3px;
 }
-.login-story h1 {
+.login-story h2 {
   position: relative;
   z-index: var(--layer-content);
   margin: 20px 0;
@@ -82,6 +82,13 @@
   height: 145px;
   border-radius: 30px;
 }
+.stone-front span {
+  font-family: 'Noto Serif SC', 'Songti SC', serif;
+  font-size: 21px;
+  letter-spacing: 8px;
+  color: var(--muted);
+  writing-mode: vertical-rl;
+}
 .login-form-panel {
   display: flex;
   flex-direction: column;
@@ -106,24 +113,10 @@
 .login-form-heading {
   margin-bottom: 30px;
 }
-.login-form-heading h2 {
-  margin-top: var(--space-md);
+.login-form-heading h1 {
   font-size: 28px;
   font-weight: 600;
   letter-spacing: 1px;
-}
-.login-form-heading p {
-  margin-top: 9px;
-  font-size: var(--font-size-small);
-  color: var(--muted);
-}
-.login-help {
-  padding-top: 22px;
-  margin-top: var(--space-xl);
-  border-top: 1px solid var(--border);
-  font-size: var(--font-size-small);
-  color: var(--muted);
-  line-height: 1.9;
 }
 .login-form-panel footer {
   margin-top: 40px;
@@ -206,7 +199,7 @@
   .login-form-wrap {
     padding: 30px 26px;
   }
-  .login-form-heading h2 {
+  .login-form-heading h1 {
     font-size: 26px;
   }
   .login-form-panel footer {

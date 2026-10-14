@@ -4,7 +4,7 @@
 
 ## 职责与边界
 
-`AppModal` 通过 Ant Design `Modal` 统一弹窗标题、说明、内容、关闭入口与忙碌时的关闭限制。父组件持有开关、业务草稿、保存锁、请求及错误；复杂的导入流程和点名更正继续留在业务组件。
+`AppModal` 通过 Ant Design `Modal` 统一弹窗标题、内容、关闭入口与忙碌时的关闭限制。父组件持有开关、业务草稿、保存锁、请求及错误；复杂的导入流程和点名更正继续留在业务组件。
 
 源码：[`components.tsx`](../../apps/web/src/components/index.tsx)。实际消费者：[`AppShell`](../../apps/web/src/layouts/AppLayout/AppShell.tsx) 的改密，Accounts/Roles/Authorization 的管理表单与确认框，[`ClassesPage`](../../apps/web/src/pages/classes/ClassesPage.tsx)、[`ClassStudents`](../../apps/web/src/pages/classes/components/ClassStudents.tsx)、[`StudentImportModal`](../../apps/web/src/pages/classes/components/StudentImportModal.tsx)、[`AttendanceSession`](../../apps/web/src/pages/attendance/components/AttendanceSession.tsx)。
 
@@ -15,10 +15,12 @@
 | `open`            | 必填 `boolean`                             | 受控显示状态                                       |
 | `onClose`         | 必填 `() => void`                          | 用户请求关闭时通知父级；父级应改变 open            |
 | `title`           | 必填 `string`                              | 可见标题，同时作为 dialog 的可访问名称             |
-| `description`     | 可选 `string`                              | 内容区顶部说明                                     |
+| `description`     | 可选 `string`                              | 仅用于当前对象的业务数据或必要的确认后果，不放导语 |
 | `busy`            | `boolean`，默认 `false`                    | 禁止组件提供的关闭操作，通常对应业务提交中         |
 | `portalContainer` | 可选 `Element`，默认挂载到 `document.body` | 指定弹层挂载容器；原生全屏内的确认框应传入全屏元素 |
 | `children`        | 必填 `ReactNode`                           | 表单、错误、取消与提交按钮等业务内容               |
+
+可选 `description` 仅承载当前操作对象或必要后果，不用于表单导语、教程和机制解释。正文仅放业务字段、必要状态和操作；删除、停用、重置或丢弃草稿的后果以简短句表达，遵守[界面文案强规范](../development/conventions.md#界面文案强规范)。
 
 组件使用居中、宽度 560px 的 Ant Design `Modal`，设置 `footer={null}` 与 `destroyOnHidden`，关闭后销毁弹窗内容；表单操作按钮由 children 提供，统一使用 `.app-modal`、公共浅色表面、低对比边线与柔和浮层阴影，保持表单和错误内容清晰。需要不同大小、复杂分栏或其他定位时，先判断是否应扩展公共能力，避免在业务 CSS 中随意改公共弹窗尺寸。
 

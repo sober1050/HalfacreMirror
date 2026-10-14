@@ -328,21 +328,19 @@ export function AttendanceSession({
                       <kbd>N</kbd>
                     </Button>
                   </div>
-                  <p className="attendance-shortcut-hint" role="status">
-                    {pending
-                      ? t('attendance:savingPleaseWait')
-                      : t('attendance:pressYNOrUseTheButtonsSavingAdvances')}
-                  </p>
+                  {pending && (
+                    <p className="attendance-saving" role="status">
+                      {t('attendance:savingPleaseWait')}
+                    </p>
+                  )}
                 </>
               ) : (
                 <div className="attendance-all-marked">
                   <CheckCheck size={32} aria-hidden="true" />
                   <h3>{t('attendance:everyoneHasBeenRecorded')}</h3>
-                  <p>{t('attendance:reviewTheRecordsBelowThenSelectCompleteAttendanceAbsence')}</p>
                 </div>
               )}
               <div className="attendance-complete">
-                <span>{t('attendance:eachRecordIsSavedAutomaticallyYouCanLeaveAnd')}</span>
                 <Button
                   disabled={pending || record.pendingCount > 0}
                   onClick={() => void complete()}
@@ -369,7 +367,6 @@ export function AttendanceSession({
                 />
               )
             }
-            footnote={t('attendance:selectARecordToCorrectAttendanceAbsenceReasonsCan')}
             dataSource={record.entries.slice((currentPage - 1) * 10, currentPage * 10)}
             emptyDescription={t('attendance:noStudentsInThisRecord')}
             columns={[
@@ -511,17 +508,13 @@ export function AttendanceSession({
                   rows={4}
                   maxLength={500}
                   placeholder={t('attendance:forExampleSickLeaveOrPersonalLeaveMayBe')}
-                  aria-describedby="attendance-reason-help"
                 />
-                <p id="attendance-reason-help" className="field-help">
-                  {t('attendance:upTo500CharactersYouCanAddDetailsAfter')}
-                </p>
               </div>
-            ) : (
+            ) : editing.absenceReason ? (
               <p className="field-help">
                 {t('attendance:changingToPresentClearsThePreviousAbsenceReason')}
               </p>
-            )}
+            ) : null}
             <div className="form-actions">
               <Button disabled={pending} onClick={closeEditor}>
                 {t('attendance:cancel')}

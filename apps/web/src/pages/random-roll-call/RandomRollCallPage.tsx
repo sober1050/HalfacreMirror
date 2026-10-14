@@ -60,29 +60,24 @@ function RandomSession({
     {
       id: 'unique',
       name: t('random-roll-call:noRepeats'),
-      description: t('random-roll-call:selectedStudentsAreExcludedRestartManuallyAfterEveryoneHas'),
     },
     {
       id: 'random',
       name: t('random-roll-call:fullyRandom'),
-      description: t('random-roll-call:eachDrawIncludesTheWholeClassTheSameStudent'),
     },
   ] as const;
   const themes = [
     {
       id: 'default',
       name: t('random-roll-call:defaultTheme'),
-      description: t('random-roll-call:roomForEveryVoice'),
     },
     {
       id: 'cosmos',
       name: t('random-roll-call:starCards'),
-      description: t('random-roll-call:letTheStarsChoose'),
     },
     {
       id: 'apple',
       name: t('random-roll-call:whoIsNext'),
-      description: t('random-roll-call:catchTheLuckyApple'),
     },
   ] as const;
 
@@ -397,10 +392,7 @@ function RandomSession({
                     onClick={() => void change((current) => ({ ...current, theme: theme.id }))}
                   >
                     <span className={`random-theme-swatch ${theme.id}`} aria-hidden="true" />
-                    <span>
-                      {theme.name}
-                      <small>{theme.description}</small>
-                    </span>
+                    <span>{theme.name}</span>
                   </Button>
                 ))}
               </div>
@@ -430,7 +422,6 @@ function RandomSession({
                     ? t('random-roll-call:remainingStudents', { v0: eligible.length })
                     : t('random-roll-call:eachDrawIncludesStudents', { count: students.length })}
                 </strong>
-                <p>{modes.find((mode) => mode.id === state.mode)?.description}</p>
               </div>
               <Button
                 type="primary"
@@ -506,9 +497,6 @@ function RandomSession({
                 </li>
               )}
             </ul>
-            <p className="random-called-note">
-              {t('random-roll-call:mostRecentlySelectedFirstRepeatedSelectionsAreCountedTogether')}
-            </p>
           </aside>
         </div>
         <AppModal
@@ -561,7 +549,6 @@ function RandomSession({
             />
           )
         }
-        footnote={t('random-roll-call:historyIsStoredOnlyInThisBrowserAndSurvives')}
         rowKey="drawId"
         dataSource={history.slice((currentPage - 1) * 10, currentPage * 10)}
         emptyDescription={t('random-roll-call:noHistoryYetWhoWillBeNext')}
@@ -605,8 +592,7 @@ function ClassSession({ accountId, classroom }: { accountId: string; classroom: 
   const roster = useRemoteList<RandomRollCallStudent>(randomStudentsPath(classroom.id));
   return (
     <div className="random-session">
-      <div className="random-roster-note">
-        <span>{t('random-roll-call:usesTheCurrentClassRosterChangingModeOrTheme')}</span>
+      <div className="random-roster-actions">
         <Button
           type="text"
           size="small"
@@ -648,18 +634,6 @@ export function RandomRollCallPage() {
   const selected = classes.items.find((item) => item.id === selectedId);
   return (
     <div className="random-page">
-      <div className="random-intro">
-        <div className="random-intro-icon">
-          <Shuffle size={23} />
-        </div>
-        <div>
-          <h2>{t('random-roll-call:aLittleSurpriseForTheNextVoice')}</h2>
-          <p>{t('random-roll-call:chooseAClassAndGiveEveryStudentAChance')}</p>
-        </div>
-        <span className="random-local-badge">
-          {t('random-roll-call:storedLocallyRestartManually')}
-        </span>
-      </div>
       <div className="random-class-select surface">
         <GraduationCap size={22} aria-hidden="true" />
         <Select
@@ -673,11 +647,7 @@ export function RandomRollCallPage() {
             label: classroom.name,
           }))}
         />
-        <span>
-          {selected
-            ? t('common:studentsCount', { count: selected.studentCount })
-            : t('random-roll-call:separateHistoryForEachClass')}
-        </span>
+        {selected && <span>{t('common:studentsCount', { count: selected.studentCount })}</span>}
         <Button
           type="text"
           size="small"

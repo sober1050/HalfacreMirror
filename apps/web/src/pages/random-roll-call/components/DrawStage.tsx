@@ -21,17 +21,16 @@ function StudentName({ student }: { student: StageStudent }) {
   return (
     <>
       <strong className="draw-student-name">{student.name}</strong>
-      <span className="draw-student-number">
-        {student.studentNumber
-          ? t('random-roll-call:studentNumber', { v0: student.studentNumber })
-          : t('random-roll-call:thisMomentIsYours')}
-      </span>
+      {student.studentNumber && (
+        <span className="draw-student-number">
+          {t('random-roll-call:studentNumber', { v0: student.studentNumber })}
+        </span>
+      )}
     </>
   );
 }
 
 function CardEmblem() {
-  useTranslation();
   return (
     <svg viewBox="0 0 100 120" fill="none" aria-hidden="true">
       <path d="m50 9 30 51-30 51L20 60 50 9Z" stroke="currentColor" />
@@ -62,13 +61,6 @@ function DefaultScene({
         <span className="draw-default-symbol">
           <Sparkles size={28} strokeWidth={1.4} />
         </span>
-        <p className="draw-scene-eyebrow">
-          {drawing
-            ? t('random-roll-call:aLittleAnticipationAboutToUnfold')
-            : student
-              ? t('random-roll-call:thisTimeItIsYou')
-              : t('random-roll-call:everyVoiceDeservesToBeHeard')}
-        </p>
         {drawing ? (
           <div className="draw-name-window">
             <div className="draw-name-reel">
@@ -82,24 +74,13 @@ function DefaultScene({
           <div className="draw-result" key={student.id}>
             <StudentName student={student} />
           </div>
-        ) : (
-          <div className="draw-default-welcome">
-            <strong>{t('random-roll-call:whoWillBeNext')}</strong>
-            <span>{t('random-roll-call:whenYouAreReadyLetChanceChooseAStudent')}</span>
-          </div>
-        )}
-      </div>
-      <div className="draw-default-bottom">
-        <i />
-        <span>{t('random-roll-call:aLittleMoreAnticipationInClass')}</span>
-        <i />
+        ) : null}
       </div>
     </div>
   );
 }
 
 function CosmosScene({ drawing, student }: { drawing: boolean; student: StageStudent | null }) {
-  useTranslation();
   return (
     <div className="draw-cosmos-scene">
       <div className="draw-cosmos-nebula" />
@@ -137,28 +118,18 @@ function CosmosScene({ drawing, student }: { drawing: boolean; student: StageStu
           <div className="draw-cosmos-card-back">
             <span>✦</span>
             <CardEmblem />
-            <small>{t('random-roll-call:anAnswerHiddenAmongTheStars')}</small>
           </div>
           <div className="draw-cosmos-card-front">
             <span className="draw-cosmos-card-star">✦</span>
             {!drawing && student && <StudentName student={student} />}
-            <small>{t('random-roll-call:youAreARayOfStarlightToday')}</small>
           </div>
         </div>
       </div>
-      <p className="draw-cosmos-caption">
-        {drawing
-          ? t('random-roll-call:theStarsAreMovingBringingTheAnswerCloser')
-          : student
-            ? t('random-roll-call:amongTheStarsItIsYou')
-            : t('random-roll-call:twelveStarCardsAwaitAWonderfulEncounter')}
-      </p>
     </div>
   );
 }
 
 function Apple() {
-  useTranslation();
   return (
     <svg viewBox="0 0 80 88" fill="none" aria-hidden="true">
       <path d="M40 24c-4-9 0-16 7-19" stroke="#76513b" strokeWidth="5" strokeLinecap="round" />
@@ -174,7 +145,6 @@ function Apple() {
 }
 
 function Classmate({ index }: { index: number }) {
-  useTranslation();
   return (
     <svg viewBox="0 0 72 94" fill="none" aria-hidden="true">
       <path d="M12 94V78c0-14 10-24 24-24s24 10 24 24v16" fill="currentColor" />
@@ -229,22 +199,13 @@ function AppleScene({
         <i />
       </div>
       <div className="draw-apple-heading">
-        <p className="draw-scene-eyebrow">
-          {drawing
-            ? t('random-roll-call:theAppleIsFlyingWhereWillItLand')
-            : student
-              ? t('random-roll-call:dingALittleLuckHasLandedOnYou')
-              : t('random-roll-call:oneAppleOneLittleSurprise')}
-        </p>
         {!drawing && student ? (
           <div className="draw-result">
             <StudentName student={student} />
           </div>
-        ) : (
-          <strong>
-            {drawing ? t('random-roll-call:whoIsNext2') : t('random-roll-call:whoIsNext3')}
-          </strong>
-        )}
+        ) : drawing ? (
+          <strong>{t('random-roll-call:selectingAStudent')}</strong>
+        ) : null}
       </div>
       <div className="draw-apple-crowd">
         {Array.from({ length: seats }, (_, index) => (
@@ -268,13 +229,6 @@ function AppleScene({
       <div className="draw-flying-apple">
         <Apple />
       </div>
-      <p className="draw-apple-caption">
-        {drawing
-          ? t('random-roll-call:catchThisLittleClassroomSurprise')
-          : student
-            ? t('random-roll-call:yourTurnLetUsHearYourThoughts')
-            : t('random-roll-call:everyoneIsReadyTossTheFirstApple')}
-      </p>
     </div>
   );
 }

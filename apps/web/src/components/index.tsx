@@ -33,10 +33,7 @@ export function Brand({ compact = false }: { compact?: boolean }) {
   return (
     <div className={`brand ${compact ? 'brand-compact' : ''}`}>
       <img src="/favicon.svg" width={42} height={42} alt="" />
-      <div>
-        <strong>{t('common:brand')}</strong>
-        <span>HALFACRE MIRROR</span>
-      </div>
+      <strong>{t('common:brand')}</strong>
     </div>
   );
 }
@@ -67,7 +64,7 @@ export function LoadingPage() {
   return (
     <div className="loading-page" role="status" aria-label={t('common:loading')}>
       <Spin size="large" />
-      <p>{t('common:openingYourWorkspace')}</p>
+      <p>{t('common:loading')}</p>
     </div>
   );
 }

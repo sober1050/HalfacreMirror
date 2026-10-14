@@ -15,11 +15,11 @@
 | `Brand`     | `{ compact?: boolean }`，默认 `false` | `LoginPage`、`Application` 的连接失败页、`AppShell` |
 | `menuIcons` | `Record<MenuId, ReactNode>`           | `AppShell`、`WorkspacePage`、`AuthorizationPage`    |
 
-`Brand` 默认渲染 `/favicon.svg`、当前语言资源中的产品名和英文品牌名。`compact` 只切换 `.brand-compact` 样式，不改变文字或图片。图片 `alt=""`，旁边已有产品文字。组件本身不是链接；消费者按场景提供链接和可访问名称。
+`Brand` 默认渲染 `/favicon.svg` 和当前语言的单行产品名：简中为“半亩方塘”、英文为“Halfacre Mirror”、日文为“半畝方塘”。品牌随语言选择即时更新，组件本身不保留固定英文副标题或宣传语。登录页左侧另行维护的品牌主文案、短句、底部诗句和装饰卡片文字属于明确允许的品牌展示，并覆盖三语；它们不进入公共 `Brand`。`compact` 只切换 `.brand-compact` 样式，不改变文字或图片。图片 `alt=""`，旁边已有产品文字。组件本身不是链接；消费者按场景提供链接和可访问名称。
 
 ## 使用示例
 
-[AppShell](../../apps/web/src/layouts/AppLayout/AppShell.tsx)将共享菜单目录、menuIcons 与当前语言组合成导航项；[WorkspacePage](../../apps/web/src/pages/workspace/WorkspacePage.tsx)使用同一机器目录呈现功能入口。新增菜单先更新契约、图标、路由和服务端访问规则，再添加三语标题及说明。审计入口额外要求内建管理员，不能仅授予普通菜单。此处引用真实消费者，不提供独立执行示例。
+[AppShell](../../apps/web/src/layouts/AppLayout/AppShell.tsx)将共享菜单目录、menuIcons 与当前语言组合成导航项；[WorkspacePage](../../apps/web/src/pages/workspace/WorkspacePage.tsx)使用同一机器目录呈现功能入口。新增菜单先更新契约、图标、路由和服务端访问规则，再添加三语菜单标题；功能解释保留在模块文档。审计入口额外要求内建管理员，不能仅授予普通菜单。此处引用真实消费者，不提供独立执行示例。
 
 ## 状态与副作用
 
@@ -47,6 +47,6 @@ PLAYWRIGHT_CHANNEL=chrome pnpm exec playwright test tests/browser/workspace.spec
 
 ## 维护清单
 
-修改品牌时检查登录桌面/移动视图、侧栏和连接失败页，防止紧凑模式文字溢出。修改菜单时检查共享定义、图标映射、路由、授权说明和服务端权限；完成 Web 类型检查并验证导航及工作台入口。只需要单个业务图标时可直接从 lucide-react 引入，不必把非菜单图标塞入 `menuIcons`。
+修改品牌时检查登录桌面/移动视图、侧栏和连接失败页，分别切换简中、英文和日文，核对产品名、文档标题与导航；防止紧凑模式文字溢出。修改菜单时检查共享定义、图标映射、路由、授权说明和服务端权限；完成 Web 类型检查并验证导航及工作台入口。只需要单个业务图标时可直接从 lucide-react 引入，不必把非菜单图标塞入 `menuIcons`。
 
 修改公共视觉后同步核对[组件目录](README.md)与受影响消费者，不把业务图标误登记为新的菜单权限。

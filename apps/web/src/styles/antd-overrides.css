@@ -219,8 +219,7 @@
   .table-scroll {
     padding-inline: var(--space-lg);
   }
-  .table-pagination,
-  .table-footnote {
+  .table-pagination {
     padding: var(--space-lg);
   }
 }

@@ -93,12 +93,8 @@ export function ChangePassword({ open, onClose }: { open: boolean; onClose: () =
             minLength={12}
             maxLength={128}
             disabled={pending}
-            placeholder={t('navigation:atLeast12CharactersALongPassphraseIsRecommended')}
-            aria-describedby="new-password-description"
+            placeholder={t('navigation:passwordLength')}
           />
-          <p className="field-description" id="new-password-description">
-            {t('navigation:enterAPasswordWith12128Characters')}
-          </p>
         </div>
         <div className="form-field">
           <label htmlFor="confirm-password">{t('navigation:confirmNewPassword')}</label>

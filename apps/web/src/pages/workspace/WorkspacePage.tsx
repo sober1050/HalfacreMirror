@@ -22,7 +22,6 @@ export function WorkspacePage() {
       <div className="section-heading">
         <div>
           <h2>{t('workspace:quickAccess')}</h2>
-          <p>{t('workspace:aCalmerTeachingDay')}</p>
         </div>
         <Tag className="entry-count">
           {t('workspace:availableFeatures', { v0: entries.length })}
@@ -38,7 +37,6 @@ export function WorkspacePage() {
                   <span className="shortcut-index">{String(index + 1).padStart(2, '0')}</span>
                 </div>
                 <h3>{t(menu.label)}</h3>
-                <p>{t(menu.description)}</p>
                 <span className="shortcut-link">
                   {t('workspace:openFeature')}
                   <ArrowRight size={15} aria-hidden="true" />
@@ -51,8 +49,7 @@ export function WorkspacePage() {
         <Card className="surface empty-shortcuts">
           <Compass size={36} aria-hidden="true" />
           <div>
-            <h3>{t('workspace:yourWorkspaceIsReady')}</h3>
-            <p>{t('workspace:yourRoleHasNoManagementFeaturesYetAskYour')}</p>
+            <h3>{t('workspace:noAvailableFeatures')}</h3>
           </div>
         </Card>
       )}
@@ -87,31 +84,6 @@ export function WorkspacePage() {
             <strong>
               {t('workspace:items', { v0: new Set(['workspace', ...user.menuIds]).size })}
             </strong>
-          </div>
-          <p className="subtle-note">{t('workspace:toChangeYourPasswordOpenTheAccountMenuAt')}</p>
-        </Card>
-        <Card className="surface getting-started">
-          <div className="panel-heading">
-            <h2>{t('workspace:startHere')}</h2>
-            <Tag>{t('workspace:aUsefulTip')}</Tag>
-          </div>
-          <div className="guide-item">
-            <span>01</span>
-            <div>
-              <h3>{t('workspace:clearRolesOrganizedWork')}</h3>
-              <p>
-                {t(
-                  'workspace:accountsReceiveMenuPermissionsThroughRolesAdministratorsConfigureAccess',
-                )}
-              </p>
-            </div>
-          </div>
-          <div className="guide-item">
-            <span>02</span>
-            <div>
-              <h3>{t('workspace:toolsForRealTeachingNeeds')}</h3>
-              <p>{t('workspace:createYourClassesAndRecordStudentNamesNumbersAnd')}</p>
-            </div>
           </div>
         </Card>
       </div>

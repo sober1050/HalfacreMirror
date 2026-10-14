@@ -8,7 +8,7 @@ import { type AppError } from '../../../common/errors';
 import { useEffect, useRef, useState } from 'react';
 import { App, Button, Input, Spin, Table } from 'antd';
 import { Download, FileSpreadsheet, List, Upload } from 'lucide-react';
-import { MAX_STUDENT_IMPORT_ROWS, type Classroom } from '@halfacre/contracts';
+import type { Classroom } from '@halfacre/contracts';
 import { normalizeError } from '../../../api/client';
 import { AppModal, ErrorNotice } from '../../../components/index';
 import { MAX_WORKBOOK_BYTES, previewNames, type ImportPreview } from '../transfer/import-preview';
@@ -119,15 +119,7 @@ export function StudentImportModal({
   }
 
   return (
-    <AppModal
-      open
-      title={t('classes:importStudents')}
-      onClose={onClose}
-      busy={pending}
-      description={t('classes:importIntoNewStudentsAreAppendedIncludingDuplicateNames', {
-        v0: classroom.name,
-      })}
-    >
+    <AppModal open title={t('classes:importStudents')} onClose={onClose} busy={pending}>
       <div className="student-import-methods" role="group" aria-label={t('classes:importMethod')}>
         <Button
           type={mode === 'excel' ? 'primary' : 'default'}
@@ -159,11 +151,6 @@ export function StudentImportModal({
               onChange={(event) => void readFile(event.target.files?.[0])}
             />
           </label>
-          <p>
-            {t('classes:readsTheFirstWorksheetNameIsRequiredStudentNumber', {
-              v0: MAX_STUDENT_IMPORT_ROWS,
-            })}
-          </p>
           <Button
             size="small"
             type="text"
@@ -191,13 +178,7 @@ export function StudentImportModal({
             rows={7}
             maxLength={120_000}
             placeholder={t('classes:alexMorganSam')}
-            aria-describedby="student-import-names-description"
           />
-          <p className="field-description" id="student-import-names-description">
-            {t('classes:blankLinesAndSurroundingSpacesAreIgnoredNumbersAnd', {
-              v0: MAX_STUDENT_IMPORT_ROWS,
-            })}
-          </p>
         </div>
       )}
       {reading && (

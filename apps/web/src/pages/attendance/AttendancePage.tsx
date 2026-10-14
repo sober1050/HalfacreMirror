@@ -87,7 +87,6 @@ function AttendanceHistory({
           />
         )
       }
-      footnote={t('attendance:recordsPreserveTheClassAndStudentDetailsFromThe')}
       dataSource={records.items.slice((currentPage - 1) * pageSize, currentPage * pageSize)}
       emptyDescription={
         records.loading
@@ -279,9 +278,6 @@ export function AttendancePage() {
             <EmptyState description={t('attendance:noClassesYetCreateAClassAndAddStudents')} />
           )}
         </nav>
-        <p className="class-privacy-note">
-          {t('attendance:attendanceRecordsArePrivateToThisAccount')}
-        </p>
       </aside>
       <section
         className="class-detail attendance-detail"
@@ -302,13 +298,7 @@ export function AttendancePage() {
               </div>
               <div>
                 <h2>{selected?.name ?? t('attendance:startAttendanceWithAClass')}</h2>
-                <p>
-                  {selected
-                    ? t('attendance:studentsAnExistingSessionWillResume', {
-                        v0: selected.studentCount,
-                      })
-                    : t('attendance:chooseAClassOnTheLeftPressYFor')}
-                </p>
+                {selected && <p>{t('common:studentsCount', { count: selected.studentCount })}</p>}
               </div>
               {selected && (
                 <Button

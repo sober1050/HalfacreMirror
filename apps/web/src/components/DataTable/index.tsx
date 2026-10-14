@@ -178,7 +178,6 @@ export function DataTable<T extends object>({
   error,
   onRetry,
   pagination,
-  footnote,
   columns,
   dataSource,
   rowKey = 'id',
@@ -191,7 +190,6 @@ export function DataTable<T extends object>({
   error?: AppError | null;
   onRetry?: () => void;
   pagination?: ReactNode;
-  footnote?: ReactNode;
   columns: TableProps<T>['columns'];
   dataSource: T[];
   rowKey?: TableProps<T>['rowKey'];
@@ -234,7 +232,6 @@ export function DataTable<T extends object>({
         />
       </div>
       {pagination && <div className="table-pagination">{pagination}</div>}
-      {footnote && <div className="table-footnote">{footnote}</div>}
     </section>
   );
 }

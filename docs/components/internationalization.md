@@ -8,23 +8,25 @@
 
 ## 公开接口
 
-| 接口                                       | 输入、默认值与结果                                                       |
-| ------------------------------------------ | ------------------------------------------------------------------------ |
-| `locales` / `Locale`                       | 支持语言列表及联合类型                                                   |
-| `LANGUAGE_KEY`                             | 当前浏览器语言偏好的 localStorage key                                    |
-| `resolveLocale(saved, languages)`          | 保存的有效选择优先，其次浏览器支持语言，最终回退 zh-CN                   |
-| `i18n` / `t(key, params?)`                 | 已初始化实例及纯翻译函数；React 消费者须订阅 useTranslation 才能即时更新 |
-| `LanguageSelector({ popupContainer? })`    | 语言 Select；可指定弹层容器，全屏消费者传舞台元素                        |
-| `useDocumentLanguage()`                    | 同步 html.lang 和页面标题，入口调用一次                                  |
-| `LocalizedText({ id, params? })`           | 按完整 key 和参数渲染订阅语言的 React 内容                               |
-| `localizedMessage(id, params?)`            | 返回 LocalizedText，供 Ant Design message 的可见内容即时换语             |
-| `roleName(role)` / `roleDescription(role)` | 内建角色按 builtIn/code 翻译名称或说明，自定义内容保持原文               |
+| 接口                                    | 输入、默认值与结果                                                       |
+| --------------------------------------- | ------------------------------------------------------------------------ |
+| `locales` / `Locale`                    | 支持语言列表及联合类型                                                   |
+| `LANGUAGE_KEY`                          | 当前浏览器语言偏好的 localStorage key                                    |
+| `resolveLocale(saved, languages)`       | 保存的有效选择优先，其次浏览器支持语言，最终回退 zh-CN                   |
+| `i18n` / `t(key, params?)`              | 已初始化实例及纯翻译函数；React 消费者须订阅 useTranslation 才能即时更新 |
+| `LanguageSelector({ popupContainer? })` | 语言 Select；可指定弹层容器，全屏消费者传舞台元素                        |
+| `useDocumentLanguage()`                 | 同步 html.lang 和页面标题，入口调用一次                                  |
+| `LocalizedText({ id, params? })`        | 按完整 key 和参数渲染订阅语言的 React 内容                               |
+| `localizedMessage(id, params?)`         | 返回 LocalizedText，供 Ant Design message 的可见内容即时换语             |
+| `roleName(role)`                        | 内建角色按 builtIn/code 翻译名称，自定义名称和描述保持原文               |
 
 动态消息实现见[LocalizedText](../../apps/web/src/components/LocalizedText.tsx)，角色显示见[roles](../../apps/web/src/common/roles.ts)。资源按命名空间组织在各语言 messages.json 中：[中文](../../apps/web/src/locales/zh-CN/messages.json)、[英文](../../apps/web/src/locales/en-US/messages.json)、[日文](../../apps/web/src/locales/ja-JP/messages.json)。
 
 ## 使用示例
 
-[LoginPage](../../apps/web/src/pages/login/LoginPage.tsx)使用完整句子 key，提供登录前语言选择；[ClassStudents](../../apps/web/src/pages/classes/components/ClassStudents.tsx)组合表单、机器错误及成功消息。[main](../../apps/web/src/main.tsx)将语言映射为 Ant Design locale，同时安装 document 同步 Hook。此处引用真实消费者，不提供未经执行的独立示例。
+[LoginPage](../../apps/web/src/pages/login/LoginPage.tsx)使用系统文案 key，提供登录前语言选择；[ClassStudents](../../apps/web/src/pages/classes/components/ClassStudents.tsx)组合表单、机器错误及成功消息。[main](../../apps/web/src/main.tsx)将语言映射为 Ant Design locale，同时安装 document 同步 Hook。此处引用真实消费者，不提供未经执行的独立示例。
+
+品牌通过 `common:brand` 显示当前语言的单行名称；内建角色名称参与翻译，系统功能说明不在界面展示。文案范围遵守[界面文案强规范](../development/conventions.md#界面文案强规范)，翻译资源不作为恢复历史介绍文案的依据。
 
 计数句使用 `count` 和语言对应复数 key，不能把翻译片段拼为句子。需要保持可见期间换语的 toast 使用 localizedMessage，不能在发送时固化字符串。
 

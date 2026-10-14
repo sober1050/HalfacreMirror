@@ -300,7 +300,6 @@ export function ClassStudents({
         open={editing !== null}
         onClose={() => setEditing(null)}
         busy={pending}
-        description={t('classes:classOnlyTheNameIsRequired', { v0: classroom.name })}
       >
         {formError && <ErrorNotice message={formError} />}
         <form className="form-grid" onSubmit={(event) => void save(event)}>

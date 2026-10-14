@@ -12,7 +12,7 @@
 
 ### 职责、入口与数据归属
 
-[AttendancePage](../../apps/web/src/pages/attendance/AttendancePage.tsx) 管理班级选择、开始请求和历史列表；[AttendanceSession](../../apps/web/src/pages/attendance/components/AttendanceSession.tsx) 管理本次点名、快捷键、原因编辑与完成操作。同文件导出的 `attendanceTime` 用浏览器的 `Intl.DateTimeFormat('zh-CN')` 格式化时间，格式化不改变数据库时间，时区取浏览器环境。
+[AttendancePage](../../apps/web/src/pages/attendance/AttendancePage.tsx) 管理班级选择、开始请求和历史列表；[AttendanceSession](../../apps/web/src/pages/attendance/components/AttendanceSession.tsx) 管理本次点名、快捷键、原因编辑与完成操作。时间使用[公共 formatter](../components/date-time.md)按当前语言和浏览器时区展示，不改变数据库时间。
 
 服务端路由位于 [路由入口](../../apps/api/src/modules/attendance/module.ts)，事务内业务操作位于 [点名仓储](../../apps/api/src/modules/attendance/repositories/repository.ts)，共享接口位于 [contracts](../../packages/contracts/src/index.ts)。`attendance_sessions.owner_id` 独立持有当前账户归属；删除原班级后仍能查询历史。管理员没有跨账户特例。
 
@@ -46,6 +46,8 @@
 写操作重新检查当前账户和权限；条目查询同时限定 recordId、entryId 和 owner 对应的点名集合。事务/安全锁规则见 [后端授权](../backend/authorization.md)。此外使用 [通用认证与输入错误](../backend/runtime.md#错误与响应)。
 
 ### Web 状态和快捷键
+
+页面保留班级/学生数据、出勤状态、操作、保存中反馈与校验错误，不展示数据隔离及历史快照的机制说明、自动保存或纠错教程。Y/N 快捷键直接标在对应按钮上。缺勤原因保留为业务字段；已有原因将被清空时才显示必要后果提示。
 
 页面用 URL `?class=<id>&record=<id>` 保存选择，`AttendanceSession` 按 recordId 重新挂载；上层页面按当前账户 ID 挂载。开始请求的 UUID 在该页面实例中按班级暂存，失败重试复用；成功后移除。若返回时页面 URL 已变化或实例已卸载，不进行迟到导航。
 

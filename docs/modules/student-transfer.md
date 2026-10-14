@@ -29,6 +29,8 @@
 
 ### 业务组件与服务端写入
 
+导入界面保留方式选择、模板下载、文件/姓名输入、预览与确认操作，以及总数、被忽略列和预览范围等当前任务状态；不显示教学步骤、表头介绍、规则段落或弹窗导语。完整格式与限额在本文维护，校验失败仍在界面明确反馈。
+
 `StudentImportModal({ classroom, onClose, onImported })` 的 `classroom` 为完整 `Classroom`，`onClose(): void` 由父组件关闭弹窗，`onImported(): Promise<void>` 用于刷新名册与班级人数。组件自身管理 `excel` / `names` 模式、预览、错误、读取、模板下载及提交状态。切换模式、更换文件或卸载会取消已有处理；提交期间禁用操作及关闭，避免重复点击。
 
 插入顺序由[学生排序迁移](../../apps/api/migrations/0002_business.sql)及服务端 `sortOrder` 排序维持；内部序号不出现在 `Student` 响应。成功后弹窗关闭，`ClassStudents` 清空搜索、回到第一页并刷新班级人数。

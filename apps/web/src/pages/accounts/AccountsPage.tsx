@@ -8,7 +8,7 @@ import { useTranslation } from 'react-i18next';
 import { type AppError, validationError } from '../../common/errors';
 import { useRef, useEffect, useState, type FormEvent } from 'react';
 import { App, Avatar, Button, Checkbox, Input, Select, Tag } from 'antd';
-import { KeyRound, Pencil, Plus, Users } from 'lucide-react';
+import { KeyRound, Pencil, Plus } from 'lucide-react';
 import {
   createAccountSchema,
   resetPasswordSchema,
@@ -250,12 +250,6 @@ export function AccountsPage() {
             />
           )
         }
-        footnote={
-          <>
-            <Users size={16} />
-            {t('accounts:administratorsCreateAccountsDisablingAnAccountImmediatelyEndsIts')}
-          </>
-        }
         dataSource={visibleAccounts}
         emptyDescription={
           loading
@@ -366,39 +360,27 @@ export function AccountsPage() {
           setValues(emptyAccount);
         }}
         busy={pending}
-        description={
-          editing === 'new'
-            ? t('accounts:enterAccountDetailsAndAssignRolesToProvideAccess')
-            : t('accounts:usernameUsernamesCannotBeChangedAfterCreation', {
-                v0: editing?.username ?? '',
-              })
-        }
       >
         {formError && <ErrorNotice message={formError} />}
         <form className="form-grid" onSubmit={(event) => void save(event)}>
-          {editing === 'new' && (
-            <div className="form-field">
-              <label htmlFor="account-username">{t('accounts:username')}</label>
-              <Input
-                id="account-username"
-                name="username"
-                required
-                disabled={pending}
-                value={values.username}
-                onChange={(event) =>
-                  setValues((current) => ({ ...current, username: event.target.value }))
-                }
-                autoComplete="off"
-                placeholder={t('accounts:forExampleZhangLaoshi')}
-                minLength={3}
-                maxLength={40}
-                aria-describedby="account-username-description"
-              />
-              <p className="field-description" id="account-username-description">
-                {t('accounts:340CharactersLettersNumbersDotsUnderscoresAndHyphens')}
-              </p>
-            </div>
-          )}
+          <div className="form-field">
+            <label htmlFor="account-username">{t('accounts:username')}</label>
+            <Input
+              id="account-username"
+              name="username"
+              required
+              readOnly={editing !== 'new'}
+              disabled={pending}
+              value={values.username}
+              onChange={(event) =>
+                setValues((current) => ({ ...current, username: event.target.value }))
+              }
+              autoComplete="off"
+              placeholder={t('accounts:forExampleZhangLaoshi')}
+              minLength={3}
+              maxLength={40}
+            />
+          </div>
           <div className="form-field">
             <label htmlFor="account-display-name">{t('accounts:name')}</label>
             <Input
@@ -427,14 +409,10 @@ export function AccountsPage() {
                   setValues((current) => ({ ...current, password: event.target.value }))
                 }
                 autoComplete="new-password"
-                placeholder={t('accounts:atLeast12CharactersALongPassphraseIsRecommended')}
+                placeholder={t('accounts:atLeast12Characters')}
                 minLength={12}
                 maxLength={128}
-                aria-describedby="account-password-description"
               />
-              <p className="field-description" id="account-password-description">
-                {t('accounts:shareItSecurelyWithTheAccountHolderAndAsk')}
-              </p>
             </div>
           )}
           <fieldset className="role-checkboxes">
@@ -459,11 +437,6 @@ export function AccountsPage() {
               ))}
             </div>
             {!assignable.length && <p className="muted">{t('accounts:noAssignableRoles')}</p>}
-            <p className="subtle-note">
-              {user?.isAdmin
-                ? t('accounts:multipleRolesCombineTheirMenuAccessRolesCanAlso')
-                : t('accounts:youCanOnlyAssignRolesWithinYourOwnMenu')}
-            </p>
           </fieldset>
           {editing !== 'new' && (
             <div className="form-field">
@@ -556,7 +529,7 @@ export function AccountsPage() {
         description={
           statusTarget?.status === 'active'
             ? t('accounts:theAccountWillBeSignedOutAndCannotSign')
-            : t('accounts:theAccountCanSignInUsingItsExistingPassword')
+            : undefined
         }
       >
         {formError && <ErrorNotice message={formError} />}

@@ -7,8 +7,6 @@ export function SidebarFooter() {
   useTranslation();
   return (
     <footer className="sidebar-bottom" aria-label={t('navigation:aboutAndCopyright')}>
-      <strong>{t('navigation:halfacreMirrorTeacherToolbox')}</strong>
-      <p>{t('navigation:rediscoverTheJoyOfTeaching')}</p>
       <Copyright />
     </footer>
   );

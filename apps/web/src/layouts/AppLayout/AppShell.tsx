@@ -64,7 +64,6 @@ export function AppShell() {
       >
         <Brand compact />
       </Link>
-      <div className="sidebar-caption">{t('navigation:teacherToolbox')}</div>
       <nav aria-label={t('navigation:mainNavigation')} className="main-nav">
         <Menu mode="inline" selectedKeys={current ? [current.id] : []} items={items} />
       </nav>

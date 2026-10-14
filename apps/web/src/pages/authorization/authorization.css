@@ -120,12 +120,6 @@
   color: var(--muted);
   font-weight: 400;
 }
-.menu-option p {
-  margin: 7px 0 0 var(--space-xl);
-  font-size: var(--font-size-small);
-  color: var(--muted);
-  line-height: 1.8;
-}
 .menu-option.out-of-scope {
   opacity: 0.7;
 }

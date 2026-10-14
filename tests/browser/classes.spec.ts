@@ -140,7 +140,7 @@ test('左侧班级、学生增删改查、持久化与移动端布局', async ({
   await classList(page)
     .getByRole('button', { name: `${second} 0 人`, exact: true })
     .click();
-  await expect(page.getByRole('table').getByText('暂无学生，点击「添加学生」开始')).toBeVisible();
+  await expect(page.getByRole('table').getByText('暂无学生')).toBeVisible();
   await expect(page.getByRole('table').getByText('只填姓名', { exact: true })).toHaveCount(0);
   await classList(page)
     .getByRole('button', { name: `${renamed} 2 人`, exact: true })

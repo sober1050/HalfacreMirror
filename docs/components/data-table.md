@@ -25,7 +25,8 @@
 | `error`            | 可选 `AppError \| null`                | 在表格上方显示 `ErrorNotice`                     |
 | `onRetry`          | 可选 `() => void`                      | 交给 `ErrorNotice.retry`，调用者处理重新请求     |
 | `pagination`       | 可选 `ReactNode`                       | 值为真时显示公共分页区                           |
-| `footnote`         | 可选 `ReactNode`                       | 表格后的辅助说明                                 |
+
+表格不提供辅助说明页脚；字段、数量、时间与时区等数据应放在对应列或工具栏中。完整查询或权限规则维护在模块文档。
 
 `DataTable<T>` 直接组合 Ant Design `Table`，不再接受表头和行的 `children`。内置分页关闭，列表查询、页码与切片由页面维护。表格使用原生 table 语义；浏览器测试使用 `getByRole('table', { name: label })` 定位，不使用 grid。它不提供服务端分页协议，也不自行持有选中行或批量操作状态。
 

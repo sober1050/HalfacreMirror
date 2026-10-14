@@ -6,7 +6,7 @@
 
 ### 职责与状态归属
 
-[WorkspacePage](../../apps/web/src/pages/workspace/WorkspacePage.tsx) 展示当前账户、角色和可访问入口。它从 [useSession](../../apps/web/src/stores/session.tsx) 读取 `SessionUser`，从 [MENU_DEFINITIONS](../../packages/contracts/src/index.ts) 读取入口文案和路径，不持有独立服务器数据或数据库表。
+[WorkspacePage](../../apps/web/src/pages/workspace/WorkspacePage.tsx) 展示当前账户、角色和可访问入口。它从 [useSession](../../apps/web/src/stores/session.tsx) 读取 `SessionUser`，从 [MENU_DEFINITIONS](../../packages/contracts/src/index.ts) 读取入口机器标识和路径，菜单名称由当前语言资源翻译，不持有独立服务器数据或数据库表。
 
 `workspace` 菜单路径为 `/`，所有已登录账户都可访问，权限码数组为空。页面的入口卡片排除 `workspace` 自身，并按 `user.menuIds` 过滤。账户没有其他菜单时显示空状态；角色列表和可访问菜单数仍来自当前会话快照。
 
@@ -16,7 +16,7 @@
 | ----------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------- |
 | [WorkspacePage](../../apps/web/src/pages/workspace/WorkspacePage.tsx)                                             | 由 Application 的 index 路由消费，组合入口与账户概览 |
 | [SessionProvider / useSession](../../apps/web/src/stores/session.tsx)                                             | 为工作台提供服务器会话快照                           |
-| [MENU_DEFINITIONS](../../packages/contracts/src/index.ts) 与 [menuIcons](../../apps/web/src/components/index.tsx) | 工作台与 AppShell 共用菜单文案、路径和图标           |
+| [MENU_DEFINITIONS](../../packages/contracts/src/index.ts) 与 [menuIcons](../../apps/web/src/components/index.tsx) | 工作台与 AppShell 共用菜单标识、路径和图标           |
 
 [工作台局部样式](../../apps/web/src/pages/workspace/workspace.css)维护功能卡片与个人概览。
 
@@ -27,7 +27,9 @@
 1. [SessionProvider](../../apps/web/src/stores/session.tsx) 挂载时调用 `/auth/me`；窗口重新获得焦点时再次刷新。
 2. [Application](../../apps/web/src/App.tsx) 在首次加载时显示 `LoadingPage`，未认证的主框架由 [AppShell](../../apps/web/src/layouts/AppLayout/AppShell.tsx) 重定向到 `/login`。
 3. `WorkspacePage` 用菜单目录生成卡片，点击后交给 React Router 导航。
-4. 目标页面仍须由 `ProtectedPage` 检查菜单，业务 API 再检查服务器权限。工作台隐藏入口不是安全边界。
+4. 目标页面仍须由 `ProtectedRoute` 检查菜单，业务 API 再检查服务器权限。工作台隐藏入口不是安全边界。
+
+入口卡片只显示图标、名称和进入操作；账户概览只展示真实会话数据。不显示功能描述、宣传副标题、改密操作提示或新手教程。无额外菜单时显示简短空状态。
 
 页面没有独立查询或写入事务。账户菜单中的改密和退出由 `AppShell` 管理，不属于工作台表单。
 
@@ -41,7 +43,7 @@
 | ------------------ | ---------------------- | ------------ | ----------------- |
 | `GET /api/auth/me` | 有效会话，无额外权限码 | 无业务请求体 | `200 SessionUser` |
 
-`SessionUser` 包含 `id`、`username`、`displayName`、`roles: { id, code, name }[]`、`menuIds`、`permissions`、`isAdmin`；不包含密码摘要或 Cookie token。认证失败为 `401 UNAUTHENTICATED`。会话加载、刷新与失败处理见 [身份认证](authentication.md)。
+`SessionUser` 包含 `id`、`username`、`displayName`、`roles: { id, code, name, builtIn }[]`、`menuIds`、`permissions`、`isAdmin`；不包含密码摘要或 Cookie token。认证失败为 `401 UNAUTHENTICATED`。会话加载、刷新与失败处理见 [身份认证](authentication.md)。
 
 ## 权限与异常
 
@@ -59,10 +61,10 @@
 
 以下为说明性调用流程，不是独立可执行示例；HTTP 写入沿用本页的会话、权限和来源检查要求。
 
-| 场景             | 真实调用与结果                                                                                                                                                                                                            |
-| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 成功接入班级入口 | `SessionProvider` 成功取得 `GET /api/auth/me` 的 `SessionUser`，其中 `menuIds` 包含 `classes` 时，`WorkspacePage` 从共享目录生成 `/classes` 卡片。用户点击卡片进入受 `ProtectedPage` 保护的班级页，名册读取仍走班级 API。 |
-| 没有工具权限     | 账户只有 `workspace` 时，工作台展示无其他入口的空状态，不创建班级卡片。即使手工请求 `GET /api/classes`，服务端仍因缺少 `classes.read` 返回 `403 FORBIDDEN`；不能靠工作台自行添加菜单绕过它。                              |
+| 场景             | 真实调用与结果                                                                                                                                                                                                             |
+| ---------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 成功接入班级入口 | `SessionProvider` 成功取得 `GET /api/auth/me` 的 `SessionUser`，其中 `menuIds` 包含 `classes` 时，`WorkspacePage` 从共享目录生成 `/classes` 卡片。用户点击卡片进入受 `ProtectedRoute` 保护的班级页，名册读取仍走班级 API。 |
+| 没有工具权限     | 账户只有 `workspace` 时，工作台展示无其他入口的空状态，不创建班级卡片。即使手工请求 `GET /api/classes`，服务端仍因缺少 `classes.read` 返回 `403 FORBIDDEN`；不能靠工作台自行添加菜单绕过它。                               |
 
 ## 验证方式
 

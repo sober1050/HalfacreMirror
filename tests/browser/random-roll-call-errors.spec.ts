@@ -215,7 +215,7 @@ test('桌面原生全屏可以切换模式、查看合并名单和取消或确�
   await expect(dialog).not.toBeVisible();
   await expectNativeFullscreen(page);
   await expect(roster).toContainText('已点到 0 人 · 共 0 次');
-  await expect(roster).toContainText('还没有点到同学');
+  await expect(roster).toContainText('暂无抽取记录');
   expect(await storedHistory(page)).toEqual([]);
   await expect(page.locator('.random-field .ant-select')).toContainText('不重复点名');
   await expect(stage(page)).toContainText('还有 3 人未点到');

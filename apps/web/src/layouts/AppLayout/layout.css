@@ -30,27 +30,11 @@
   overflow-y: auto;
   margin-top: var(--space-lg);
 }
-.sidebar-caption {
-  margin: 20px 18px 0;
-  color: var(--muted);
-  font-size: var(--font-size-small);
-  letter-spacing: 3px;
-}
 .sidebar-bottom {
   flex-shrink: 0;
   margin: var(--space-xl) var(--space-md) 0;
   padding-top: 18px;
   border-top: 1px solid var(--border);
-}
-.sidebar-bottom strong {
-  font-size: var(--font-size-small);
-  color: var(--muted);
-  font-weight: 500;
-}
-.sidebar-bottom p {
-  margin: 7px 0 var(--space-lg);
-  font-size: var(--font-size-small);
-  color: var(--muted);
 }
 .copyright {
   display: block;

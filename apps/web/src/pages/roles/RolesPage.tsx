@@ -1,12 +1,12 @@
 import { localizedMessage } from '../../components/LocalizedText';
 import { rolesApi, rolesPath } from '../../api/roles';
-import { roleName, roleDescription } from '../../common/roles';
+import { roleName } from '../../common/roles';
 import { t } from '../../locales';
 import { useTranslation } from 'react-i18next';
 import { type AppError, validationError } from '../../common/errors';
 import { useRef, useEffect, useState, type FormEvent } from 'react';
 import { App, Button, Input, Tag } from 'antd';
-import { Pencil, Plus, ShieldCheck, Trash2 } from 'lucide-react';
+import { Pencil, Plus, Trash2 } from 'lucide-react';
 import {
   MENU_DEFINITIONS,
   createRoleSchema,
@@ -162,12 +162,6 @@ export function RolesPage() {
             />
           )
         }
-        footnote={
-          <>
-            <ShieldCheck size={16} />
-            {t('roles:builtInNamesAndCodesAreFixedTeacherMenu')}
-          </>
-        }
         dataSource={visibleRoles}
         emptyDescription={
           loading
@@ -195,7 +189,7 @@ export function RolesPage() {
             title: t('roles:roleDescription'),
             key: 'description',
             render: (_, role) =>
-              roleDescription(role) || <span className="muted">{t('roles:noDescription')}</span>,
+              (!role.builtIn && role.description) || <span className="muted">—</span>,
           },
           {
             title: t('roles:availableMenus'),
@@ -259,7 +253,6 @@ export function RolesPage() {
         open={editing !== null}
         onClose={() => setEditing(null)}
         busy={pending}
-        description={t('roles:createAClearRoleForTeachersWithSimilarResponsibilities')}
       >
         {formError && <ErrorNotice message={formError} />}
         <form className="form-grid" onSubmit={(event) => void save(event)}>
@@ -292,11 +285,7 @@ export function RolesPage() {
               placeholder={t('roles:forExampleTeachingLead')}
               minLength={2}
               maxLength={40}
-              aria-describedby="role-code-description"
             />
-            <p className="field-description" id="role-code-description">
-              {t('roles:240CharactersStartingWithALowercaseLetterUse')}
-            </p>
           </div>
           <div className="form-field">
             <label htmlFor="role-description">{t('roles:roleDescription')}</label>
@@ -310,7 +299,6 @@ export function RolesPage() {
               }
               rows={3}
               maxLength={200}
-              placeholder={t('roles:brieflyDescribeTheResponsibilitiesOfThisRole')}
               aria-describedby="role-description-count"
             />
             <p className="field-description" id="role-description-count">

@@ -4,7 +4,7 @@
 
 ## 职责与边界
 
-`BusinessPage` 统一登录后页面的主滚动区、留白和页脚；`SidebarFooter` 统一导航里的产品说明；`Copyright` 统一版权文字。业务页面直接输出内容，由 [AppShell](app-shell.md) 包装一次。
+`BusinessPage` 统一登录后页面的主滚动区、留白和页脚；`SidebarFooter` 统一导航里的版权区域；`Copyright` 统一版权文字。业务页面直接输出内容，由 [AppShell](app-shell.md) 包装一次。
 
 ## 公开接口
 
@@ -18,7 +18,7 @@
 
 ## 使用示例
 
-以下为壳内布局的概念示例，未经独立执行。假定组件位于 `apps/web/src/framework/`，且上层已有 Router；实际完整壳见 [`AppShell.tsx`](../../apps/web/src/layouts/AppLayout/AppShell.tsx)。
+以下为壳内布局的概念示例，未经独立执行。假定组件位于 `apps/web/src/layouts/AppLayout/`，且上层已有 Router；实际完整壳见 [`AppShell.tsx`](../../apps/web/src/layouts/AppLayout/AppShell.tsx)。
 
 ```tsx
 import { Outlet } from 'react-router-dom';
@@ -52,7 +52,7 @@ export function ShellLayoutExample() {
 - `BusinessPage` 渲染唯一的 `main#main-content`，`tabIndex={-1}` 支持跳转到主要内容。内部依次是 `.business-page`、`.business-page-body` 和带 `aria-label="页面版权"` 的 footer。
 - pathname 变化时，组件将主滚动区的上下、左右滚动位置归零。只切换 query 参数时不会触发这一效果；班级选择、点名记录等应按自身需要处理局部焦点或滚动。
 - 应用壳固定为视口高度；主要内容在 `.main-content` 滚动。侧栏导航自身可滚动，侧栏页脚保留在导航区域底部。公共样式为主区、表格和弹层内的原生滚动条提供透明轨道与细圆角滑块；Chromium/Safari 使用 6px 滚动条，其他支持标准属性的浏览器使用 `thin`，仍保留原生滚轮、触摸和拖动行为；强制颜色模式使用系统滚动条。页面不应另造全视口滚动容器或重复顶栏/版权。
-- `SidebarFooter` 的可访问名称是“关于与版权”，品牌说明与 `Copyright` 一起复用于桌面和移动端。
+- `SidebarFooter` 使用当前语言的版权可访问名称，只渲染 `Copyright`，复用于桌面和移动端；不放产品介绍或宣传语。
 - `Copyright` 在每次渲染时用浏览器环境的 `new Date().getFullYear()` 生成年份；它不持有定时器，不保证跨年时在没有重渲染的页面上立即更新。
 - 三个组件均不请求数据，也不提供加载、失败或取消状态；这些由子页面或壳中的会话反馈负责。
 

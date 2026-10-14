@@ -31,8 +31,7 @@
 }
 
 .class-picker-heading > span,
-.class-detail-heading p,
-.class-privacy-note {
+.class-detail-heading p {
   font-size: 12px;
   color: var(--muted);
 }
@@ -102,14 +101,6 @@
   background: rgb(255 255 255 / 80%);
   font-size: 12px;
   color: var(--muted);
-}
-
-.class-privacy-note {
-  text-align: center;
-  border-top: 1px solid var(--border);
-  padding-top: 14px;
-  margin: 20px 0 0;
-  line-height: 1.7;
 }
 
 .class-picker-loading {
@@ -182,11 +173,6 @@
   color: var(--foreground);
 }
 
-.class-welcome p {
-  font-size: 13px;
-  line-height: 1.8;
-}
-
 .class-welcome > svg {
   box-sizing: content-box;
   padding: 18px;
@@ -229,7 +215,6 @@
   background: #f8fbff;
 }
 
-.student-import-file p,
 .student-import-hint {
   font-size: 12px;
   line-height: 1.7;

@@ -55,12 +55,6 @@
   white-space: nowrap;
 }
 
-.draw-scene-eyebrow {
-  font-size: 12px;
-  letter-spacing: 2px;
-  line-height: 1.8;
-}
-
 .draw-result {
   display: flex;
   min-width: 0;
@@ -127,26 +121,7 @@
   transform: rotate(-7deg);
 }
 
-.draw-default-content .draw-scene-eyebrow,
 .draw-default-content .draw-student-number {
-  color: var(--muted);
-}
-
-.draw-default-welcome {
-  display: flex;
-  flex-direction: column;
-  gap: 17px;
-}
-
-.draw-default-welcome strong {
-  font-size: clamp(24px, 4cqw, 38px);
-  font-weight: 600;
-  letter-spacing: 2px;
-}
-
-.draw-default-welcome span {
-  font-size: 12px;
-  line-height: 1.8;
   color: var(--muted);
 }
 
@@ -188,23 +163,6 @@
   bottom: 25%;
   right: 17%;
   color: #62a992;
-}
-
-.draw-default-bottom {
-  position: absolute;
-  bottom: 26px;
-  display: flex;
-  gap: 14px;
-  align-items: center;
-  font-size: 10px;
-  letter-spacing: 2px;
-  color: var(--muted);
-}
-
-.draw-default-bottom i {
-  width: 29px;
-  height: 1px;
-  background: rgb(86 136 202 / 28%);
 }
 
 .draw-name-window {
@@ -412,13 +370,6 @@
   height: 120px;
 }
 
-.draw-cosmos-card-back small,
-.draw-cosmos-card-front small {
-  font-size: 10px;
-  letter-spacing: 1.5px;
-  line-height: 1.7;
-}
-
 .draw-cosmos-card-front {
   gap: 15px;
   color: #202b3d;
@@ -442,26 +393,9 @@
   font-size: 11px;
 }
 
-.draw-cosmos-card-front small {
-  color: #586173;
-  margin-top: 10px;
-}
-
 .draw-cosmos-card-star {
   color: #a68137;
   font-size: 28px;
-}
-
-.draw-cosmos-caption {
-  position: absolute;
-  left: 20px;
-  right: 20px;
-  bottom: 28px;
-  color: #d2dded;
-  font-size: 11px;
-  line-height: 1.7;
-  text-align: center;
-  letter-spacing: 2px;
 }
 
 .is-drawing .draw-cosmos-orbit {
@@ -613,9 +547,6 @@
   text-align: center;
 }
 
-.draw-apple-heading .draw-scene-eyebrow {
-  color: #456759;
-}
 .draw-apple-heading > strong {
   display: block;
   margin-top: 22px;
@@ -706,18 +637,6 @@
 }
 .has-result .draw-classmate.is-selected {
   filter: drop-shadow(0 0 8px #e8c96880);
-}
-
-.draw-apple-caption {
-  position: absolute;
-  bottom: 32px;
-  left: 20px;
-  right: 20px;
-  color: #42634d;
-  text-align: center;
-  font-size: 11px;
-  line-height: 1.8;
-  letter-spacing: 1px;
 }
 
 .is-drawing .draw-flying-apple {
@@ -877,10 +796,6 @@
   .draw-default-content {
     gap: 21px;
   }
-  .draw-scene-eyebrow {
-    font-size: 10px;
-    letter-spacing: 1px;
-  }
   .draw-default-spark-one {
     left: 9%;
     top: 25%;
@@ -913,10 +828,6 @@
   .draw-orbit-card svg {
     width: 44px;
   }
-  .draw-cosmos-caption {
-    font-size: 10px;
-    letter-spacing: 1px;
-  }
   .draw-apple-scene {
     min-height: 430px;
   }
@@ -942,10 +853,6 @@
   .draw-apple-cloud-two {
     right: -5%;
     transform: scale(0.6);
-  }
-  .draw-apple-caption {
-    font-size: 10px;
-    letter-spacing: 0;
   }
 }
 

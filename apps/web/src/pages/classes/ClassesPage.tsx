@@ -166,9 +166,6 @@ export function ClassesPage() {
               />
             )}
           </nav>
-          <p className="class-privacy-note">
-            {t('classes:classesAndStudentsArePrivateToThisAccount')}
-          </p>
         </aside>
         <section className="class-detail" aria-label={t('classes:classDetails')}>
           {selected ? (
@@ -176,7 +173,7 @@ export function ClassesPage() {
               <div className="surface class-detail-heading">
                 <div>
                   <h2>{selected.name}</h2>
-                  <p>{t('classes:classRosterStudents', { v0: selected.studentCount })}</p>
+                  <p>{t('common:studentsCount', { count: selected.studentCount })}</p>
                 </div>
                 <div className="row-actions">
                   <Button type="default" onClick={() => edit(selected)}>
@@ -201,13 +198,12 @@ export function ClassesPage() {
             <div className="surface class-welcome">
               <GraduationCap size={44} strokeWidth={1.3} aria-hidden="true" />
               <h2>
-                {classes.loading ? t('classes:loadingClasses2') : t('classes:startWithAClass')}
+                {classes.loading
+                  ? t('classes:loadingClasses2')
+                  : classes.error
+                    ? t('classes:classesAreTemporarilyUnavailablePleaseRetry')
+                    : t('classes:startWithAClass')}
               </h2>
-              <p>
-                {classes.error
-                  ? t('classes:classesAreTemporarilyUnavailablePleaseRetry')
-                  : t('classes:createOrSelectAClassOnTheLeftTo')}
-              </p>
             </div>
           )}
         </section>

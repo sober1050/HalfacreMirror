@@ -128,7 +128,6 @@ export function AuditPage() {
             }
           />
         }
-        footnote={t('timeZone', { timeZone })}
         dataSource={result.items}
         emptyDescription={t('empty')}
         pagination={
@@ -143,7 +142,7 @@ export function AuditPage() {
         }
         columns={[
           {
-            title: t('occurredAt'),
+            title: `${t('occurredAt')} (${timeZone})`,
             key: 'occurredAt',
             render: (_, event) => (
               <time dateTime={event.occurredAt}>{dateTime(event.occurredAt)}</time>

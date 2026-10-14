@@ -6,7 +6,7 @@
 
 以[ClassesPage](../../apps/web/src/pages/classes/ClassesPage.tsx)与[ClassStudents](../../apps/web/src/pages/classes/components/ClassStudents.tsx)为真实消费者：页面组合公共表格、弹窗和请求能力；专属名册与文件能力保存在当前页面目录。新增业务先定义共享输入与响应，再集中添加 API 函数和受保护路由，不能把请求路径散落到按钮事件中。
 
-页面框架提供 BusinessPage，页面只组合业务内容。表格、工具栏、分页和行操作按[表格约定](../components/data-table.md)共同使用；复杂页面行为归专属 Hook，跨页面行为才进入公共 hooks。
+页面框架提供 BusinessPage，页面只组合业务内容。所有页面与弹窗遵守[界面文案强规范](conventions.md#界面文案强规范)：业务界面展示操作、业务数据和必要状态，功能介绍、教程和机制说明留在文档；登录页左侧品牌展示按规范中的明确例外维护。表格、工具栏、分页和行操作按[表格约定](../components/data-table.md)共同使用；复杂页面行为归专属 Hook，跨页面行为才进入公共 hooks。
 
 ## 状态与异步
 

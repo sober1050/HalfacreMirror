@@ -1,13 +1,13 @@
 import './authorization.css';
 import { localizedMessage } from '../../components/LocalizedText';
 import { rolesApi, rolesPath, menusPath } from '../../api/roles';
-import { roleName, roleDescription } from '../../common/roles';
+import { roleName } from '../../common/roles';
 import { t } from '../../locales';
 import { useTranslation } from 'react-i18next';
 import { type AppError } from '../../common/errors';
 import { useEffect, useRef, useState } from 'react';
-import { Alert, App, Button, Checkbox, Spin, Tag } from 'antd';
-import { CircleCheck, LockKeyhole, RotateCcw, Save, ShieldCheck } from 'lucide-react';
+import { App, Button, Checkbox, Spin, Tag } from 'antd';
+import { CircleCheck, RotateCcw, Save, ShieldCheck } from 'lucide-react';
 import type { MenuDefinition, MenuId, Role } from '@halfacre/contracts';
 import { useSearchParams } from 'react-router-dom';
 import { normalizeError } from '../../api/client';
@@ -20,16 +20,6 @@ const normalize = (ids: MenuId[]): MenuId[] => [...new Set<MenuId>(['workspace',
 
 export function AuthorizationPage() {
   useTranslation();
-  const capabilityDescriptions: Partial<Record<MenuId, string>> = {
-    workspace: t('authorization:viewYourAccountDetailsAndAvailableFeaturesAvailableTo'),
-    classes: t('authorization:createEditAndDeleteYourClassesAndManageTheir'),
-    attendance: t('authorization:recordAttendanceForYourClassesViewHistoryCorrectStatuses'),
-    'random-roll-call': t('authorization:randomlySelectStudentsFromYourClassesModesThemesAnd'),
-    accounts: t('authorization:viewCreateEditAndDisableAccountsAssignRolesAnd'),
-    roles: t('authorization:viewRolesCreateAndEditCustomRolesAndDelete'),
-    authorization: t('authorization:viewRolesAndAssignTheirMenusAndRelatedPermissions'),
-  };
-
   const { message } = App.useApp();
   const active = useRef(false);
   const submitting = useRef(false);
@@ -217,11 +207,12 @@ export function AuthorizationPage() {
                   <div className="authorization-role-title">
                     <h2>{roleName(selected)}</h2>
                     {selected.builtIn && <Tag>{t('authorization:builtInRole')}</Tag>}
+                    {isAdminRole && <Tag>{t('authorization:readOnly')}</Tag>}
+                    {!isAdminRole && !withinScope && (
+                      <Tag>{t('authorization:outsideYourScope')}</Tag>
+                    )}
                   </div>
-                  <p>
-                    {roleDescription(selected) ||
-                      t('authorization:configureTheMenusAvailableToThisRole')}
-                  </p>
+                  {!selected.builtIn && selected.description && <p>{selected.description}</p>}
                 </div>
                 <Button
                   type="primary"
@@ -233,24 +224,6 @@ export function AuthorizationPage() {
                   {t('authorization:saveAccess')}
                 </Button>
               </div>
-              {isAdminRole && (
-                <Alert
-                  className="authorization-notice"
-                  type="info"
-                  showIcon
-                  title={t('authorization:theAdministratorRoleAlwaysHasAllMenusItsAccess')}
-                />
-              )}
-              {!isAdminRole && !withinScope && (
-                <Alert
-                  className="authorization-notice"
-                  type="warning"
-                  showIcon
-                  title={t(
-                    'authorization:thisRoleExceedsYourAuthorizationScopeContactAnAdministrator',
-                  )}
-                />
-              )}
               {saveError && (
                 <div className="authorization-notice">
                   <ErrorNotice message={saveError} />
@@ -312,7 +285,6 @@ export function AuthorizationPage() {
                                   )}
                                 </span>
                               </Checkbox>
-                              <p>{capabilityDescriptions[menu.id]}</p>
                             </div>
                           );
                         })}
@@ -320,21 +292,12 @@ export function AuthorizationPage() {
                   </div>
                 ))}
               </div>
-              <div className="authorization-footer">
-                <span>
-                  {dirty ? (
-                    <>
-                      <span className="unsaved-dot" />
-                      {t('authorization:unsavedChanges')}
-                    </>
-                  ) : (
-                    <>
-                      <LockKeyhole size={14} aria-hidden="true" />
-                      {t('authorization:theServerVerifiesAuthorizationScopeForEachRequest')}
-                    </>
-                  )}
-                </span>
-                {dirty && (
+              {dirty && (
+                <div className="authorization-footer">
+                  <span>
+                    <span className="unsaved-dot" />
+                    {t('authorization:unsavedChanges')}
+                  </span>
                   <Button
                     disabled={saving}
                     onClick={() => {
@@ -345,13 +308,11 @@ export function AuthorizationPage() {
                     <RotateCcw size={16} />
                     {t('authorization:revertChanges')}
                   </Button>
-                )}
-              </div>
+                </div>
+              )}
             </>
           ) : (
-            !loading && (
-              <EmptyState description={t('authorization:createARoleBeforeConfiguringItsMenus')} />
-            )
+            !loading && <EmptyState description={t('authorization:noRolesFound')} />
           )}
         </section>
       </div>
@@ -359,7 +320,6 @@ export function AuthorizationPage() {
         open={pendingRole !== null}
         onClose={() => setPendingRole(null)}
         title={t('authorization:discardUnsavedChangesBeforeSwitchingRoles')}
-        description={t('authorization:theCurrentMenuSettingsHaveNotBeenSaved')}
       >
         <div className="modal-actions">
           <Button onClick={() => setPendingRole(null)}>{t('authorization:continueEditing')}</Button>

@@ -99,15 +99,7 @@ export function ApplicationRoutes() {
             </ProtectedRoute>
           }
         />
-        <Route
-          path="*"
-          element={
-            <PageResult
-              title={t('common:thereIsNothingHereYet')}
-              description={t('common:returnToYourWorkspaceToContinue')}
-            />
-          }
-        />
+        <Route path="*" element={<PageResult title={t('common:thereIsNothingHereYet')} />} />
       </Route>
     </Routes>
   );
