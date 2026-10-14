@@ -475,7 +475,7 @@
     "input": "Input",
     "row": "Row {{row}}:",
     "validation": {
-      "STRING_TOO_SHORT": "Use at least {{min}} characters.",
+      "STRING_TOO_SHORT": "Enter {{min}} or more characters.",
       "STRING_TOO_LONG": "Use at most {{max}} characters.",
       "ARRAY_TOO_SHORT": "Provide at least {{min}} items.",
       "ARRAY_TOO_LONG": "Provide at most {{max}} items.",

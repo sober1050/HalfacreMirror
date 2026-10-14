@@ -32,7 +32,7 @@
 | ----------------------- | ------------------ | ------------------------------------------------------------------------------------------------------------- |
 | `GET /api/audit/events` | 当前内建系统管理员 | 可选 actorId/action/targetId/from/to，page 默认 1，pageSize 默认 20、上限 100；返回 items/total/page/pageSize |
 
-`from` 包含、`to` 不包含；时间点必须带时区，前端将当地时间转换为 UTC。区间必须正向。查询条件与分页参数由共享 schema 解析，未知字段被拒绝。
+`from` 包含、`to` 不包含；时间点必须带时区，前端将当地时间转换为 UTC。日期字段保留现有 `datetime-local` 输入方式，公共查询表单使用 `noValidate` 关闭浏览器原生校验气泡。未完成日期通过输入控件的 `validity.badInput` 识别，阻止查询并显示当前语言的 `INVALID_FORMAT` 字段错误，不读取或保存浏览器错误文案，也不将未完成日期当作未设置条件。重置筛选同时清除未完成的日期输入。区间必须正向。查询条件与分页参数由共享 schema 解析，未知字段被拒绝。
 
 ## 权限与异常
 
@@ -48,7 +48,7 @@
 
 ## 验证方式
 
-[契约测试](../../packages/contracts/test/contracts.test.ts) 覆盖不可授予菜单、时间区间及分页；[API 集成测试](../../apps/api/test/integration.test.ts) 验证管理事件、查询范围、权限与同事务回滚。页面和三语验收使用[浏览器入口](../../playwright.config.ts)，完整环境和清理约定见[测试指南](../development/testing.md)。
+[契约测试](../../packages/contracts/test/contracts.test.ts) 覆盖不可授予菜单、时间区间及分页；[API 集成测试](../../apps/api/test/integration.test.ts) 验证管理事件、查询范围、权限与同事务回滚。[日期筛选浏览器测试](../../tests/browser/audit-filters.spec.ts) 使用模拟接口检查桌面/手机的合法日期、未完成日期拦截、清空与重置，不证明真实服务端鉴权。页面和三语验收使用[浏览器入口](../../playwright.config.ts)，完整环境和清理约定见[测试指南](../development/testing.md)。
 
 本文描述实现契约与验证入口，不把未运行的验收视作通过。
 

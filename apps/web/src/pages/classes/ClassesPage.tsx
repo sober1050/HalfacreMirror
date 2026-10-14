@@ -3,10 +3,11 @@ import { classesApi, classesPath } from '../../api/classes';
 import { t } from '../../locales';
 import { useTranslation } from 'react-i18next';
 import { type AppError, validationError } from '../../common/errors';
-import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { App, Button, Input, Spin } from 'antd';
+import { useEffect, useRef, useState } from 'react';
+import { App, Button, Form, Input, Spin } from 'antd';
+import { contractRule } from '../../components/form-validation';
 import { GraduationCap, Pencil, Plus, Trash2 } from 'lucide-react';
-import { classSchema, type Classroom } from '@halfacre/contracts';
+import { classSchema, type ClassInput, type Classroom } from '@halfacre/contracts';
 import { useSearchParams } from 'react-router-dom';
 import { normalizeError } from '../../api/client';
 import { AppModal, EmptyState, ErrorNotice } from '../../components/index';
@@ -22,7 +23,7 @@ export function ClassesPage() {
   const [params, setParams] = useSearchParams();
   const [search, setSearch] = useState('');
   const [editing, setEditing] = useState<Classroom | 'new' | null>(null);
-  const [name, setName] = useState('');
+  const [formKey, setFormKey] = useState(0);
   const [deleteTarget, setDeleteTarget] = useState<Classroom | null>(null);
   const [pending, setPending] = useState(false);
   const [formError, setFormError] = useState<AppError | null>(null);
@@ -39,7 +40,7 @@ export function ClassesPage() {
 
   function edit(target: Classroom | 'new') {
     setEditing(target);
-    setName(target === 'new' ? '' : target.name);
+    setFormKey((key) => key + 1);
     setFormError(null);
   }
   function searchClasses() {
@@ -47,10 +48,9 @@ export function ClassesPage() {
     if (search.trim()) query.set('search', search.trim());
     void classes.search(classesPath(query));
   }
-  async function save(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
+  async function save(values: ClassInput) {
     if (!editing || saving.current) return;
-    const parsed = classSchema.safeParse({ name });
+    const parsed = classSchema.safeParse(values);
     if (!parsed.success) {
       setFormError(validationError(parsed.error));
       return;
@@ -215,21 +215,28 @@ export function ClassesPage() {
         busy={pending}
       >
         {formError && <ErrorNotice message={formError} />}
-        <form className="form-grid" onSubmit={(event) => void save(event)}>
-          <div className="form-field">
-            <label htmlFor="class-name">{t('classes:className')}</label>
+        <Form<ClassInput>
+          key={formKey}
+          name="class"
+          className="form-grid"
+          layout="vertical"
+          noValidate
+          initialValues={{ name: editing && editing !== 'new' ? editing.name : '' }}
+          onFinish={(values) => void save(values)}
+          scrollToFirstError={{ focus: true }}
+        >
+          <Form.Item
+            name="name"
+            label={t('classes:className')}
+            rules={[contractRule(classSchema.shape.name, true)]}
+          >
             <Input
-              id="class-name"
-              name="name"
-              required
               disabled={pending}
-              value={name}
-              onChange={(event) => setName(event.target.value)}
               autoFocus
               placeholder={t('classes:forExampleGrade3Class1')}
               maxLength={60}
             />
-          </div>
+          </Form.Item>
           <div className="form-actions">
             <Button type="default" disabled={pending} onClick={() => setEditing(null)}>
               {t('classes:cancel')}
@@ -238,7 +245,7 @@ export function ClassesPage() {
               {editing === 'new' ? t('classes:createClass') : t('classes:saveChanges')}
             </Button>
           </div>
-        </form>
+        </Form>
       </AppModal>
       <AppModal
         title={t('classes:deleteClass2', { v0: deleteTarget?.name ?? '' })}

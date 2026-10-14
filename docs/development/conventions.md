@@ -18,7 +18,15 @@
 4. 表头、单元格和行数据由业务提供，公共宽度、间距、按钮和移动端布局由公共层维护。黑白主调、功能强调色和语义状态色由入口的 `ConfigProvider` 与公共 CSS 统一配置；内容使用清晰浅色表面，玻璃导航通过半透明背景、低对比边线、柔和阴影、模糊和饱和度体现层次，不叠加纯白描边与内侧高光。不能仅套 `DataTable` 外壳，再复制一套工具栏、分页和表格样式。
 5. `AppModal`、`ErrorNotice`、`EmptyState` 等公共能力的参数及边界见[组件目录](../components/README.md)。类内专用组件不能未经设计就当作通用组件调用。
 
-表单使用原生 `form` 提交，字段通过 `label` / `htmlFor` 与 Ant Design 输入控件关联，也可使用 `Form.Item` 布局。按钮使用 `htmlType="submit"`、`loading`、`disabled` 等 Ant Design API。提示消息通过 `App.useApp()` 获取上下文中的 `message`，由[应用入口](../components/app-shell.md)提供当前语言 locale、主题与消息上下文。
+### 表单与输入校验
+
+- 业务表单统一使用 Ant Design `Form` / `Form.Item`，字段通过 `name`、`label` 与输入控件关联，验证通过后由 `onFinish` 提交。所有 `Form` 和保留的查询原生 `form` 必须显式设置 `noValidate`，禁止依赖浏览器原生校验气泡或 `reportValidity` / `setCustomValidity` 展示错误。
+- 字段规则通过[契约校验适配](../components/form-validation.md)的 `contractRule` 复用 `@halfacre/contracts` schema；跨字段规则使用 Ant validator / dependencies。不得重复手写另一套长度或正则规则，也不得在输入控件上使用原生 `required`、`minLength`、`pattern`。`contractRule` 的必填元数据提供必填标记与无障碍语义；`maxLength` 可作为输入辅助，不能替代契约校验。
+- 错误以机器码和参数进入 `ErrorContent`，渲染时取得当前界面语言；禁止把浏览器校验文案、Zod message 或已翻译字符串存入错误状态或 Ant 的校验结果。已有错误应随简中、英文、日文切换，且不清空用户草稿。
+- 表单提交前仍用完整 schema 解析并提交解析结果，服务端再次验证。字段错误在 Ant 字段处展示，请求失败用 `ErrorNotice`；防重入锁、取消与迟到响应保护仍由业务负责。
+- `pnpm lint` 检查显式 `noValidate` 和上述原生约束禁令。浏览器验收须覆盖空提交、空白内容、长度/格式/跨字段失败、不发送无效请求、错误换语，以及桌面和移动端。
+
+按钮使用 `htmlType="submit"`、`loading`、`disabled` 等 Ant Design API。提示消息通过 `App.useApp()` 获取上下文中的 `message`，由[应用入口](../components/app-shell.md)提供当前语言 locale、主题与消息上下文。
 
 ## 界面文案强规范
 

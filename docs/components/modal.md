@@ -30,7 +30,7 @@
 
 ## 状态与副作用
 
-公共弹窗内提供 LanguageSelector，切换语言保留父组件草稿；语言下拉使用同一 portalContainer，原生全屏内仍可操作。
+弹窗沿用当前应用语言，内容由父组件提供。
 
 - `busy=false` 时提供关闭图标，允许点击遮罩或按 Esc 关闭；`onCancel` 通知父组件 `onClose`。
 - `busy=true` 时禁止关闭图标、遮罩和 Esc 关闭，并在关闭回调中再次检查 busy。

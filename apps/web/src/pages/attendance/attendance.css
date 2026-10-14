@@ -223,14 +223,6 @@
 .attendance-edit-status .ant-btn {
   flex: 1;
 }
-.attendance-reason-field {
-  display: grid;
-  gap: 8px;
-}
-.attendance-reason-field label {
-  font-size: 12px;
-  font-weight: 500;
-}
 
 @media (max-width: 720px) {
   .attendance-start,

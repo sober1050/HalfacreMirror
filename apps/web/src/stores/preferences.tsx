@@ -2,12 +2,11 @@ import { useEffect } from 'react';
 import { Select } from 'antd';
 import { useTranslation } from 'react-i18next';
 import { i18n, LANGUAGE_KEY, locales, type Locale } from '../locales';
-export function LanguageSelector({ popupContainer }: { popupContainer?: Element }) {
+export function LanguageSelector() {
   const { t } = useTranslation('common');
   return (
     <Select
       className="language-selector"
-      getPopupContainer={popupContainer ? () => popupContainer as HTMLElement : undefined}
       aria-label={t('language')}
       value={i18n.language as Locale}
       options={locales.map((value) => ({

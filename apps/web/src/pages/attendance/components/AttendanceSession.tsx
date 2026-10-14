@@ -2,11 +2,17 @@ import { useFormatters } from '../../../hooks/useFormatters';
 import { attendanceApi } from '../../../api/attendance';
 import { t } from '../../../locales';
 import { useTranslation } from 'react-i18next';
-import { type AppError } from '../../../common/errors';
-import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
-import { Button, Input, Progress, Spin } from 'antd';
+import { type AppError, validationError } from '../../../common/errors';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { Button, Form, Input, Progress, Spin } from 'antd';
+import { contractRule } from '../../../components/form-validation';
 import { ArrowLeft, Check, CheckCheck, Clock3, Pencil, X } from 'lucide-react';
-import type { AttendanceDetail, AttendanceEntry, AttendanceStatus } from '@halfacre/contracts';
+import {
+  updateAttendanceEntrySchema,
+  type AttendanceDetail,
+  type AttendanceEntry,
+  type AttendanceStatus,
+} from '@halfacre/contracts';
 import { normalizeError } from '../../../api/client';
 import { AppModal, ErrorNotice } from '../../../components/index';
 import { DataTable, ListToolbar, TablePagination } from '../../../components/DataTable/index';
@@ -72,7 +78,7 @@ export function AttendanceSession({
   const [failure, setFailure] = useState<FailedAction | null>(null);
   const [editing, setEditing] = useState<AttendanceEntry | null>(null);
   const [editStatus, setEditStatus] = useState<RecordedStatus>('absent');
-  const [reason, setReason] = useState('');
+  const [formKey, setFormKey] = useState(0);
   const [page, setPage] = useState(1);
   const active = useRef(false);
   const pendingRef = useRef(false);
@@ -197,17 +203,20 @@ export function AttendanceSession({
     if (pendingRef.current) return;
     setEditing(entry);
     setEditStatus(entry.status === 'present' ? 'present' : 'absent');
-    setReason(entry.absenceReason);
+    setFormKey((key) => key + 1);
     setFailure(null);
   }
-  function saveCorrection(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
+  function saveCorrection(values: { absenceReason?: string }) {
     if (!editing || pendingRef.current) return;
-    void saveEntry(
-      editing.id,
-      { status: editStatus, absenceReason: editStatus === 'absent' ? reason.trim() : '' },
-      false,
-    );
+    const parsed = updateAttendanceEntrySchema.safeParse({
+      status: editStatus,
+      absenceReason: editStatus === 'absent' ? (values.absenceReason ?? '') : '',
+    });
+    if (!parsed.success) {
+      setFailure({ message: validationError(parsed.error), retry: () => saveCorrection(values) });
+      return;
+    }
+    void saveEntry(editing.id, parsed.data, false);
   }
   function closeEditor() {
     setEditing(null);
@@ -472,7 +481,16 @@ export function AttendanceSession({
         }
       >
         {editing && (
-          <form className="form-grid" onSubmit={saveCorrection}>
+          <Form
+            key={formKey}
+            name="attendance-correction"
+            className="form-grid"
+            layout="vertical"
+            noValidate
+            initialValues={{ absenceReason: editing.absenceReason }}
+            onFinish={saveCorrection}
+            scrollToFirstError={{ focus: true }}
+          >
             {failure && <ErrorNotice message={failure.message} retry={failure.retry} />}
             <fieldset className="attendance-edit-status">
               <legend>{t('attendance:attendanceStatus')}</legend>
@@ -498,18 +516,18 @@ export function AttendanceSession({
               </div>
             </fieldset>
             {editStatus === 'absent' ? (
-              <div className="attendance-reason-field">
-                <label htmlFor="attendance-absence-reason">{t('attendance:absenceReason')}</label>
+              <Form.Item
+                name="absenceReason"
+                label={t('attendance:absenceReason')}
+                rules={[contractRule(updateAttendanceEntrySchema.shape.absenceReason)]}
+              >
                 <Input.TextArea
-                  id="attendance-absence-reason"
-                  value={reason}
-                  onChange={(event) => setReason(event.target.value)}
                   disabled={pending}
                   rows={4}
                   maxLength={500}
                   placeholder={t('attendance:forExampleSickLeaveOrPersonalLeaveMayBe')}
                 />
-              </div>
+              </Form.Item>
             ) : editing.absenceReason ? (
               <p className="field-help">
                 {t('attendance:changingToPresentClearsThePreviousAbsenceReason')}
@@ -523,7 +541,7 @@ export function AttendanceSession({
                 {t('attendance:saveRecord')}
               </Button>
             </div>
-          </form>
+          </Form>
         )}
       </AppModal>
     </>

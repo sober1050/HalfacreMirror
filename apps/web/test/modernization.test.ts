@@ -7,6 +7,9 @@ import { createElement } from 'react';
 import { formatDateTime } from '../src/common/date-time.ts';
 import { resolveLocale, i18n } from '../src/locales/index.ts';
 import { ErrorContent } from '../src/components/ErrorContent.tsx';
+import { contractRule } from '../src/components/form-validation.tsx';
+import { classSchema, passwordSchema } from '@halfacre/contracts';
+import { isValidElement } from 'react';
 import {
   readStudentWorkbook,
   writeStudentWorkbook,
@@ -97,6 +100,34 @@ test('error objects are translated at rendering time, with unknown codes and fie
     /操作を完了/,
   );
   await i18n.changeLanguage('zh-CN');
+});
+test('Ant contract rules reject blank names and short passwords with live translated errors', async () => {
+  const rule = contractRule(classSchema.shape.name, true);
+  assert.ok(typeof rule === 'object' && 'validator' in rule && rule.validator);
+  assert.equal(rule.required, true);
+  // Ant calls validators with a rule and the raw field value; it owns the callback.
+  const validate = (value: unknown) => Promise.resolve(rule.validator!(rule, value, () => {}));
+  await validate('  班级 / Class / クラス  ');
+  let errorNode: unknown;
+  await assert.rejects(validate('   '), (error: unknown) => {
+    errorNode = error;
+    return isValidElement(error);
+  });
+  assert.ok(isValidElement(errorNode));
+  await i18n.changeLanguage('en-US');
+  assert.match(renderToStaticMarkup(errorNode), /Enter 1 or more characters/);
+  await i18n.changeLanguage('ja-JP');
+  assert.match(renderToStaticMarkup(errorNode), /1文字以上/);
+  await i18n.changeLanguage('zh-CN');
+  await assert.rejects(validate(undefined), isValidElement);
+
+  const password = contractRule(passwordSchema, true);
+  assert.ok(typeof password === 'object' && 'validator' in password && password.validator);
+  await assert.rejects(
+    Promise.resolve(password.validator(password, 'short', () => {})),
+    isValidElement,
+  );
+  await password.validator(password, ' 1234567890 ', () => {});
 });
 test('all three Excel exports round trip independently of UI locale and alias collisions are rejected', () => {
   const rows = [

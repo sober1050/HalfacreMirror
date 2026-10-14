@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react';
-import { Button, Input, Select } from 'antd';
+import { useEffect, useRef, useState } from 'react';
+import { Button, Input, Select, type InputRef } from 'antd';
 import { useTranslation } from 'react-i18next';
 import {
   auditActions,
@@ -21,6 +21,8 @@ export function AuditPage() {
   const { t } = useTranslation('audit');
   const { dateTime, timeZone } = useFormatters();
   const [draft, setDraft] = useState(emptyFilters);
+  const dateInputs = useRef<Partial<Record<'from' | 'to', InputRef | null>>>({});
+  const [dateKey, setDateKey] = useState(0);
   const [query, setQuery] = useState<ListAuditEventsQuery>({ page: 1, pageSize: 20 });
   const [revision, setRevision] = useState(0);
   const [result, setResult] = useState<AuditEventsResult>({
@@ -49,6 +51,16 @@ export function AuditPage() {
     return () => controller.abort();
   }, [query, revision]);
   function search() {
+    const invalidDate = (['from', 'to'] as const).find(
+      (field) => dateInputs.current[field]?.input?.validity.badInput,
+    );
+    if (invalidDate) {
+      setError({
+        code: 'VALIDATION_FAILED',
+        issues: [{ path: [invalidDate], code: 'INVALID_FORMAT' }],
+      });
+      return;
+    }
     const localInstant = (value: string) => {
       if (!value) return undefined;
       const date = new Date(value);
@@ -83,6 +95,7 @@ export function AuditPage() {
             searchLabel={t('search')}
             onReset={() => {
               setDraft(emptyFilters);
+              setDateKey((key) => key + 1);
               setQuery({ page: 1, pageSize: 20 });
             }}
             loading={loading}
@@ -118,6 +131,10 @@ export function AuditPage() {
                   <label key={field}>
                     <span>{t(field)}</span>
                     <Input
+                      key={dateKey}
+                      ref={(input) => {
+                        dateInputs.current[field] = input;
+                      }}
                       type="datetime-local"
                       value={draft[field]}
                       onChange={(event) => setDraft({ ...draft, [field]: event.target.value })}

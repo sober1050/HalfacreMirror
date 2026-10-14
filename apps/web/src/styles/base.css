@@ -299,20 +299,6 @@ a:focus-visible,
 .row-actions {
   flex-wrap: nowrap;
 }
-.role-checkboxes {
-  min-width: 0;
-  border: 0;
-  padding: 0;
-}
-.role-checkboxes legend {
-  padding: 0;
-  margin-bottom: 11px;
-  font-size: var(--font-size-small);
-  font-weight: 500;
-}
-.role-checkboxes .chip-list {
-  gap: 9px 17px;
-}
 .status-filter {
   width: 135px;
   min-width: 135px;
@@ -588,9 +574,4 @@ a:focus-visible,
     min-width: 92px;
     max-width: 120px;
   }
-}
-.modal-language {
-  display: flex;
-  justify-content: flex-end;
-  margin: 0 0 14px;
 }

@@ -1,4 +1,3 @@
-import { LanguageSelector } from '../stores/preferences';
 import type { AppError } from '../common/errors';
 import { ErrorContent } from './ErrorContent';
 import { t } from '../locales';
@@ -112,9 +111,6 @@ export function AppModal({
       }}
       getContainer={portalContainer ? () => portalContainer as HTMLElement : undefined}
     >
-      <div className="modal-language">
-        <LanguageSelector popupContainer={portalContainer} />
-      </div>
       {description && <p className="modal-description">{description}</p>}
       {children}
     </Modal>

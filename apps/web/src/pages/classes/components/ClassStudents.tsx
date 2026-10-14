@@ -5,8 +5,9 @@ import { i18n, type Locale } from '../../../locales';
 import { t } from '../../../locales';
 import { useTranslation } from 'react-i18next';
 import { type AppError, validationError } from '../../../common/errors';
-import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { App, Button, Input } from 'antd';
+import { useEffect, useRef, useState } from 'react';
+import { App, Button, Form, Input } from 'antd';
+import { contractRule } from '../../../components/form-validation';
 import { Download, Pencil, Plus, Trash2, Upload } from 'lucide-react';
 import {
   studentSchema,
@@ -41,6 +42,7 @@ export function ClassStudents({
   const [page, setPage] = useState(1);
   const [editing, setEditing] = useState<Student | 'new' | null>(null);
   const [values, setValues] = useState<StudentInput>(emptyStudent);
+  const [formKey, setFormKey] = useState(0);
   const [deleteTarget, setDeleteTarget] = useState<Student | null>(null);
   const [pending, setPending] = useState(false);
   const [formError, setFormError] = useState<AppError | null>(null);
@@ -94,6 +96,7 @@ export function ClassStudents({
   }
 
   function edit(target: Student | 'new') {
+    setFormKey((key) => key + 1);
     setEditing(target);
     setFormError(null);
     setValues(
@@ -117,10 +120,9 @@ export function ClassStudents({
     setPage(1);
     void students.search(path);
   }
-  async function save(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
+  async function save(input: StudentInput) {
     if (!editing || saving.current) return;
-    const parsed = studentSchema.safeParse(values);
+    const parsed = studentSchema.safeParse(input);
     if (!parsed.success) {
       setFormError(validationError(parsed.error));
       return;
@@ -302,56 +304,49 @@ export function ClassStudents({
         busy={pending}
       >
         {formError && <ErrorNotice message={formError} />}
-        <form className="form-grid" onSubmit={(event) => void save(event)}>
-          <div className="form-field">
-            <label htmlFor="student-name">{t('classes:name')}</label>
+        <Form<StudentInput>
+          key={formKey}
+          name="student"
+          className="form-grid"
+          layout="vertical"
+          noValidate
+          initialValues={values}
+          onValuesChange={(_changed, next: StudentInput) => setValues(next)}
+          onFinish={(input) => void save(input)}
+          scrollToFirstError={{ focus: true }}
+        >
+          <Form.Item
+            name="name"
+            label={t('classes:name')}
+            rules={[contractRule(studentSchema.shape.name, true)]}
+          >
             <Input
-              id="student-name"
-              name="name"
-              required
               disabled={pending}
-              value={values.name}
-              onChange={(event) =>
-                setValues((current) => ({ ...current, name: event.target.value }))
-              }
               autoFocus
               maxLength={60}
               placeholder={t('classes:enterTheStudentName')}
             />
-          </div>
-          <div className="form-field">
-            <label htmlFor="student-studentNumber">{t('classes:studentNumber')}</label>
-            <Input
-              id="student-studentNumber"
-              name="studentNumber"
-              disabled={pending}
-              value={values.studentNumber}
-              onChange={(event) =>
-                setValues((current) => ({ ...current, studentNumber: event.target.value }))
-              }
-              maxLength={40}
-              placeholder={t('classes:optional')}
-            />
-          </div>
-          <div className="form-field">
-            <label htmlFor="student-notes">{t('classes:notes')}</label>
+          </Form.Item>
+          <Form.Item
+            name="studentNumber"
+            label={t('classes:studentNumber')}
+            rules={[contractRule(studentSchema.shape.studentNumber)]}
+          >
+            <Input disabled={pending} maxLength={40} placeholder={t('classes:optional')} />
+          </Form.Item>
+          <Form.Item
+            name="notes"
+            label={t('classes:notes')}
+            rules={[contractRule(studentSchema.shape.notes)]}
+          >
             <Input.TextArea
-              id="student-notes"
-              name="notes"
               disabled={pending}
-              value={values.notes}
-              onChange={(event) =>
-                setValues((current) => ({ ...current, notes: event.target.value }))
-              }
               rows={3}
               maxLength={500}
               placeholder={t('classes:optional')}
-              aria-describedby="student-notes-count"
+              showCount
             />
-          </div>
-          <p className="field-description" id="student-notes-count">
-            {values.notes.length} / 500
-          </p>
+          </Form.Item>
           <div className="form-actions">
             <Button type="default" disabled={pending} onClick={() => setEditing(null)}>
               {t('classes:cancel')}
@@ -360,7 +355,7 @@ export function ClassStudents({
               {editing === 'new' ? t('classes:addStudent') : t('classes:saveChanges')}
             </Button>
           </div>
-        </form>
+        </Form>
       </AppModal>
       <AppModal
         title={t('classes:deleteStudent2', { v0: deleteTarget?.name ?? '' })}

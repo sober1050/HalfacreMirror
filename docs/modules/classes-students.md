@@ -37,7 +37,7 @@
 
 ### 学生前端流程与导入出口
 
-`ClassStudents` 每页展示 10 条，表单使用共享 `studentSchema.safeParse`。保存或删除成功后重查当前学生查询，并通知父页重查班级人数；失败保留表单错误。
+`ClassStudents` 每页展示 10 条。班级与学生表单使用 Ant `Form` / `Form.Item`，通过[契约规则适配](../components/form-validation.md)逐字段校验，显式关闭浏览器校验气泡；字段错误随当前语言显示。提交前再次解析完整 `classSchema` / `studentSchema`，保存 trim 后的数据，用户内容不做翻译。保存或删除成功后重查当前学生查询，并通知父页重查班级人数；失败保留草稿和错误。
 
 导入成功会清空学生搜索、返回第一页并重新读取全名册；完整名册导出会单独请求不带 search 的学生列表，不只导出当前页或筛选结果。Excel 解析、预览、取消、Worker 和文件格式边界见 [学生文件处理](student-transfer.md)，此处只维护服务端落库契约。
 

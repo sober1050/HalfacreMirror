@@ -74,7 +74,24 @@ export default [
   {
     files: ['apps/web/src/**/*.ts', 'apps/web/src/**/*.tsx'],
     plugins: { 'react-hooks': hooks },
-    rules: { 'react-hooks/rules-of-hooks': 'error', 'react-hooks/exhaustive-deps': 'error' },
+    rules: {
+      'react-hooks/rules-of-hooks': 'error',
+      'react-hooks/exhaustive-deps': 'error',
+      'no-restricted-syntax': [
+        'error',
+        {
+          selector:
+            'JSXOpeningElement[name.name=/^(form|Form)$/]:not(:has(JSXAttribute[name.name="noValidate"][value=null]))',
+          message:
+            '表单必须显式设置 noValidate，使用 Ant Form 和共享契约校验，避免浏览器原生提示。',
+        },
+        {
+          selector:
+            ':matches(JSXOpeningElement[name.name=/^(input|textarea|select|Input|Select)$/], JSXOpeningElement[name.object.name="Input"]) > JSXAttribute[name.name=/^(required|minLength|pattern)$/]',
+          message: '输入规则请通过 Form.Item rules 和 contractRule 声明，不能依赖原生约束校验。',
+        },
+      ],
+    },
   },
   {
     files: ['apps/**/test/**/*.ts', 'packages/**/test/**/*.ts'],

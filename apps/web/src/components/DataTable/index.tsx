@@ -48,6 +48,7 @@ export function ListToolbar({
     <div className={`list-toolbar ${className}`}>
       {(search || filters || onSearch) && (
         <form
+          noValidate
           className="list-toolbar-filters"
           role={onSearch ? 'search' : undefined}
           aria-label={

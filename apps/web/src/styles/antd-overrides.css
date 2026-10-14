@@ -1,4 +1,8 @@
 /* Product adaptations: shared table density, form focus, glass overlays and responsive Ant Design controls. */
+.form-grid .ant-form-item {
+  margin-bottom: 0;
+}
+
 .user-menu.ant-btn {
   height: 40px;
   padding: 0 var(--space-xs);
@@ -99,8 +103,8 @@
   color: #087151;
 }
 
-.form-field > .ant-select {
-  width: 100%;
+.ant-checkbox-group.chip-list {
+  gap: 9px 17px;
 }
 
 .form-actions .ant-btn {

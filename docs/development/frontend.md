@@ -20,6 +20,8 @@
 
 错误保存机器对象，使用[错误适配](../../apps/web/src/common/errors.ts)在渲染时解释；不得存放 Zod message 或服务端自然语言。日期通过[公共 formatter](../../apps/web/src/hooks/useFormatters.ts)，不写固定 zh-CN 或手工时差。
 
+表单遵守[输入校验规范](conventions.md#表单与输入校验)，通过 Ant `Form` / `Form.Item` 和[契约规则适配](../components/form-validation.md)展示字段错误，显式关闭浏览器原生校验。保留回车提交、首个错误聚焦和错误随当前语言更新。
+
 Excel 导出捕获启动时的语言；导入识别所有支持的表头别名，不能依赖当前 UI 语言，具体见[文件处理](../modules/student-transfer.md)。
 
 ## 样式与验证

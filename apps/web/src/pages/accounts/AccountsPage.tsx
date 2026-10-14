@@ -6,8 +6,8 @@ import { roleName } from '../../common/roles';
 import { t } from '../../locales';
 import { useTranslation } from 'react-i18next';
 import { type AppError, validationError } from '../../common/errors';
-import { useRef, useEffect, useState, type FormEvent } from 'react';
-import { App, Avatar, Button, Checkbox, Input, Select, Tag } from 'antd';
+import { useRef, useEffect, useState } from 'react';
+import { App, Avatar, Button, Checkbox, Form, Input, Select, Tag } from 'antd';
 import { KeyRound, Pencil, Plus } from 'lucide-react';
 import {
   createAccountSchema,
@@ -20,6 +20,7 @@ import {
 } from '@halfacre/contracts';
 import { normalizeError } from '../../api/client';
 import { AppModal, ErrorNotice } from '../../components/index';
+import { contractRule } from '../../components/form-validation';
 import { useSession } from '../../stores/session';
 import { DataTable, ListToolbar, TablePagination } from '../../components/DataTable/index';
 import { useRemoteList } from '../../hooks/useRemoteList';
@@ -107,13 +108,12 @@ export function AccountsPage() {
           },
     );
   }
-  async function save(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
+  async function save(submittedValues: AccountValues) {
     if (!editing || submitting.current) return;
     const parsed =
       editing === 'new'
-        ? createAccountSchema.safeParse(values)
-        : updateAccountSchema.safeParse(values);
+        ? createAccountSchema.safeParse(submittedValues)
+        : updateAccountSchema.safeParse(submittedValues);
     if (!parsed.success) {
       setFormError(validationError(parsed.error));
       return;
@@ -169,10 +169,9 @@ export function AccountsPage() {
       if (active.current) setPending(false);
     }
   }
-  async function resetPassword(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
+  async function resetPassword(submittedValues: { password: string }) {
     if (!resetTarget || submitting.current) return;
-    const parsed = resetPasswordSchema.safeParse({ password: resetPasswordValue });
+    const parsed = resetPasswordSchema.safeParse(submittedValues);
     if (!parsed.success) {
       setFormError(validationError(parsed.error));
       return;
@@ -362,92 +361,90 @@ export function AccountsPage() {
         busy={pending}
       >
         {formError && <ErrorNotice message={formError} />}
-        <form className="form-grid" onSubmit={(event) => void save(event)}>
-          <div className="form-field">
-            <label htmlFor="account-username">{t('accounts:username')}</label>
+        <Form<AccountValues>
+          scrollToFirstError={{ focus: true }}
+          key={editing === 'new' ? 'new' : (editing?.id ?? 'closed')}
+          noValidate
+          layout="vertical"
+          className="form-grid"
+          initialValues={values}
+          onValuesChange={(_, nextValues: AccountValues) =>
+            setValues((current) => ({ ...current, ...nextValues }))
+          }
+          onFinish={(nextValues) => void save(nextValues)}
+        >
+          <Form.Item
+            name="username"
+            label={t('accounts:username')}
+            htmlFor="account-username"
+            rules={
+              editing === 'new' ? [contractRule(createAccountSchema.shape.username, true)] : []
+            }
+          >
             <Input
               id="account-username"
               name="username"
-              required
               readOnly={editing !== 'new'}
               disabled={pending}
-              value={values.username}
-              onChange={(event) =>
-                setValues((current) => ({ ...current, username: event.target.value }))
-              }
               autoComplete="off"
               placeholder={t('accounts:forExampleZhangLaoshi')}
-              minLength={3}
               maxLength={40}
             />
-          </div>
-          <div className="form-field">
-            <label htmlFor="account-display-name">{t('accounts:name')}</label>
+          </Form.Item>
+          <Form.Item
+            name="displayName"
+            label={t('accounts:name')}
+            htmlFor="account-display-name"
+            rules={[contractRule(createAccountSchema.shape.displayName, true)]}
+          >
             <Input
               id="account-display-name"
               name="displayName"
-              required
               disabled={pending}
-              value={values.displayName}
-              onChange={(event) =>
-                setValues((current) => ({ ...current, displayName: event.target.value }))
-              }
               placeholder={t('accounts:enterTheTeacherName')}
               maxLength={60}
             />
-          </div>
+          </Form.Item>
           {editing === 'new' && (
-            <div className="form-field">
-              <label htmlFor="account-password">{t('accounts:initialPassword')}</label>
+            <Form.Item
+              name="password"
+              label={t('accounts:initialPassword')}
+              htmlFor="account-password"
+              rules={[contractRule(createAccountSchema.shape.password, true)]}
+            >
               <Input.Password
                 id="account-password"
                 name="password"
-                required
                 disabled={pending}
-                value={values.password}
-                onChange={(event) =>
-                  setValues((current) => ({ ...current, password: event.target.value }))
-                }
                 autoComplete="new-password"
                 placeholder={t('accounts:atLeast12Characters')}
-                minLength={12}
                 maxLength={128}
               />
-            </div>
+            </Form.Item>
           )}
-          <fieldset className="role-checkboxes">
-            <legend>{t('accounts:assignRoles')}</legend>
-            <div className="chip-list">
-              {assignable.map((role) => (
-                <Checkbox
-                  key={role.id}
-                  disabled={pending}
-                  checked={values.roleIds.includes(role.id)}
-                  onChange={(event) =>
-                    setValues((current) => ({
-                      ...current,
-                      roleIds: event.target.checked
-                        ? [...current.roleIds, role.id]
-                        : current.roleIds.filter((id) => id !== role.id),
-                    }))
-                  }
-                >
-                  {roleName(role)}
-                </Checkbox>
-              ))}
-            </div>
-            {!assignable.length && <p className="muted">{t('accounts:noAssignableRoles')}</p>}
-          </fieldset>
+          <Form.Item
+            name="roleIds"
+            label={t('accounts:assignRoles')}
+            rules={[contractRule(createAccountSchema.shape.roleIds)]}
+            extra={!assignable.length ? t('accounts:noAssignableRoles') : undefined}
+          >
+            <Checkbox.Group
+              className="chip-list"
+              aria-label={t('accounts:assignRoles')}
+              disabled={pending}
+              options={assignable.map((role) => ({ value: role.id, label: roleName(role) }))}
+            />
+          </Form.Item>
           {editing !== 'new' && (
-            <div className="form-field">
-              <label htmlFor="account-status">{t('accounts:accountStatus')}</label>
+            <Form.Item
+              name="status"
+              label={t('accounts:accountStatus')}
+              htmlFor="account-status"
+              rules={[contractRule(updateAccountSchema.shape.status, true)]}
+            >
               <Select
                 id="account-status"
-                value={values.status}
                 disabled={pending}
-                onChange={(value: AccountValues['status']) =>
-                  setValues((current) => ({ ...current, status: value }))
-                }
                 options={[
                   { value: 'active', label: t('accounts:active') },
                   {
@@ -457,7 +454,7 @@ export function AccountsPage() {
                   },
                 ]}
               />
-            </div>
+            </Form.Item>
           )}
           <div className="form-actions">
             <Button
@@ -473,7 +470,7 @@ export function AccountsPage() {
               {editing === 'new' ? t('accounts:createAccount') : t('accounts:saveChanges')}
             </Button>
           </div>
-        </form>
+        </Form>
       </AppModal>
       <AppModal
         title={t('accounts:resetPasswordFor', { v0: resetTarget?.displayName ?? '' })}
@@ -486,22 +483,33 @@ export function AccountsPage() {
         description={t('accounts:resettingEndsAllSessionsForThisAccountImmediately')}
       >
         {formError && <ErrorNotice message={formError} />}
-        <form className="form-grid" onSubmit={(event) => void resetPassword(event)}>
-          <div className="form-field">
-            <label htmlFor="account-reset-password">{t('accounts:newPassword')}</label>
+        <Form<{ password: string }>
+          scrollToFirstError={{ focus: true }}
+          key={resetTarget?.id ?? 'closed'}
+          noValidate
+          layout="vertical"
+          className="form-grid"
+          initialValues={{ password: resetPasswordValue }}
+          onValuesChange={(_, nextValues: { password: string }) =>
+            setResetPasswordValue(nextValues.password)
+          }
+          onFinish={(nextValues) => void resetPassword(nextValues)}
+        >
+          <Form.Item
+            name="password"
+            label={t('accounts:newPassword')}
+            htmlFor="account-reset-password"
+            rules={[contractRule(resetPasswordSchema.shape.password, true)]}
+          >
             <Input.Password
               id="account-reset-password"
               name="password"
-              required
               disabled={pending}
-              value={resetPasswordValue}
-              onChange={(event) => setResetPasswordValue(event.target.value)}
               autoComplete="new-password"
               placeholder={t('accounts:atLeast12Characters')}
-              minLength={12}
               maxLength={128}
             />
-          </div>
+          </Form.Item>
           <div className="form-actions">
             <Button
               disabled={pending}
@@ -516,7 +524,7 @@ export function AccountsPage() {
               {t('accounts:confirmPasswordReset')}
             </Button>
           </div>
-        </form>
+        </Form>
       </AppModal>
       <AppModal
         title={t('accounts:theAccountFor', {

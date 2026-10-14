@@ -4,8 +4,8 @@ import { roleName } from '../../common/roles';
 import { t } from '../../locales';
 import { useTranslation } from 'react-i18next';
 import { type AppError, validationError } from '../../common/errors';
-import { useRef, useEffect, useState, type FormEvent } from 'react';
-import { App, Button, Input, Tag } from 'antd';
+import { useRef, useEffect, useState } from 'react';
+import { App, Button, Form, Input, Tag } from 'antd';
 import { Pencil, Plus, Trash2 } from 'lucide-react';
 import {
   MENU_DEFINITIONS,
@@ -17,6 +17,7 @@ import {
 import { Link } from 'react-router-dom';
 import { normalizeError } from '../../api/client';
 import { AppModal, ErrorNotice } from '../../components/index';
+import { contractRule } from '../../components/form-validation';
 import { useSession } from '../../stores/session';
 import { DataTable, ListToolbar, TablePagination } from '../../components/DataTable/index';
 import { useRemoteList } from '../../hooks/useRemoteList';
@@ -74,11 +75,12 @@ export function RolesPage() {
         : { code: role.code, name: role.name, description: role.description },
     );
   }
-  async function save(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
+  async function save(submittedValues: CreateRoleInput) {
     if (!editing || submitting.current) return;
     const parsed =
-      editing === 'new' ? createRoleSchema.safeParse(values) : updateRoleSchema.safeParse(values);
+      editing === 'new'
+        ? createRoleSchema.safeParse(submittedValues)
+        : updateRoleSchema.safeParse(submittedValues);
     if (!parsed.success) {
       setFormError(validationError(parsed.error));
       return;
@@ -255,56 +257,60 @@ export function RolesPage() {
         busy={pending}
       >
         {formError && <ErrorNotice message={formError} />}
-        <form className="form-grid" onSubmit={(event) => void save(event)}>
-          <div className="form-field">
-            <label htmlFor="role-name">{t('roles:roleName')}</label>
+        <Form<CreateRoleInput>
+          scrollToFirstError={{ focus: true }}
+          key={editing === 'new' ? 'new' : (editing?.id ?? 'closed')}
+          noValidate
+          layout="vertical"
+          className="form-grid"
+          initialValues={values}
+          onValuesChange={(_, nextValues: CreateRoleInput) => setValues(nextValues)}
+          onFinish={(nextValues) => void save(nextValues)}
+        >
+          <Form.Item
+            name="name"
+            label={t('roles:roleName')}
+            htmlFor="role-name"
+            rules={[contractRule(createRoleSchema.shape.name, true)]}
+          >
             <Input
               id="role-name"
               name="name"
-              required
               disabled={pending}
-              value={values.name}
-              onChange={(event) =>
-                setValues((current) => ({ ...current, name: event.target.value }))
-              }
               placeholder={t('roles:forExampleSubjectLead')}
               maxLength={40}
             />
-          </div>
-          <div className="form-field">
-            <label htmlFor="role-code">{t('roles:roleCode')}</label>
+          </Form.Item>
+          <Form.Item
+            name="code"
+            label={t('roles:roleCode')}
+            htmlFor="role-code"
+            rules={editing === 'new' ? [contractRule(createRoleSchema.shape.code, true)] : []}
+          >
             <Input
               id="role-code"
               name="code"
-              required
               disabled={editing !== 'new' || pending}
-              value={values.code}
-              onChange={(event) =>
-                setValues((current) => ({ ...current, code: event.target.value }))
-              }
               placeholder={t('roles:forExampleTeachingLead')}
-              minLength={2}
               maxLength={40}
             />
-          </div>
-          <div className="form-field">
-            <label htmlFor="role-description">{t('roles:roleDescription')}</label>
+          </Form.Item>
+          <Form.Item
+            name="description"
+            label={t('roles:roleDescription')}
+            htmlFor="role-description"
+            rules={[contractRule(createRoleSchema.shape.description)]}
+            extra={<span id="role-description-count">{values.description.length} / 200</span>}
+          >
             <Input.TextArea
               id="role-description"
               name="description"
               disabled={pending}
-              value={values.description}
-              onChange={(event) =>
-                setValues((current) => ({ ...current, description: event.target.value }))
-              }
               rows={3}
               maxLength={200}
               aria-describedby="role-description-count"
             />
-            <p className="field-description" id="role-description-count">
-              {values.description.length} / 200
-            </p>
-          </div>
+          </Form.Item>
           <div className="form-actions">
             <Button disabled={pending} onClick={() => setEditing(null)}>
               {t('roles:cancel')}
@@ -313,7 +319,7 @@ export function RolesPage() {
               {editing === 'new' ? t('roles:createRole') : t('roles:saveChanges')}
             </Button>
           </div>
-        </form>
+        </Form>
       </AppModal>
       <AppModal
         title={t('roles:deleteRole', { v0: deleteTarget?.name ?? '' })}

@@ -3,14 +3,16 @@ import { authenticationApi } from '../../api/authentication';
 import { LanguageSelector } from '../../stores/preferences';
 import { t } from '../../locales';
 import { useTranslation } from 'react-i18next';
-import { type AppError } from '../../common/errors';
-import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { Button, Input } from 'antd';
+import { type AppError, validationError } from '../../common/errors';
+import { useEffect, useRef, useState } from 'react';
+import { Button, Form, Input } from 'antd';
+import { loginSchema } from '@halfacre/contracts';
 import { ArrowRight, LockKeyhole, UserRound } from 'lucide-react';
 import { Brand, ErrorNotice } from '../../components/index';
 import { normalizeError } from '../../api/client';
 import { useSession } from '../../stores/session';
 import { Copyright } from '../../layouts/AppLayout/Copyright';
+import { contractRule } from '../../components/form-validation';
 
 export function LoginPage() {
   useTranslation();
@@ -26,18 +28,18 @@ export function LoginPage() {
     };
   }, []);
 
-  async function login(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
+  async function login(values: { username: string; password: string }) {
     if (submitting.current) return;
+    const parsed = loginSchema.safeParse(values);
+    if (!parsed.success) {
+      setError(validationError(parsed.error));
+      return;
+    }
     submitting.current = true;
-    const values = new FormData(event.currentTarget);
     setPending(true);
     setError(null);
     try {
-      const authenticated = await authenticationApi.login({
-        username: String(values.get('username') ?? ''),
-        password: String(values.get('password') ?? ''),
-      });
+      const authenticated = await authenticationApi.login(parsed.data);
       if (active.current) authenticate(authenticated);
     } catch (cause) {
       if (active.current) setError(normalizeError(cause));
@@ -91,13 +93,21 @@ export function LoginPage() {
               <ErrorNotice message={error} />
             </div>
           )}
-          <form className="form-grid login-form" onSubmit={(event) => void login(event)}>
-            <div className="form-field">
-              <label htmlFor="login-username">{t('authentication:username')}</label>
+          <Form
+            scrollToFirstError={{ focus: true }}
+            className="form-grid login-form"
+            layout="vertical"
+            noValidate
+            onFinish={(values) => void login(values)}
+          >
+            <Form.Item
+              name="username"
+              label={t('authentication:username')}
+              htmlFor="login-username"
+              rules={[contractRule(loginSchema.shape.username, true)]}
+            >
               <Input
                 id="login-username"
-                name="username"
-                required
                 disabled={pending}
                 autoComplete="username"
                 prefix={<UserRound size={16} aria-hidden="true" />}
@@ -105,20 +115,22 @@ export function LoginPage() {
                 maxLength={40}
                 size="large"
               />
-            </div>
-            <div className="form-field">
-              <label htmlFor="login-password">{t('authentication:password')}</label>
+            </Form.Item>
+            <Form.Item
+              name="password"
+              label={t('authentication:password')}
+              htmlFor="login-password"
+              rules={[contractRule(loginSchema.shape.password, true)]}
+            >
               <Input.Password
                 id="login-password"
-                name="password"
-                required
                 disabled={pending}
                 autoComplete="current-password"
                 prefix={<LockKeyhole size={16} aria-hidden="true" />}
                 maxLength={128}
                 size="large"
               />
-            </div>
+            </Form.Item>
             <Button
               type="primary"
               htmlType="submit"
@@ -129,7 +141,7 @@ export function LoginPage() {
               {t('authentication:signInToWorkspace')}
               <ArrowRight size={16} aria-hidden="true" />
             </Button>
-          </form>
+          </Form>
         </div>
         <footer>
           <Copyright />
