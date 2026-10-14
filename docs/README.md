@@ -42,6 +42,10 @@
 - [出勤点名](modules/attendance.md)
 - [随机点名](modules/random-roll-call.md)
 
+## 待实施方案
+
+待实施改造见[方案目录](../plan/README.md)及[工程化整体改造方案](../plan/engineering-modernization.md)。方案中的目标能力不代表当前实现，实施后再同步对应架构、能力和业务文档。
+
 ## 文档的验证边界
 
 `pnpm docs:check` 检查相对链接、锚点、导航、源码索引，以及模块/能力页的必需章节、正文、模板占位符和源码/测试证据链接。新业务必须按[交付标准](development/documentation.md)同步文档，缺少文档不能标记完成。
