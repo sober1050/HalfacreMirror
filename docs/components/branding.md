@@ -19,6 +19,8 @@
 
 ## 使用示例
 
+登录页装饰由 [`LoginPage`](../../apps/web/src/pages/login/LoginPage.tsx) 与[登录样式](../../apps/web/src/pages/login/login.css)维护：右侧蓝卡显示“半亩”，左侧白卡显示“方塘”，沿用居中的宋体竖排，蓝卡使用米白色文字。日文对应“半畝 / 方塘”，英文对应“Halfacre / Mirror”，英文收紧字距以保持文字位于卡片内。装饰整体设置 `aria-hidden="true"`，720px 及以下随品牌面板隐藏。
+
 [AppShell](../../apps/web/src/layouts/AppLayout/AppShell.tsx)将共享菜单目录、menuIcons 与当前语言组合成导航项；[WorkspacePage](../../apps/web/src/pages/workspace/WorkspacePage.tsx)使用同一机器目录呈现功能入口。新增菜单先更新契约、图标、路由和服务端访问规则，再添加三语菜单标题；功能解释保留在模块文档。审计入口额外要求内建管理员，不能仅授予普通菜单。此处引用真实消费者，不提供独立执行示例。
 
 ## 状态与副作用

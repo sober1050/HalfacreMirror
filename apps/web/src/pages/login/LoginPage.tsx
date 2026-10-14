@@ -72,7 +72,9 @@ export function LoginPage() {
             <div className="pond-orbit orbit-one" />
             <div className="pond-orbit orbit-two" />
             <div className="pond-orbit orbit-three" />
-            <div className="pond-stone stone-back" />
+            <div className="pond-stone stone-back">
+              <span>{t('authentication:halfacre')}</span>
+            </div>
             <div className="pond-stone stone-front">
               <span>{t('authentication:mirror')}</span>
             </div>
