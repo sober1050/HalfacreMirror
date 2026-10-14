@@ -4,7 +4,7 @@
 
 ## 职责与边界
 
-[数据库连接](../../apps/api/src/platform/database/client.ts)提供 UTC 连接池和 Drizzle；[基线验证](../../apps/api/src/platform/database/baseline.ts)拒绝旧库、错误 lineage 与外键。项目尚未上线，本次重建全新 SQL 基线，不提供 UUID 数据、旧 URL 或浏览器进度兼容。现有本地库不会自动删除或迁移，开发和验收使用新库。
+[数据库连接](../../apps/api/src/platform/database/client.ts)提供 UTC 连接池和 Drizzle；[基线验证](../../apps/api/src/platform/database/baseline.ts)拒绝旧库、错误 lineage 与外键。仅支持当前雪花 ID 数据库基线，不提供旧 UUID 数据、旧 URL 或旧浏览器进度兼容。现有本地库不会自动删除或迁移，开发和验收使用新库。
 
 ## 公开接口
 
@@ -31,7 +31,11 @@
 
 ### 迁移执行
 
-[迁移器](../../apps/api/src/platform/database/migrate.ts)以 session advisory lock `(184371,2)` 串行整轮操作。首次引导只接受 public 下没有表、视图、物化视图、序列等持久关系的空库；发现旧非空库直接拒绝并保留对象。首次元数据和水位原子提交后，正常迁移逐文件事务执行，成功记录 name/checksum/applied_at；重跑核对原文 SHA，未知或被修改的已登记文件拒绝继续。没有自动 down 命令。
+[迁移器](../../apps/api/src/platform/database/migrate.ts)以 session advisory lock `(184371,2)` 串行整轮操作。首次引导只接受 public 下没有表、视图、物化视图、序列等持久关系的空库；发现旧非空库直接拒绝并保留对象。
+
+首次元数据 DDL、引导节点水位与首条迁移记录原子提交后，才打开独立发号连接，确保其能够读取元数据。后续迁移先从已提交水位覆盖的范围中取得 ID，再开始逐文件迁移事务；水位由发号连接独立提交，迁移回滚不回收已发 ID。发号范围的预留规则见[发号能力](identifiers.md#状态与副作用)。
+
+每个迁移事务执行 SQL 并记录 name/checksum/applied_at；重跑核对原文 SHA，未知或被修改的已登记文件拒绝继续。没有自动 down 命令。
 
 ### 应用维护关系
 
@@ -55,6 +59,6 @@
 
 ## 维护清单
 
-- 已发布新基线后的变更新增顺序迁移，不修改历史 SHA；当前旧未上线迁移已由本次新基线替换。
+- 基线发布后的变更新增顺序迁移，保留已应用文件内容与 SHA。
 - 新表需要雪花主键、明确模块所有者、存在性/删除用例和并发测试，禁止数据库外键。
 - 发号状态不随逐例业务表清理重置；备份恢复需同时保留元数据水位。

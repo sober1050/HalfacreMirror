@@ -30,7 +30,6 @@
 - [雪花 ID 与无外键关联](architecture/identifiers.md)
 - [时间与时区](architecture/time-and-timezones.md)
 - [机器错误协议](architecture/error-protocol.md)
-- [工程基线 ADR](architecture/decisions/001-engineering-baseline.md)
 - [前端指南](development/frontend.md) · [后端指南](development/backend.md)
 
 ## 公共封装
@@ -51,9 +50,9 @@
 - [随机点名](modules/random-roll-call.md)
 - [组织管理审计](modules/audit.md)
 
-## 实施方案
+## 方案与过程记录
 
-改造范围与实施要求见[方案目录](../plan/README.md)及[工程化整体改造方案](../plan/engineering-modernization.md)。方案中的目标能力不代表当前实现，实施后再同步对应架构、能力和业务文档。
+改造方案、任务拆解和阶段验收记录见[方案与过程记录目录](../plan/README.md)。文档归属与完成后的整理要求见[文档交付标准](development/documentation.md#文档归属与过程记录)。
 
 ## 文档的验证边界
 
