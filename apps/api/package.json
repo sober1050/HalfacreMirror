@@ -10,7 +10,11 @@
     "typecheck": "tsc --noEmit",
     "test": "node --import tsx --test test/*.test.ts",
     "db:migrate": "node --import tsx scripts/migrate.ts",
-    "db:seed": "node --import tsx scripts/seed.ts"
+    "db:seed": "node --import tsx scripts/seed.ts",
+    "test:unit": "node --import tsx --test test/password.test.ts test/platform.test.ts",
+    "test:integration": "node --import tsx scripts/test-integration.ts",
+    "openapi:generate": "node --import tsx scripts/openapi.ts --write",
+    "openapi:check": "node --import tsx scripts/openapi.ts --check"
   },
   "dependencies": {
     "@fastify/cookie": "^11.0.2",

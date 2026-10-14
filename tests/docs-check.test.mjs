@@ -3,6 +3,7 @@ import { mkdtemp, mkdir, readFile, rm, symlink, writeFile } from 'node:fs/promis
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { spawnSync } from 'node:child_process';
+import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import { test } from 'node:test';
 import { parsers } from 'prettier/plugins/markdown';
@@ -490,9 +491,10 @@ for (const example of ['student-preview', 'student-workbook']) {
     );
     assert.equal(examples.length, 1, `Keep one executable documentation block for ${example}`);
     const root = fileURLToPath(new URL('../', import.meta.url));
+    const require = createRequire(new URL('../apps/api/package.json', import.meta.url));
     const result = spawnSync(
       process.execPath,
-      ['--input-type=module', '--eval', examples[0].value],
+      ['--import', require.resolve('tsx'), '--input-type=module', '--eval', examples[0].value],
       {
         cwd: root,
         encoding: 'utf8',

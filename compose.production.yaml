@@ -1,0 +1,78 @@
+name: ${COMPOSE_PROJECT_NAME:-halfacre-production-v2}
+
+services:
+  postgres:
+    image: postgres:17-alpine@sha256:b0f9560a2de083e2cc7382e75f808c7381a32852a7ec49117deedb300e552b24
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-halfacre}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in the deployment env file}
+      POSTGRES_DB: ${POSTGRES_DB:-halfacre_modernized}
+      TZ: UTC
+    command: ['postgres', '-c', 'timezone=UTC']
+    volumes:
+      - database:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"']
+      interval: 3s
+      timeout: 3s
+      retries: 30
+    restart: unless-stopped
+
+  api:
+    build:
+      context: .
+      target: api
+    image: ${API_IMAGE:-halfacre-api:local}
+    environment:
+      NODE_ENV: production
+      TZ: UTC
+      HOST: 0.0.0.0
+      PORT: 3001
+      DATABASE_URL: ${DATABASE_URL:?Set DATABASE_URL in the deployment env file}
+      APP_ORIGIN: ${APP_ORIGIN:?Set the public HTTPS origin}
+      SNOWFLAKE_NODE_ID: ${SNOWFLAKE_NODE_ID:-10}
+      SNOWFLAKE_MIGRATION_NODE_ID: ${SNOWFLAKE_MIGRATION_NODE_ID:-1}
+      SNOWFLAKE_SEED_NODE_ID: ${SNOWFLAKE_SEED_NODE_ID:-2}
+      ADMIN_USERNAME: ${ADMIN_USERNAME:-admin}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
+      TRUSTED_PROXY_CIDRS: ${TRUSTED_PROXY_CIDRS:-}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test:
+        [
+          'CMD',
+          'node',
+          '-e',
+          "fetch('http://127.0.0.1:3001/api/health/ready').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))",
+        ]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    stop_grace_period: 15s
+    restart: unless-stopped
+
+  web:
+    build:
+      context: .
+      target: web
+    image: ${WEB_IMAGE:-halfacre-web:local}
+    environment:
+      SITE_ADDRESS: ${SITE_ADDRESS:?Set SITE_ADDRESS to the public hostname}
+      TLS_CONFIG: ${TLS_CONFIG:-}
+    ports:
+      - '${HTTP_BIND:-0.0.0.0}:${HTTP_PORT:-80}:80'
+      - '${HTTPS_BIND:-0.0.0.0}:${HTTPS_PORT:-443}:443'
+    volumes:
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      api:
+        condition: service_healthy
+    restart: unless-stopped
+
+volumes:
+  database:
+  caddy_data:
+  caddy_config:

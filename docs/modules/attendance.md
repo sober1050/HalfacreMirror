@@ -12,11 +12,13 @@
 
 ### 职责、入口与数据归属
 
-[AttendancePage](../../apps/web/src/pages/AttendancePage.tsx) 管理班级选择、开始请求和历史列表；[AttendanceSession](../../apps/web/src/pages/AttendanceSession.tsx) 管理本次点名、快捷键、原因编辑与完成操作。同文件导出的 `attendanceTime` 用浏览器的 `Intl.DateTimeFormat('zh-CN')` 格式化时间，格式化不改变数据库时间，时区取浏览器环境。
+[AttendancePage](../../apps/web/src/pages/attendance/AttendancePage.tsx) 管理班级选择、开始请求和历史列表；[AttendanceSession](../../apps/web/src/pages/attendance/components/AttendanceSession.tsx) 管理本次点名、快捷键、原因编辑与完成操作。同文件导出的 `attendanceTime` 用浏览器的 `Intl.DateTimeFormat('zh-CN')` 格式化时间，格式化不改变数据库时间，时区取浏览器环境。
 
-服务端路由位于 [app.ts](../../apps/api/src/app.ts)，事务内业务操作位于 [attendance.ts](../../apps/api/src/attendance.ts)，共享接口位于 [contracts](../../packages/contracts/src/index.ts)。`attendance_sessions.owner_id` 独立持有当前账户归属；删除原班级后仍能查询历史。管理员没有跨账户特例。
+服务端路由位于 [路由入口](../../apps/api/src/modules/attendance/module.ts)，事务内业务操作位于 [点名仓储](../../apps/api/src/modules/attendance/repositories/repository.ts)，共享接口位于 [contracts](../../packages/contracts/src/index.ts)。`attendance_sessions.owner_id` 独立持有当前账户归属；删除原班级后仍能查询历史。管理员没有跨账户特例。
 
 `attendance` 菜单路径 `/attendance`，授予 `attendance.read` / `attendance.manage`。点名有自己的班级选择 API，不要求另有 `classes.read`；仅具备点名菜单的账户可以使用自己的既有班级。
+
+[AttendanceService](../../apps/api/src/modules/attendance/services/service.ts) 通过班级公开能力取得完整名册，再在当前事务保存快照；[点名模型](../../apps/api/src/modules/attendance/models/schema.ts) 不定义外键。页面使用[集中 API](../../apps/web/src/api/attendance.ts)与[局部样式](../../apps/web/src/pages/attendance/attendance.css)。
 
 ## 业务规则与流程
 
@@ -31,7 +33,7 @@
 
 数据库部分唯一索引进一步限制同一非空 classId 只能有一个进行中记录。`started_at` 使用数据库默认 `now()`，属于服务器事务时间，不接受客户端时钟。原学生备注不进入点名快照。
 
-班级改名、学生改名/学号变化、后续增删学生都不改变已有快照。删除班级/学生仅将相关外键置空；记录列表通过“全部点名记录”仍可访问，已被置空 classId 的历史不会命中原 classId 筛选。保留的原请求 key 也能返回已删除班级的原点名。
+班级改名、学生改名/学号变化、后续增删学生都不改变已有快照。删除班级/学生时，应用通过受控能力在同一事务内显式置空历史来源引用；数据库不建立外键；记录列表通过“全部点名记录”仍可访问，已被置空 classId 的历史不会命中原 classId 筛选。保留的原请求 key 也能返回已删除班级的原点名。
 
 ### 状态变更与完成
 
@@ -60,13 +62,13 @@
 | 方法与路径                                   | 权限                | 输入                                                                 | 成功响应                               |
 | -------------------------------------------- | ------------------- | -------------------------------------------------------------------- | -------------------------------------- |
 | `GET /api/attendance/classes`                | `attendance.read`   | 可选 query `search`，规则同班级查询                                  | `200 Classroom[]`                      |
-| `GET /api/attendance`                        | `attendance.read`   | 可选 query `classId: UUID`、`status=in_progress\|completed`          | `200 AttendanceRecord[]`               |
-| `POST /api/attendance`                       | `attendance.manage` | `{ classId: UUID, requestId: UUID }`                                 | `201 AttendanceDetail`，复用时也是 201 |
-| `GET /api/attendance/:id`                    | `attendance.read`   | 点名记录 UUID                                                        | `200 AttendanceDetail`                 |
+| `GET /api/attendance`                        | `attendance.read`   | 可选 query `classId: EntityId`、`status=in_progress\|completed`      | `200 AttendanceRecord[]`               |
+| `POST /api/attendance`                       | `attendance.manage` | `{ classId: EntityId, requestId: UUID }`                             | `201 AttendanceDetail`，复用时也是 201 |
+| `GET /api/attendance/:id`                    | `attendance.read`   | 点名记录雪花 ID                                                      | `200 AttendanceDetail`                 |
 | `PATCH /api/attendance/:id/entries/:entryId` | `attendance.manage` | `{ status?: 'present'\|'absent', absenceReason?: string }`，至少一项 | `200 AttendanceDetail`                 |
 | `POST /api/attendance/:id/complete`          | `attendance.manage` | 无 body 或空对象；拒绝额外字段                                       | `200 AttendanceDetail`                 |
 
-所有 ID 路径均校验 UUID。开始、修改 body 和记录列表 query 是严格 schema，不能指定 owner、时间、名册或未知字段。缺勤原因先 trim、拒绝 NUL、最多 500 字符；允许空字符串。不存在点名、访问他人记录、条目与记录不匹配均为 `404 NOT_FOUND`。
+所有实体 ID 路径均校验正十进制雪花 ID。开始、修改 body 和记录列表 query 是严格 schema，不能指定 owner、时间、名册或未知字段。缺勤原因先 trim、拒绝 NUL、最多 500 字符；允许空字符串。不存在点名、访问他人记录、条目与记录不匹配均为 `404 NOT_FOUND`。
 
 #### 返回类型
 
@@ -112,7 +114,7 @@
 ## 维护清单
 
 - 状态或计数变化同步共享联合类型/schema、数据库 CHECK/长度、新迁移、聚合 SQL、详情统计和完成规则。
-- 快照字段或删除行为变化同步点名表、班级/学生外键关系、历史响应和测试；保留请求 key 映射的幂等语义。
+- 快照字段或删除行为变化同步点名表、班级/学生显式引用清理能力、历史响应和测试；保留请求 key 映射的幂等语义。
 - 快捷键/更正/导航变化同步读写锁、取消与迟到响应保护、桌面/移动浏览器用例和本页。
 
 [返回模块目录](README.md) · [返回文档首页](../README.md) · [数据库与迁移](../backend/database.md)

@@ -4,56 +4,61 @@
 
 ## 准备环境
 
-需要 Node.js 24+、pnpm 12.5.1 和可用的 Docker。版本要求见[根清单](../../package.json)。从仓库根目录执行：
+需要Node.js 24、pnpm 12.5.1和Docker。具体版本见[根清单](../../package.json)，使用冻结锁文件安装：
 
 ```bash
-pnpm install
+pnpm install --frozen-lockfile
 ```
 
-首次创建 `.env` 时复制[配置示例](../../.env.example)；已有文件时保留现值：
+本次采用全新数据库基线，不升级旧UUID库。已有 `.env`、数据库和卷全部保留，另建未跟踪的 `.env.modernized`：
 
 ```bash
-cp .env.example .env
+cp .env.example .env.modernized
 ```
 
-在 `.env` 设置 `ADMIN_PASSWORD`（12–128 位）。`ADMIN_USERNAME` 默认 `admin`；种子脚本不会重置已有管理员密码。不要在文档、截图、提交或命令输出中暴露实际密码。
+在新文件中核对 `DATABASE_URL` 指向 `127.0.0.1:55437/halfacre_modernized`，`POSTGRES_PORT=55437`，设置12–128位的 `ADMIN_PASSWORD`。不要复制原开发库URL。密码含URL保留字符时须在连接串中编码；不得把实际秘密写入提交或日志。
 
-## 初始化并启动
+显式加载新环境后运行以下命令。已导出的配置优先于原 `.env`；不要开启shell命令回显。
 
 ```bash
-docker compose up -d --wait postgres
+set -a
+. ./.env.modernized
+set +a
+docker compose --env-file .env.modernized up -d --wait postgres
 pnpm db:migrate
 pnpm db:seed
 pnpm dev
 ```
 
-浏览器打开 `http://localhost:5173`。Web 5173 代理到 API 3001；数据库通过 `127.0.0.1:55436` 暴露。数据库数据保存在 Compose 命名卷中。
+## 服务和数据归属
 
-| 情况               | 处理方式                                                                          |
-| ------------------ | --------------------------------------------------------------------------------- |
-| 新环境             | 先迁移，再 seed，最后启动                                                         |
-| 拉取了新增迁移     | 执行 `pnpm db:migrate`；已执行 SQL 不应被修改                                     |
-| 初始管理员登录失败 | 确认实际账户密码；已有密码可能已修改，重新 seed 不会重置                          |
-| 启动提示端口占用   | 检查已有服务，复用正确实例或停止自己启动的进程；不要直接终止无关服务              |
-| 修改 Web/API 端口  | 同步检查 `APP_ORIGIN`、Vite 代理及浏览器测试地址；仅改 `WEB_PORT` 不会改 API 代理 |
+浏览器打开 `http://localhost:5173`，Web代理到API3001。[开发Compose](../../compose.yaml)使用独立项目 `halfacre-modernized-development`、库 `halfacre_modernized` 和卷 `modernized_postgres_data`，不复用旧项目卷。PostgreSQL及API运行采用UTC，界面按浏览器时区显示时间。
 
-配置解析及默认值见[服务端运行时](../backend/runtime.md)，代理配置见 [vite.config.ts](../../apps/web/vite.config.ts)。
+迁移入口只接受空schema或已登记的新基线，不会清空不匹配的库。遇到旧库拒绝时检查URL并新建环境，不修改历史数据库。seed初始化内建角色和首个管理员，重复执行不重置密码。
 
-## 停止和恢复
+| 情况           | 处理                                               |
+| -------------- | -------------------------------------------------- |
+| 全新环境       | 先迁移、seed，再启动服务                           |
+| 新增顺序迁移   | 停止相关写入并执行迁移；不要修改已应用文件         |
+| 管理员登录失败 | 核对正在运行的环境和当前密码；不要靠seed重置       |
+| 发号节点占用   | 查找自己启动的同节点进程并正常停止；不删除水位记录 |
+| 端口占用       | 使用独立端口或停止自己启动的服务，不终止无关进程   |
+| 切换端口       | 同步 `APP_ORIGIN`、Vite代理与浏览器地址            |
 
-使用 `Ctrl+C` 停止前后端。开发脚本会等待子进程退出，启动失败时停止同批启动的另一服务；详情见[命令目录](commands.md)。停止数据库并保留数据：
+配置详情见[运行时](../backend/runtime.md)和[配置手册](../operations/configuration.md)。教师业务数据始终按账户隔离，系统管理员也不例外。
+
+## 停止与验证
+
+`Ctrl+C`停止同批前后端进程。停止数据库并保留数据：
 
 ```bash
-docker compose stop postgres
+docker compose --env-file .env.modernized stop postgres
 ```
 
-再次开发时启动 PostgreSQL 与 `pnpm dev` 即可。删除数据卷会删除数据库数据，不应作为日常停止步骤。
+再次开发时先启动同一数据库，再运行 `pnpm dev`；普通停止不删除数据卷。原开发数据库不属于本次新环境，不能顺手清理。
+
+快速验证使用 `pnpm check`；真实数据库、浏览器及生产恢复分别使用 `pnpm test:integration`、`pnpm test:browser:isolated`、`pnpm test:release`。隔离入口自行创建测试库，不使用当前开发连接。完整要求见[测试指南](testing.md)。
 
 ## 第一个开发任务
 
-1. 查看 `git status --short`，区分已有工作与本次任务。
-2. 阅读[开发规范](conventions.md)以及所改[模块](../modules/README.md)或[组件](../components/README.md)。
-3. 沿[功能接入流程](adding-feature.md)明确字段、归属、权限和验证范围，再修改对应层。
-4. 执行[测试与验收](testing.md)要求的检查。普通 `pnpm check` 不包含浏览器验收；数据库测试缺少连接配置时会跳过。
-
-浏览器可见的班级、学生和点名记录属于当前登录账户。为了测试跨账户隔离，请使用独立测试环境和临时数据，不能从“管理员能管理账户”推断管理员可以读取他人的班级。
+先查看 `git status --short`，保留已有改动；阅读[开发规范](conventions.md)、对应[模块](../modules/README.md)或[公共组件](../components/README.md)，沿[功能接入](adding-feature.md)明确契约、权限、事务、翻译、文档和验证范围。新增表保留主键、唯一约束和索引，禁止数据库外键及级联约束。

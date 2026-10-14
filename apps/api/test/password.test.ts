@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { hashPassword, verifyPassword, hashToken } from '../src/password.js';
+import { hashPassword, verifyPassword, hashToken } from '../src/platform/security/password.js';
 
 test('password hashing uses fresh salts and verifies Unicode passwords', async () => {
   const password = '半亩方塘密码-2026!';

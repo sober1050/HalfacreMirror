@@ -1,11 +1,15 @@
-import { readConfig } from '../src/config.js';
-import { seedDatabase } from '../src/db/seed.js';
-
-const result = await seedDatabase(
-  readConfig().databaseUrl,
-  process.env.ADMIN_USERNAME ?? 'admin',
-  process.env.ADMIN_PASSWORD,
-);
-console.log(
-  result === 'created' ? '内建角色与管理员已初始化。' : '初始化完成：保留已有账户和密码。',
-);
+import { cliFailure } from '../src/platform/observability/diagnostics.js';
+import { readConfig } from '../src/platform/config/index.js';
+import { loadEnvironment } from '../src/platform/config/environment.js';
+import { seedDatabase } from '../src/bootstrap/seed.js';
+try {
+  loadEnvironment();
+  const result = await seedDatabase(
+    readConfig().databaseUrl,
+    process.env.ADMIN_USERNAME ?? 'admin',
+    process.env.ADMIN_PASSWORD,
+  );
+  console.log(result === 'created' ? 'SEED_CREATED' : 'SEED_EXISTING_PRESERVED');
+} catch (error) {
+  cliFailure(error);
+}

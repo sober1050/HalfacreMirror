@@ -8,18 +8,22 @@
 
 账户经由 `account_roles` 获得多个角色，角色经由 `role_menus` 获得菜单，菜单再映射到稳定接口权限码。菜单目录由 [共享契约](../../packages/contracts/src/index.ts) 中的 `menuIds` / `MENU_DEFINITIONS` 维护；当前不支持运行时自建菜单或单独配置按钮权限。
 
-真实写入入口集中在 [app.ts](../../apps/api/src/app.ts)，角色列表、菜单并集和防越权函数在 [store.ts](../../apps/api/src/store.ts)，持久化结构在 [schema.ts](../../apps/api/src/db/schema.ts)。角色、授权属于全局管理资源。
+真实写入入口集中在 [路由入口](../../apps/api/src/modules/identity/routes.ts)，角色列表、菜单并集和防越权函数在 [身份仓储](../../apps/api/src/modules/identity/repositories/repository.ts)，持久化结构在 [schema.ts](../../apps/api/src/modules/identity/models/schema.ts)。角色、授权属于全局管理资源。
 
 ## 代码入口
 
 角色列表、菜单勾选、管理表单与确认框使用 Ant Design 和[公共组件](../components/README.md)，沿用统一的黑白主调、清晰内容面板与语义状态色；角色和授权草稿仍由各页面持有。
 
-| 入口                                                                           | 当前消费者与责任                                                |
-| ------------------------------------------------------------------------------ | --------------------------------------------------------------- |
-| [RolesPage](../../apps/web/src/pages/RolesPage.tsx)                            | 角色维护页，创建/修改/删除和跳转授权                            |
-| [AuthorizationPage](../../apps/web/src/pages/AuthorizationPage.tsx)            | 授权页，选角色、编辑菜单草稿和全量提交                          |
-| [app.ts](../../apps/api/src/app.ts) 与 [store.ts](../../apps/api/src/store.ts) | 两个页面与账户角色选择器共用的角色/菜单接口及授权检查           |
-| [共享契约](../../packages/contracts/src/index.ts)                              | 所有菜单消费者共用目录、权限、Role/MenuDefinition 和输入 schema |
+| 入口                                                                                                                                    | 当前消费者与责任                                                |
+| --------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------- |
+| [RolesPage](../../apps/web/src/pages/roles/RolesPage.tsx)                                                                               | 角色维护页，创建/修改/删除和跳转授权                            |
+| [AuthorizationPage](../../apps/web/src/pages/authorization/AuthorizationPage.tsx)                                                       | 授权页，选角色、编辑菜单草稿和全量提交                          |
+| [路由入口](../../apps/api/src/modules/identity/routes.ts) 与 [身份仓储](../../apps/api/src/modules/identity/repositories/repository.ts) | 两个页面与账户角色选择器共用的角色/菜单接口及授权检查           |
+| [共享契约](../../packages/contracts/src/index.ts)                                                                                       | 所有菜单消费者共用目录、权限、Role/MenuDefinition 和输入 schema |
+
+[模块装配](../../apps/api/src/modules/identity/module.ts) 注入审计能力；[身份 seed](../../apps/api/src/modules/identity/repositories/seed.ts) 只初始化缺失角色和默认授权。页面使用[角色 API](../../apps/web/src/api/roles.ts)。
+
+[授权局部样式](../../apps/web/src/pages/authorization/authorization.css)只处理菜单授权布局。
 
 ## 业务规则与流程
 
@@ -37,7 +41,7 @@
 
 ### 角色管理
 
-Web 页面为 [RolesPage](../../apps/web/src/pages/RolesPage.tsx)，路径 `/roles`，菜单授予 `roles.read` / `roles.manage`。
+Web 页面为 [RolesPage](../../apps/web/src/pages/roles/RolesPage.tsx)，路径 `/roles`，菜单授予 `roles.read` / `roles.manage`。
 
 | 方法与路径              | 权限                                             | 输入                           | 成功响应           |
 | ----------------------- | ------------------------------------------------ | ------------------------------ | ------------------ |
@@ -54,7 +58,7 @@ Web 页面为 [RolesPage](../../apps/web/src/pages/RolesPage.tsx)，路径 `/rol
 
 ### 菜单授权
 
-Web 页面为 [AuthorizationPage](../../apps/web/src/pages/AuthorizationPage.tsx)，路径 `/authorization`，该菜单授予 `roles.read` / `roles.grant`。
+Web 页面为 [AuthorizationPage](../../apps/web/src/pages/authorization/AuthorizationPage.tsx)，路径 `/authorization`，该菜单授予 `roles.read` / `roles.grant`。
 
 | 方法与路径                 | 权限                                    | 输入                    | 成功响应                             |
 | -------------------------- | --------------------------------------- | ----------------------- | ------------------------------------ |
@@ -76,7 +80,7 @@ Web 页面为 [AuthorizationPage](../../apps/web/src/pages/AuthorizationPage.tsx
 
 ### 菜单授予范围
 
-`admin` 角色菜单不可修改，始终拥有全部菜单。`teacher` 是内建角色，但其菜单可以授权/撤销。非管理员既不能管理当前权限高于自己的角色，也不能授出自己没有的菜单；任一失败均 `403 FORBIDDEN`。不存在角色为 `404 NOT_FOUND`，非法输入为 `400 INVALID_INPUT`。
+`admin` 角色菜单不可修改，始终拥有全部菜单。`teacher` 是内建角色，但其菜单可以授权/撤销。非管理员既不能管理当前权限高于自己的角色，也不能授出自己没有的菜单；任一失败均 `403 FORBIDDEN`。不存在角色为 `404 NOT_FOUND`，非法输入为 `400 VALIDATION_FAILED`。
 
 登录、请求来源和通用输入错误仍遵循[后端运行时](../backend/runtime.md)。角色/菜单变更没有客户端授权旁路。
 
@@ -84,9 +88,9 @@ Web 页面为 [AuthorizationPage](../../apps/web/src/pages/AuthorizationPage.tsx
 
 ### 扩展入口
 
-新增菜单须同步：共享 `menuIds` / `MENU_DEFINITIONS` 和权限联合类型、[Application](../../apps/web/src/Application.tsx) 路由与 `ProtectedPage`、[menuIcons](../../apps/web/src/components.tsx)、授权页 `capabilityDescriptions`、后端接口权限校验、schema 的 `role_menus` CHECK、新版本迁移和 seed 的首次默认授权策略。
+新增菜单须同步：共享 `menuIds` / `MENU_DEFINITIONS` 和权限联合类型、[Application](../../apps/web/src/App.tsx) 路由与 `ProtectedPage`、[menuIcons](../../apps/web/src/components/index.tsx)、授权页 `capabilityDescriptions`、后端接口权限校验、schema 的 `role_menus` CHECK、新版本迁移和 seed 的首次默认授权策略。
 
-`0005_random_roll_call_menu.sql` 为现有内建 admin/teacher 一次性授予随机点名；首次创建 teacher 时 seed 同样授予该菜单。现有数据库默认授权由迁移处理，首次种子默认授权由 seed 处理；不能为了升级而让 seed 每次恢复已撤销的教师工具权限。授权算法与事务规则见 [后端授权](../backend/authorization.md)，表约束见 [数据库](../backend/database.md)。
+新数据库基线通过首次 seed 为 teacher 授予随机点名等工具菜单；重复 seed 不恢复已撤销的教师权限。审计菜单仅内建系统管理员可见，不进入普通角色可授予集合，直接提交 audit 授权会被拒绝。授权算法与事务规则见 [后端授权](../backend/authorization.md)，表约束见 [数据库](../backend/database.md)。
 
 ### 成功接入与边界场景
 

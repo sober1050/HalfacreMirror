@@ -1,0 +1,19 @@
+# 时间与时区契约
+
+[文档导航](../README.md) · [共享契约](contracts.md) · [Clock 能力](../backend/clock.md)
+
+## 时间点与显示
+
+Node API、迁移、seed 和 PostgreSQL 会话使用 UTC；数据库时间点使用 `timestamptz`，响应由 [UTC 时间 schema](../../packages/contracts/src/common.ts) 校验为带 `Z` 的 ISO 字符串。时间点输入必须带时区，原值解析后归一化，不接收含糊的本地时间字符串。
+
+[日期纯函数](../../apps/web/src/common/date-time.ts) 和 [useFormatters](../../apps/web/src/hooks/useFormatters.ts) 统一通过 `Intl.DateTimeFormat` 展示。语言与时区独立，日语不会改变客户端时区；无法识别时区时回退 UTC。页面状态保留原始时间点，不存格式化结果，不手动加减八小时。
+
+## 责任来源
+
+业务用例通过注入的 Clock 取时间；数据库默认值由数据库时钟产生；日志时间归日志系统；随机抽取的 `drawnAt` 来自浏览器并保存为 UTC ISO。雪花 ID 的时间部分不代替业务时间字段。纯日期与时间点不同，不机械转成 UTC。
+
+审计日期筛选把客户端当地边界转为 UTC 半开区间；夏令时地区不能用固定 24 小时计算所有当地日界。
+
+## 验证
+
+[契约测试](../../packages/contracts/test/contracts.test.ts) 验证带时区输入与 UTC 响应；Web 单元测试及浏览器验收覆盖 UTC、上海、东京、跨日、空值、非法值和夏令时。具体入口和环境见[测试指南](../development/testing.md)，没有执行过的场景不能作为完成依据。

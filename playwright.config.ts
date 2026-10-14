@@ -1,12 +1,15 @@
 import { defineConfig } from '@playwright/test';
 import { existsSync } from 'node:fs';
 
-if (existsSync('.env')) process.loadEnvFile('.env');
+// Isolated acceptance receives every setting from its owned environment.
+if (!process.env.PLAYWRIGHT_ISOLATED && existsSync('.env')) process.loadEnvFile('.env');
 
 export default defineConfig({
   testDir: './tests/browser',
+  outputDir: './test-results/browser',
   fullyParallel: false,
   workers: 1,
+  forbidOnly: Boolean(process.env.CI),
   timeout: 45_000,
   retries: 0,
   reporter: 'list',
@@ -18,5 +21,7 @@ export default defineConfig({
     actionTimeout: 8_000,
     screenshot: 'only-on-failure',
     trace: 'retain-on-failure',
+    locale: 'zh-CN',
+    timezoneId: 'Asia/Shanghai',
   },
 });

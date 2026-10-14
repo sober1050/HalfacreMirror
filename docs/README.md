@@ -25,6 +25,14 @@
 | 新增或调整文档                 | [文档交付标准](development/documentation.md)、[写作模板](templates/README.md)                                         |
 | AI 执行开发需求                | 根目录 [AGENTS.md](../AGENTS.md)，再按其中任务入口读取文档                                                            |
 
+## 跨端约定与指南
+
+- [雪花 ID 与无外键关联](architecture/identifiers.md)
+- [时间与时区](architecture/time-and-timezones.md)
+- [机器错误协议](architecture/error-protocol.md)
+- [工程基线 ADR](architecture/decisions/001-engineering-baseline.md)
+- [前端指南](development/frontend.md) · [后端指南](development/backend.md)
+
 ## 公共封装
 
 [组件目录](components/README.md)按导出能力列出说明与消费者，包含页面框架、表格工具栏和分页、弹窗反馈、品牌与版权、远程列表、HTTP 和会话。业务专属组件在对应模块页说明，不能仅因为位于 TSX 文件中就当作通用组件复用。
@@ -41,10 +49,11 @@
 - [学生导入与导出](modules/student-transfer.md)
 - [出勤点名](modules/attendance.md)
 - [随机点名](modules/random-roll-call.md)
+- [组织管理审计](modules/audit.md)
 
-## 待实施方案
+## 实施方案
 
-待实施改造见[方案目录](../plan/README.md)及[工程化整体改造方案](../plan/engineering-modernization.md)。方案中的目标能力不代表当前实现，实施后再同步对应架构、能力和业务文档。
+改造范围与实施要求见[方案目录](../plan/README.md)及[工程化整体改造方案](../plan/engineering-modernization.md)。方案中的目标能力不代表当前实现，实施后再同步对应架构、能力和业务文档。
 
 ## 文档的验证边界
 

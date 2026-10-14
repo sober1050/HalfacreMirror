@@ -2,7 +2,7 @@
 
 [文档首页](../README.md) · [仓库结构](../architecture/repository.md) · [公共组件](../components/README.md)
 
-这里的“模块”是阅读和修改入口，当前源码没有同名的 DDD 模块目录。HTTP 路由集中在 [app.ts](../../apps/api/src/app.ts)，身份和授权查询在 [store.ts](../../apps/api/src/store.ts)，班级和点名操作分别在 [classes.ts](../../apps/api/src/classes.ts)、[attendance.ts](../../apps/api/src/attendance.ts)。页面按业务拆在 `apps/web/src/pages/`。
+业务模块各自拥有路由、用例与持久化，通过 `public.ts` 的能力类型和 bootstrap 注入协作；不跨模块访问表。入口与边界见[目录与架构](../architecture/repository.md)。Web 页面按业务归入 `apps/web/src/pages/`，API 调用集中于 `api/`。
 
 ## 从任务找到入口
 
@@ -19,14 +19,16 @@
 | 开始点名、快捷键、历史、缺勤原因   | [出勤点名](attendance.md)                   | `AttendancePage`、`AttendanceSession`      | 点名归当前账户；班名与名册保留快照       |
 | 随机抽取、不重复、全屏与主题动画   | [随机点名](random-roll-call.md)             | `RandomRollCallPage`、`DrawStage`          | 当前浏览器按账户与班级保存，手动重新开始 |
 
+审计入口：[组织管理审计](audit.md)，页面与查询 API 均仅限内建系统管理员。
+
 ## HTTP 契约的共同读法
 
-每篇接口表列出完整 `/api` 路径。Web 的 [request](../../apps/web/src/api.ts) 自动加 `/api` 前缀，调用方使用 `/classes` 等相对 API 路径。类型和输入校验来自 [共享契约](../../packages/contracts/src/index.ts)，不是由 OpenAPI 生成；当前没有 OpenAPI 生成流程。
+每篇接口表列出完整 `/api` 路径。Web 的 [request](../../apps/web/src/api/client.ts) 自动加 `/api` 前缀，调用方使用 `/classes` 等相对 API 路径。类型和输入校验来自 [共享契约](../../packages/contracts/src/index.ts)，响应类型由 schema 推导，路由描述与同源 schema 生成 OpenAPI。
 
-- 所有接口返回 JSON。列表直接返回数组，没有统一分页信封；现有页面在浏览器切片分页。
+- 所有接口返回 JSON。普通列表直接返回数组，由既有页面展示分页；审计采用服务端分页信封。
 - 创建账户、角色、班级、学生、批量导入、开始点名返回 `201`；其余成功操作一般为 `200`。
-- `Success` 为 `{ ok: true }`。错误体为 `{ code, message }`，详见 [运行时错误映射](../backend/runtime.md#错误与响应)。
-- API 路径 ID 使用 UUID 校验；返回时间字段为 ISO 字符串。请求中的“可选”与 PATCH 的“部分修改”并不等价，具体以各模块 schema 为准。
+- `Success` 为 `{ ok: true }`。错误体为 `{ code, params?, issues?, traceId }`，详见 [错误协议](../architecture/error-protocol.md)。
+- API 实体路径 ID 使用雪花十进制字符串校验；返回时间字段为 ISO 字符串。请求中的“可选”与 PATCH 的“部分修改”并不等价，具体以各模块 schema 为准。
 - `POST/PATCH/PUT/DELETE` 均要求可信 `Origin` 和 `X-Requested-With: HalfacreMirror`；Cookie、权限、归属由服务端检查。详见 [后端授权](../backend/authorization.md)。
 - 班级、学生、点名按账户隔离，包括管理员；账户和角色属于全局管理资源，不套用教师业务数据的归属规则。
 

@@ -6,7 +6,7 @@
 
 `useRemoteList<T>` 为返回 JSON 数组的读取接口管理首次加载、已提交查询、刷新、错误、取消和迟到响应。输入草稿、筛选控件、页码、编辑弹窗及写请求属于调用页面。
 
-源码：[`hooks/useRemoteList.ts`](../../apps/web/src/hooks/useRemoteList.ts)。依赖：[`request`、`errorMessage`](session-http.md)。实际消费者：AccountsPage、RolesPage、AuthorizationPage、ClassesPage、ClassStudents、AttendancePage，源码链接见[组件目录](README.md)。
+源码：[`hooks/useRemoteList.ts`](../../apps/web/src/hooks/useRemoteList.ts)。依赖：[`request`、`normalizeError`](session-http.md)。实际消费者：AccountsPage、RolesPage、AuthorizationPage、ClassesPage、ClassStudents、AttendancePage，源码链接见[组件目录](README.md)。
 
 不适用于单对象详情、服务端分页信封、需要流式响应的接口或写入队列。点名详情使用自己的对象读取生命周期，见[出勤点名模块](../modules/attendance.md)。
 
@@ -22,7 +22,7 @@ useRemoteList<T>(initialPath: string)
 | --------------- | --------------------------------- | -------------------------------------------------------------------- |
 | `items`         | `T[]` / `[]`                      | 最近一次有效成功响应；开始新请求或失败时保留原值                     |
 | `loading`       | `boolean` / `true`                | 当前读取是否正在进行                                                 |
-| `error`         | `string \| null` / `null`         | 当前有效请求的可显示错误；每次读取开始清空                           |
+| `error`         | `AppError \| null` / `null`       | 当前有效请求的机器错误对象，在渲染时翻译；每次读取开始清空           |
 | `hasLoaded`     | `boolean` / `false`               | 至少有一次有效请求成功；后续失败不会重置                             |
 | `submittedPath` | `string` / `initialPath`          | 最近提交的路径；`search` 调用时更新，不代表现有 items 必然来自该路径 |
 | `search`        | `(path: string) => Promise<void>` | 提交新路径并读取；更新后续 reload 使用的路径                         |
@@ -32,53 +32,7 @@ useRemoteList<T>(initialPath: string)
 
 ## 使用示例
 
-以下为概念示例，未经独立执行；假定文件位于 `apps/web/src/pages/`。它演示“编辑草稿不查询、提交才查询、保存后刷新”的读取部分，实际完整列表见 [`ClassesPage.tsx`](../../apps/web/src/pages/ClassesPage.tsx)。
-
-```tsx
-import { useState } from 'react';
-import type { Classroom } from '@halfacre/contracts';
-import { ErrorNotice, EmptyState } from '../components';
-import { ListToolbar } from '../framework/DataTable';
-import { useRemoteList } from '../hooks/useRemoteList';
-
-export function ClassPickerExample() {
-  const classes = useRemoteList<Classroom>('/classes');
-  const [draft, setDraft] = useState('');
-
-  function submit() {
-    const query = new URLSearchParams();
-    if (draft.trim()) query.set('search', draft.trim());
-    void classes.search(query.size ? `/classes?${query}` : '/classes');
-  }
-
-  function reset() {
-    setDraft('');
-    void classes.search('/classes');
-  }
-
-  return (
-    <section aria-label="班级查询示例">
-      <ListToolbar
-        search={{ value: draft, onChange: setDraft, label: '搜索班级' }}
-        onSearch={submit}
-        searchLabel="查询班级"
-        onReset={reset}
-        loading={classes.loading}
-      />
-      {classes.error && <ErrorNotice message={classes.error} retry={() => void classes.reload()} />}
-      {classes.loading && <p role="status">正在读取班级…</p>}
-      {!classes.loading && !classes.error && !classes.items.length && (
-        <EmptyState description="没有可显示的班级" />
-      )}
-      <ul aria-busy={classes.loading}>
-        {classes.items.map((item) => (
-          <li key={item.id}>{item.name}</li>
-        ))}
-      </ul>
-    </section>
-  );
-}
-```
+[ClassesPage](../../apps/web/src/pages/classes/ClassesPage.tsx)将输入草稿保存在本地 state，通过集中 API 路径 helper 构建查询，提交时调用 search(path)，保存后调用 reload() 刷新已提交条件；返回的 error 交给 ErrorNotice。初始路径仅用于首次挂载，切换资源需提交新路径或用资源 key 重挂载，不能只改变 Hook 参数。消费者源码可构建，不声明独立文档片段已执行。
 
 ## 状态与副作用
 
@@ -87,7 +41,7 @@ export function ClassPickerExample() {
 1. 挂载后设置 active 并调用 `reload()`。开发模式 React StrictMode 可能触发 effect 的重建，清理会取消前一次读取。
 2. 新读取先取消旧 AbortController，创建新的 controller，递增 generation，捕获本次 path，然后清 error 并设置 loading。
 3. 响应仅在“仍挂载、未取消、generation 一致、提交路径未变”全部成立时更新状态。
-4. 有效成功替换 `items` 并置 `hasLoaded=true`；有效失败保存 `errorMessage(cause)`。过时或取消的失败不显示错误。
+4. 有效成功替换 `items` 并置 `hasLoaded=true`；有效失败保存 `normalizeError(cause)`。过时或取消的失败不显示错误。
 5. 有效请求结束后关闭 loading。卸载会置 inactive、递增 generation 并取消当前读取。
 
 `initialPath` 只初始化首次挂载的 ref 和 state。父组件变更参数时，使用 `search(newPath)` 明确提交，或让持有 Hook 的子组件按资源身份重挂载。例如班级页实际使用 `<ClassStudents key={selected.id} ... />`，避免上一个班级的查询草稿和表单留到新班级。
@@ -100,11 +54,11 @@ export function ClassPickerExample() {
 
 ## 真实消费者
 
-- [`AccountsPage.tsx`](../../apps/web/src/pages/AccountsPage.tsx)、[`RolesPage.tsx`](../../apps/web/src/pages/RolesPage.tsx) 持有搜索草稿，仅提交后调用 search。
-- [`AuthorizationPage.tsx`](../../apps/web/src/pages/AuthorizationPage.tsx) 同时读取角色和菜单，并独立持有授权草稿。
-- [`ClassesPage.tsx`](../../apps/web/src/pages/ClassesPage.tsx) 与 [`ClassStudents.tsx`](../../apps/web/src/pages/ClassStudents.tsx) 按班级隔离查询和表单。
-- [`AttendancePage.tsx`](../../apps/web/src/pages/AttendancePage.tsx) 使用它读取可点名班级及历史数组；单对象详情不使用本 Hook。
-- [`RandomRollCallPage.tsx`](../../apps/web/src/pages/RandomRollCallPage.tsx) 使用它读取随机点名班级和精简名册；按班级 key 重建请求，抽签与动画期间禁用名册刷新。抽签历史由独立本地状态持有，不属于 Hook 缓存。
+- [`AccountsPage.tsx`](../../apps/web/src/pages/accounts/AccountsPage.tsx)、[`RolesPage.tsx`](../../apps/web/src/pages/roles/RolesPage.tsx) 持有搜索草稿，仅提交后调用 search。
+- [`AuthorizationPage.tsx`](../../apps/web/src/pages/authorization/AuthorizationPage.tsx) 同时读取角色和菜单，并独立持有授权草稿。
+- [`ClassesPage.tsx`](../../apps/web/src/pages/classes/ClassesPage.tsx) 与 [`ClassStudents.tsx`](../../apps/web/src/pages/classes/components/ClassStudents.tsx) 按班级隔离查询和表单。
+- [`AttendancePage.tsx`](../../apps/web/src/pages/attendance/AttendancePage.tsx) 使用它读取可点名班级及历史数组；单对象详情不使用本 Hook。
+- [`RandomRollCallPage.tsx`](../../apps/web/src/pages/random-roll-call/RandomRollCallPage.tsx) 使用它读取随机点名班级和精简名册；按班级 key 重建请求，抽签与动画期间禁用名册刷新。抽签历史由独立本地状态持有，不属于 Hook 缓存。
 
 ## 验证方式
 

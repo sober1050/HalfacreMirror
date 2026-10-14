@@ -6,7 +6,7 @@
 
 `Brand` 提供统一的产品标识；`menuIcons` 将共享菜单 ID 映射为 Web 图标。它们负责视觉内容，不决定路由、权限或可见菜单。
 
-源码：[`components.tsx`](../../apps/web/src/components.tsx)。标识资源：[`favicon.svg`](../../apps/web/public/favicon.svg)。菜单契约：[`packages/contracts/src/index.ts`](../../packages/contracts/src/index.ts)。版权组件见[业务页面与页脚](business-page.md)。
+源码：[`components.tsx`](../../apps/web/src/components/index.tsx)。标识资源：[`favicon.svg`](../../apps/web/public/favicon.svg)。菜单契约：[`packages/contracts/src/index.ts`](../../packages/contracts/src/index.ts)。版权组件见[业务页面与页脚](business-page.md)。
 
 ## 公开接口
 
@@ -15,31 +15,11 @@
 | `Brand`     | `{ compact?: boolean }`，默认 `false` | `LoginPage`、`Application` 的连接失败页、`AppShell` |
 | `menuIcons` | `Record<MenuId, ReactNode>`           | `AppShell`、`WorkspacePage`、`AuthorizationPage`    |
 
-`Brand` 默认渲染 `/favicon.svg`、中文产品名和英文名。`compact` 只切换 `.brand-compact` 样式，不改变文字或图片。图片 `alt=""`，旁边已有产品文字。组件本身不是链接；消费者按场景提供链接和可访问名称。
+`Brand` 默认渲染 `/favicon.svg`、当前语言资源中的产品名和英文品牌名。`compact` 只切换 `.brand-compact` 样式，不改变文字或图片。图片 `alt=""`，旁边已有产品文字。组件本身不是链接；消费者按场景提供链接和可访问名称。
 
 ## 使用示例
 
-以下为导航项的概念示例，未经独立执行；假定文件在 `apps/web/src/pages/`，并位于 Router 中。实际组合见 [`AppShell.tsx`](../../apps/web/src/framework/AppShell.tsx) 与 [`WorkspacePage.tsx`](../../apps/web/src/pages/WorkspacePage.tsx)。
-
-```tsx
-import { Link } from 'react-router-dom';
-import type { MenuDefinition } from '@halfacre/contracts';
-import { Brand, menuIcons } from '../components';
-
-export function BrandAndMenuExample({ menu }: { menu: MenuDefinition }) {
-  return (
-    <>
-      <Link to="/" className="brand-link" aria-label="半亩方塘工作台">
-        <Brand compact />
-      </Link>
-      <Link to={menu.path}>
-        {menuIcons[menu.id]}
-        <span>{menu.label}</span>
-      </Link>
-    </>
-  );
-}
-```
+[AppShell](../../apps/web/src/layouts/AppLayout/AppShell.tsx)将共享菜单目录、menuIcons 与当前语言组合成导航项；[WorkspacePage](../../apps/web/src/pages/workspace/WorkspacePage.tsx)使用同一机器目录呈现功能入口。新增菜单先更新契约、图标、路由和服务端访问规则，再添加三语标题及说明。审计入口额外要求内建管理员，不能仅授予普通菜单。此处引用真实消费者，不提供独立执行示例。
 
 ## 状态与副作用
 
@@ -47,9 +27,9 @@ export function BrandAndMenuExample({ menu }: { menu: MenuDefinition }) {
 
 ## 真实消费者
 
-- [`LoginPage.tsx`](../../apps/web/src/LoginPage.tsx) 使用默认 `Brand`，[`Application.tsx`](../../apps/web/src/Application.tsx) 在连接失败状态复用它。
-- [`AppShell.tsx`](../../apps/web/src/framework/AppShell.tsx) 使用紧凑 Brand 和菜单图标。
-- [`WorkspacePage.tsx`](../../apps/web/src/pages/WorkspacePage.tsx) 与 [`AuthorizationPage.tsx`](../../apps/web/src/pages/AuthorizationPage.tsx) 按菜单 ID 读取 `menuIcons`。
+- [`LoginPage.tsx`](../../apps/web/src/pages/login/LoginPage.tsx) 使用默认 `Brand`，[`App.tsx`](../../apps/web/src/App.tsx) 在连接失败状态复用它。
+- [`AppShell.tsx`](../../apps/web/src/layouts/AppLayout/AppShell.tsx) 使用紧凑 Brand 和菜单图标。
+- [`WorkspacePage.tsx`](../../apps/web/src/pages/workspace/WorkspacePage.tsx) 与 [`AuthorizationPage.tsx`](../../apps/web/src/pages/authorization/AuthorizationPage.tsx) 按菜单 ID 读取 `menuIcons`。
 
 ## 验证方式
 

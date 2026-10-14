@@ -1,4 +1,6 @@
+// Existing end-to-end business flows use the primary language.
 import { test, expect, type Page, type Response } from '@playwright/test';
+test.use({ locale: 'zh-CN' });
 import type { Account, Role } from '../../packages/contracts/src/index';
 
 const writeHeaders = {
@@ -335,7 +337,7 @@ test('角色真实搜索、授权草稿、保存刷新与删除形成闭环', as
 
 function fixtureRole(index: number, name = `框架验收角色 ${index}`): Role {
   return {
-    id: `00000000-0000-4000-8000-${String(index).padStart(12, '0')}`,
+    id: String(923000000000000000n + BigInt(index)),
     code: `fixture_${index}`,
     name,
     description: '浏览器隔离数据',
@@ -348,9 +350,12 @@ function fixtureRole(index: number, name = `框架验收角色 ${index}`): Role 
 test('桌面和移动端只滚动业务区域，顶栏与两处版权位置稳定', async ({ page }, testInfo) => {
   await login(page);
   const roles = Array.from({ length: 32 }, (_, index) => fixtureRole(index + 1));
-  await page.route('**/api/roles*', async (route) => {
-    await route.fulfill({ json: roles });
-  });
+  await page.route(
+    (url) => url.pathname === '/api/roles',
+    async (route) => {
+      await route.fulfill({ json: roles });
+    },
+  );
   await menuLink(page, '角色管理').click();
   await expect(table(page).getByText(roles[0]!.name, { exact: true })).toBeVisible();
   for (const viewport of [
@@ -420,30 +425,33 @@ test('三个入口只提交查询并忽略迟到响应，接口结果与授权�
     });
     const queries: string[] = [];
     let refreshedRole: Role | undefined;
-    await page.route(`**/api/${scenario.api}*`, async (route) => {
-      const query = new URL(route.request().url()).searchParams.get('search') ?? '';
-      queries.push(query);
-      if (query === 'old') await oldGate;
-      const name =
-        query === 'newest' ? '接口最新结果' : query === 'old' ? '接口旧结果' : '初始结果';
-      const result: Account | Role =
-        scenario.api === 'accounts'
-          ? {
-              id: '00000000-0000-4000-8000-000000000001',
-              username: 'server_result',
-              displayName: name,
-              status: 'active',
-              roleIds: [],
-              roleNames: [],
-              createdAt: '2026-01-01T00:00:00Z',
-            }
-          : (refreshedRole ?? fixtureRole(1, name));
-      try {
-        await route.fulfill({ json: [result] });
-      } finally {
-        if (query === 'old') oldCompleted();
-      }
-    });
+    await page.route(
+      (url) => url.pathname === `/api/${scenario.api}`,
+      async (route) => {
+        const query = new URL(route.request().url()).searchParams.get('search') ?? '';
+        queries.push(query);
+        if (query === 'old') await oldGate;
+        const name =
+          query === 'newest' ? '接口最新结果' : query === 'old' ? '接口旧结果' : '初始结果';
+        const result: Account | Role =
+          scenario.api === 'accounts'
+            ? {
+                id: '910000000000000013',
+                username: 'server_result',
+                displayName: name,
+                status: 'active',
+                roleIds: [],
+                roles: [],
+                createdAt: '2026-01-01T00:00:00Z',
+              }
+            : (refreshedRole ?? fixtureRole(1, name));
+        try {
+          await route.fulfill({ json: [result] });
+        } finally {
+          if (query === 'old') oldCompleted();
+        }
+      },
+    );
     try {
       await page.goto(scenario.path);
       const results = page.locator(scenario.results);

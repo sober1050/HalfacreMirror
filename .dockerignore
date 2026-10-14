@@ -1,0 +1,14 @@
+.git
+.env
+.env.*
+!.env.example
+**/node_modules
+**/dist
+test-results
+playwright-report
+outputs
+.idea
+.codex
+.agents
+coverage
+*.log

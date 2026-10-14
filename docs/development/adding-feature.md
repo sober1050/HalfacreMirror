@@ -22,17 +22,17 @@
 
 ## 3. 持久化与 API
 
-1. 在 Drizzle schema 和新的顺序 SQL 中表达表、外键、唯一性、默认值及删除策略。
-2. 业务函数接收 `Connection` 或明确需要事务的 `Transaction`，从服务端身份获取归属，不接受客户端伪造的 owner。
-3. 在 `app.ts` 接入输入解析、读取权限或写入事务入口；需要多权限时核对当前辅助函数的 OR 语义。
+1. 在 Drizzle schema 和新的顺序 SQL 中表达表、主键、唯一性、默认值和普通关联字段；禁止数据库外键及级联，删除清理由用例在同一事务内显式执行。
+2. 公开能力接收不透明 `OperationContext`，模块私有仓储接收当前事务连接，从服务端身份获取归属，不接受客户端伪造的 owner。
+3. 在所属模块路由接入共享描述符、输入解析与身份能力的读/写入口；多权限明确使用 anyOf 或 allOf。跨模块只注入公开能力，由 bootstrap 组合。
 4. 处理重复提交、并发和部分失败。点名的“开始”需要幂等，学生导入需要整批原子性；其他能力按真实需求决定。
 
 完成条件：通过接口用例验证成功、非法输入、匿名、撤权、他人数据、回滚或幂等；有升级迁移时验证保留既有数据。参考[服务端运行时](../backend/runtime.md)、[数据库](../backend/database.md)。
 
 ## 4. Web 页面与封装复用
 
-- 在 `pages/` 放业务内容，通过 `Application.tsx` 的 `AppShell` 子路由与 `ProtectedPage` 接入。
-- 列表使用[公共表格组合](../components/data-table.md)，弹窗表单使用[AppModal](../components/modal.md)，表单与筛选使用 Ant Design 组件并提供关联的中文标签，请求使用[会话与 HTTP](../components/session-http.md)。复用入口主题、清晰内容表面和公共语义状态色，不在业务页单独配置整站配色。
+- 在 `pages/` 放业务内容，通过 `App.tsx` 的 `AppShell` 子路由与 `ProtectedPage` 接入。
+- 列表使用[公共表格组合](../components/data-table.md)，弹窗表单使用[AppModal](../components/modal.md)，表单与筛选使用 Ant Design 组件并提供关联的三语标签，请求使用[会话与 HTTP](../components/session-http.md)。复用入口主题、清晰内容表面和公共语义状态色，不在业务页单独配置整站配色。
 - 远程列表分开管理草稿条件与已提交查询；切换账户、班级或记录时处理旧请求、未保存草稿和组件重挂载。
 - 输入控件、按钮、错误、空状态和手机布局都属于交付行为。仅添加 API 或仅显示入口不能算完成功能。
 

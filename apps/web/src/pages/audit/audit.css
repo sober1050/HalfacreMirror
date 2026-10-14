@@ -1,0 +1,48 @@
+.audit-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 16px;
+  padding: 20px;
+}
+.audit-filters label {
+  display: grid;
+  gap: 7px;
+  min-width: 180px;
+  flex: 1;
+}
+.audit-filters > p {
+  flex-basis: 100%;
+  margin: 0;
+  color: var(--muted);
+}
+.audit-id {
+  display: block;
+  font-variant-numeric: tabular-nums;
+}
+.audit-details {
+  overflow-wrap: anywhere;
+}
+.audit-details dd {
+  margin: 8px 0 20px;
+}
+.audit-details pre {
+  white-space: pre-wrap;
+}
+@media (max-width: 600px) {
+  .audit-filters label {
+    min-width: 100%;
+  }
+}
+.audit-toolbar .list-toolbar-filters {
+  flex: 1;
+  flex-wrap: wrap;
+}
+.audit-filters {
+  padding: 0;
+  flex: 1;
+}
+.audit-details section {
+  border-top: 1px solid var(--border);
+  padding-top: 12px;
+}

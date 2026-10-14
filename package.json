@@ -9,8 +9,8 @@
   "scripts": {
     "dev": "node scripts/dev.mjs",
     "build": "pnpm --filter @halfacre/api build && pnpm --filter @halfacre/web build",
-    "typecheck": "pnpm -r typecheck",
-    "test": "pnpm --filter @halfacre/api test && pnpm --filter @halfacre/web test && pnpm test:dev && pnpm test:docs",
+    "typecheck": "pnpm -r typecheck && tsc --project tsconfig.tests.json",
+    "test": "pnpm --filter @halfacre/api test:unit && pnpm --filter @halfacre/web test && pnpm test:contracts && pnpm test:dev && pnpm test:docs && pnpm test:tooling",
     "test:dev": "node --test tests/dev-process.test.mjs",
     "test:docs": "node --test tests/docs-check.test.mjs",
     "docs:check": "node scripts/check-docs.mjs",
@@ -19,10 +19,26 @@
     "format:check": "prettier --check .",
     "db:migrate": "pnpm --filter @halfacre/api db:migrate",
     "db:seed": "pnpm --filter @halfacre/api db:seed",
-    "check": "pnpm typecheck && pnpm test && pnpm build && pnpm docs:check"
+    "check": "pnpm check:fast",
+    "lint": "eslint . --max-warnings 0",
+    "boundaries:check": "node scripts/check-boundaries.mjs",
+    "test:tooling": "node --test tests/boundaries.test.mjs tests/test-environment.test.mjs",
+    "test:contracts": "pnpm --filter @halfacre/contracts test",
+    "test:integration": "node scripts/test-isolated.mjs integration",
+    "test:browser:isolated": "pnpm build && node scripts/test-isolated.mjs browser",
+    "test:release": "node scripts/test-release.mjs",
+    "openapi:check": "pnpm --filter @halfacre/api exec tsx scripts/openapi.ts --check",
+    "openapi:generate": "pnpm --filter @halfacre/api exec tsx scripts/openapi.ts --write",
+    "check:fast": "pnpm format:check && pnpm lint && pnpm boundaries:check && pnpm typecheck && pnpm test && pnpm openapi:check && pnpm docs:check && pnpm build"
   },
   "devDependencies": {
+    "@eslint/js": "10.0.1",
     "@playwright/test": "1.63.0",
-    "prettier": "3.9.9"
+    "@types/node": "^24.19.0",
+    "eslint": "10.12.0",
+    "eslint-plugin-react-hooks": "7.1.1",
+    "prettier": "3.9.9",
+    "typescript": "5.9.3",
+    "typescript-eslint": "8.71.2"
   }
 }

@@ -6,24 +6,26 @@
 
 ### 职责与状态归属
 
-[WorkspacePage](../../apps/web/src/pages/WorkspacePage.tsx) 展示当前账户、角色和可访问入口。它从 [useSession](../../apps/web/src/session.tsx) 读取 `SessionUser`，从 [MENU_DEFINITIONS](../../packages/contracts/src/index.ts) 读取入口文案和路径，不持有独立服务器数据或数据库表。
+[WorkspacePage](../../apps/web/src/pages/workspace/WorkspacePage.tsx) 展示当前账户、角色和可访问入口。它从 [useSession](../../apps/web/src/stores/session.tsx) 读取 `SessionUser`，从 [MENU_DEFINITIONS](../../packages/contracts/src/index.ts) 读取入口文案和路径，不持有独立服务器数据或数据库表。
 
 `workspace` 菜单路径为 `/`，所有已登录账户都可访问，权限码数组为空。页面的入口卡片排除 `workspace` 自身，并按 `user.menuIds` 过滤。账户没有其他菜单时显示空状态；角色列表和可访问菜单数仍来自当前会话快照。
 
 ## 代码入口
 
-| 入口                                                                                                        | 当前消费者与责任                                     |
-| ----------------------------------------------------------------------------------------------------------- | ---------------------------------------------------- |
-| [WorkspacePage](../../apps/web/src/pages/WorkspacePage.tsx)                                                 | 由 Application 的 index 路由消费，组合入口与账户概览 |
-| [SessionProvider / useSession](../../apps/web/src/session.tsx)                                              | 为工作台提供服务器会话快照                           |
-| [MENU_DEFINITIONS](../../packages/contracts/src/index.ts) 与 [menuIcons](../../apps/web/src/components.tsx) | 工作台与 AppShell 共用菜单文案、路径和图标           |
+| 入口                                                                                                              | 当前消费者与责任                                     |
+| ----------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------- |
+| [WorkspacePage](../../apps/web/src/pages/workspace/WorkspacePage.tsx)                                             | 由 Application 的 index 路由消费，组合入口与账户概览 |
+| [SessionProvider / useSession](../../apps/web/src/stores/session.tsx)                                             | 为工作台提供服务器会话快照                           |
+| [MENU_DEFINITIONS](../../packages/contracts/src/index.ts) 与 [menuIcons](../../apps/web/src/components/index.tsx) | 工作台与 AppShell 共用菜单文案、路径和图标           |
+
+[工作台局部样式](../../apps/web/src/pages/workspace/workspace.css)维护功能卡片与个人概览。
 
 ## 业务规则与流程
 
 ### 页面流程
 
-1. [SessionProvider](../../apps/web/src/session.tsx) 挂载时调用 `/auth/me`；窗口重新获得焦点时再次刷新。
-2. [Application](../../apps/web/src/Application.tsx) 在首次加载时显示 `LoadingPage`，未认证的主框架由 [AppShell](../../apps/web/src/framework/AppShell.tsx) 重定向到 `/login`。
+1. [SessionProvider](../../apps/web/src/stores/session.tsx) 挂载时调用 `/auth/me`；窗口重新获得焦点时再次刷新。
+2. [Application](../../apps/web/src/App.tsx) 在首次加载时显示 `LoadingPage`，未认证的主框架由 [AppShell](../../apps/web/src/layouts/AppLayout/AppShell.tsx) 重定向到 `/login`。
 3. `WorkspacePage` 用菜单目录生成卡片，点击后交给 React Router 导航。
 4. 目标页面仍须由 `ProtectedPage` 检查菜单，业务 API 再检查服务器权限。工作台隐藏入口不是安全边界。
 
@@ -51,7 +53,7 @@
 
 新增教师工具时，在共享 `menuIds` / `MENU_DEFINITIONS` 登记菜单，并完成 [菜单授权扩展](roles-authorization.md#扩展入口) 的服务端、数据库和前端注册。符合条件的卡片会由工作台自动展示，不需要再硬编码一张卡片。
 
-工作台使用清晰浅色卡片、近黑文字和按功能区分的图标强调色，入口通过 `data-menu` 关联公共样式；图标来自 [menuIcons](../../apps/web/src/components.tsx)，卡片与账户头像使用 Ant Design。页面外壳、玻璃导航、顶部账户菜单和滚动容器由公共框架拥有。修改这些结构先查 [公共组件目录](../components/README.md)，避免在工作台重复实现。
+工作台使用清晰浅色卡片、近黑文字和按功能区分的图标强调色，入口通过 `data-menu` 关联公共样式；图标来自 [menuIcons](../../apps/web/src/components/index.tsx)，卡片与账户头像使用 Ant Design。页面外壳、玻璃导航、顶部账户菜单和滚动容器由公共框架拥有。修改这些结构先查 [公共组件目录](../components/README.md)，避免在工作台重复实现。
 
 ### 成功接入与边界场景
 

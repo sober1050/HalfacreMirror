@@ -1,116 +1,78 @@
 # 会话与 HTTP 封装
 
-[返回文档导航](../README.md) · [组件目录](README.md)
+[文档导航](../README.md) · [组件目录](README.md) · [错误协议](../architecture/error-protocol.md)
 
 ## 职责与边界
 
-`SessionProvider` 持有浏览器当前账户；`useSession` 提供读取与更新入口。`request` 统一同源 JSON 请求、错误和会话失效通知。业务页面继续拥有资源请求的有效性、写入锁和成功后的 UI 状态；服务端负责认证、权限与数据归属。
+[SessionProvider](../../apps/web/src/stores/session.tsx)持有当前账户展示快照；[request](../../apps/web/src/api/client.ts)统一同源 JSON 请求、机器错误及会话失效通知。业务页面继续负责资源身份、写入锁和成功后的 UI 状态，服务端逐请求验证权限与数据归属。
 
-源码：[`session.tsx`](../../apps/web/src/session.tsx)、[`api.ts`](../../apps/web/src/api.ts)。业务认证流程另见[认证模块](../modules/authentication.md)，应用显示状态见[应用壳](app-shell.md)。
+业务请求函数放在 api 对应领域文件；[withQuery](../../apps/web/src/api/paths.ts)只把 URLSearchParams 拼到路径，不构建业务筛选语义。文件下载与 Worker 不经过 JSON 请求层。
 
 ## 公开接口
 
-### SessionProvider 与 useSession
+### 会话
 
-`SessionProvider` 接受必填 `children: ReactNode`，由 [`main.tsx`](../../apps/web/src/main.tsx) 在 Router 内安装一次。`useSession()` 无参数；在 Provider 之外调用会抛出 `Error('SessionProvider is missing')`。
+SessionProvider 接受 `children: ReactNode`，在入口 Router 内安装一次。`useSession()` 不接受参数，在 Provider 外调用会抛错；返回以下状态与操作，SessionState 类型保留在实现内。
 
-| 返回项         | 类型                          | 行为                                                          |
-| -------------- | ----------------------------- | ------------------------------------------------------------- |
-| `user`         | `SessionUser \| null`         | 服务端确认的当前账户、角色、菜单和权限                        |
-| `loading`      | `boolean`                     | 初始为 true；首次读取或 clear/authenticate 完成后为 false     |
-| `error`        | `string \| null`              | 最近有效刷新产生的非 401 错误                                 |
-| `refresh`      | `() => Promise<void>`         | 请求 `/auth/me` 并接受最新 revision 的结果；内部捕获请求异常  |
-| `authenticate` | `(user: SessionUser) => void` | 使用登录接口成功响应建立本地会话状态，同时使旧请求的 401 失效 |
-| `clear`        | `() => void`                  | 清空本地 user/error，结束初始 loading，使旧请求的 401 失效    |
+| 返回项             | 类型与责任                                              |
+| ------------------ | ------------------------------------------------------- |
+| user               | SessionUser 或 null，包含稳定角色摘要、菜单和权限       |
+| loading            | 初始加载为 true；之后刷新不会替换整个业务界面           |
+| error              | AppError 或 null，最近有效刷新产生的非 401 错误         |
+| refresh            | Promise<void>，读取当前会话，内部捕获错误并隔离迟到结果 |
+| authenticate(user) | 接受成功登录响应，建立本地身份并使旧会话响应失效        |
+| clear              | 清空本地身份与错误，不调用服务端退出接口                |
 
-`SessionState` 是文件内接口，当前没有导出。
+### 请求和错误
 
-### request
+| 接口                              | 参数、返回与默认值                                                                      |
+| --------------------------------- | --------------------------------------------------------------------------------------- |
+| request<T>(path, options?)        | path 不含 /api 前缀；options.method 默认 GET，可传 body 和 AbortSignal；返回 Promise<T> |
+| RequestError(error, status)       | 继承 ApplicationError，保存机器错误与 HTTP status；网络失败 status 为 0                 |
+| advanceSessionGeneration()        | 只由会话身份变更使用，隔离旧请求的 401                                                  |
+| normalizeError(error)             | 返回纯 AppError 对象，未知异常用 REQUEST_FAILED；不返回已翻译文字                       |
+| validationError(zodError)         | 使用共享 validationIssues 转换字段问题                                                  |
+| ApplicationError(error, options?) | 以机器 code 为 Error.message，携带 params/issues/traceId/status，供程序传递而非直接显示 |
+| withQuery(path, query?)           | query 无内容时保持原路径，否则附加 URLSearchParams 编码内容                             |
 
-```ts
-request<T>(
-  path: string,
-  options?: { method?: string; body?: unknown; signal?: AbortSignal },
-): Promise<T>
-```
-
-| 参数             | 约定                                                             |
-| ---------------- | ---------------------------------------------------------------- |
-| `path`           | 以 `/` 开头的 API 相对路径，不含 `/api` 前缀；例如 `/roles`      |
-| `options.method` | 默认 `GET`；调用时使用 `POST`、`PATCH`、`PUT`、`DELETE` 等大写值 |
-| `options.body`   | 有值时 `JSON.stringify` 并设置 `Content-Type: application/json`  |
-| `options.signal` | 可选 AbortSignal，交给 fetch；取消读取由调用者控制               |
-| 泛型 `T`         | 调用者期望的响应类型，仅为 TypeScript 类型声明，不做运行时校验   |
-
-请求目标为 `/api${path}`，使用 `credentials: 'same-origin'` 携带同源 Cookie。显式 method 且不等于 `GET` 时添加 `X-Requested-With: HalfacreMirror`。封装没有自定义 headers、FormData、二进制下载、流式读取、超时、自动重试或缓存能力；这些场景需要独立明确的接口设计。
-
-### 错误类型与消息提取
-
-`RequestError` 的构造函数是 `(message: string, status: number, code: string)`，继承 Error，实例 `name` 为 `RequestError`。调用者可用 `instanceof RequestError` 分支读取 status/code。
-
-`errorMessage(error: unknown): string` 返回 Error 实例的 message；其他值使用通用失败提示。它只做消息提取，不输出 toast、不记录日志，也不识别取消是否应该静默。
-
-`advanceSessionGeneration(): void` 递增内部会话代数；当前只供 SessionProvider 的身份切换操作调用，具体限制见“状态与副作用”。
+错误接口的权威实现是[common/errors](../../apps/web/src/common/errors.ts)。request 对成功数据只提供泛型，不做业务响应 schema 解析；服务端已执行共享响应校验。错误数据使用 apiErrorSchema 验证，不信任任意 issues 数组。
 
 ## 使用示例
 
-真实登录调用见 [`LoginPage.tsx`](../../apps/web/src/LoginPage.tsx)：原生表单提交时读取登录名和密码，使用 `request<SessionUser>('/auth/login', { method: 'POST', body: { username, password } })` 请求；成功响应交给 `useSession().authenticate`，失败将 `errorMessage(cause)` 显示为 `ErrorNotice`。输入控件使用 Ant Design `Input` / `Input.Password`，标签与控件 ID 关联，提交按钮使用 `htmlType="submit"` 和 `loading`。
+[LoginPage](../../apps/web/src/pages/login/LoginPage.tsx)调用[认证 API](../../apps/web/src/api/authentication.ts)，把成功响应交给 authenticate，失败用 normalizeError 保存对象，并由 ErrorNotice 展示。表单、同步提交锁和取消仍归页面。
 
-表单校验、提交锁和错误状态属于登录页，`request` 不代替这些控制。页面须位于入口的 Ant Design、Router 和 SessionProvider 上下文内，见[应用壳接入](app-shell.md)。这里引用的是实际消费者，不提供独立执行的登录示例，也不记录真实凭据。
-
-可取消数组读取优先直接使用 [useRemoteList](remote-list.md)。自行写 effect 读取对象时，在 cleanup 中 abort；catch 先检查 signal，再展示 `errorMessage`；成功后还应核对资源身份和请求版本。取消客户端写请求不能证明服务端没有提交，点名等业务应使用其幂等与恢复规则。
+[班级 API](../../apps/web/src/api/classes.ts)集中名册路径及输入输出，页面读取数组时使用[useRemoteList](remote-list.md)。自行读取对象的 effect 在 cleanup 中 abort；写请求即使取消，也不能据此推断服务器事务未提交。这些是实际消费者，不声明额外文档片段已独立执行。
 
 ## 状态与副作用
 
-### 会话生命周期
+request 使用同源 Cookie；存在 body 时 JSON 序列化并设置 Content-Type，显式非 GET 方法添加 X-Requested-With。没有自动重试、缓存、额外 headers、二进制或流式请求能力。
 
-Provider 挂载时 `refresh()`，监听窗口 `focus` 以重新同步账户，并监听 `session-expired` 事件调用 `clear()`。卸载会递增 revision 并移除监听器。没有固定间隔轮询；后续 refresh 不把 loading 再置为 true，因此不会在每次窗口聚焦时替换整个页面。
+| 情况                         | 行为                                                    |
+| ---------------------------- | ------------------------------------------------------- |
+| fetch 失败且 signal 已取消   | 原样抛出取消原因，调用者按 signal 静默处理              |
+| 其他网络失败                 | NETWORK_ERROR，status=0                                 |
+| 非 2xx                       | 合法机器错误转 RequestError；格式不合法使用协议失败兜底 |
+| 2xx 非 JSON/null             | INVALID_RESPONSE，不将无效响应当成功数据使用            |
+| 当前代数的非登录请求返回 401 | 发送 session-expired 后抛错                             |
+| 旧身份请求或登录接口 401     | 不清除当前新身份，由消费者处理请求错误                  |
 
-每次 refresh 捕获递增后的 revision，只有仍为最新 revision 时才能写入状态。`authenticate`、`clear` 和卸载也递增 revision，使先前 `/auth/me` 的响应失效。刷新失败时，非 401 错误保留现有 user 并设置 error；初次没有用户时交给 Application 显示连接失败。401 会触发会话清除路径。
+Provider 挂载时 refresh，窗口 focus 时重查，监听 session-expired 清理状态；卸载移除监听并废弃旧 revision。refresh、authenticate、clear 和卸载均推进对应 revision。刷新失败保留已有身份与数据，首次无身份时显示连接错误。
 
-`clear()` 只更新浏览器状态，不请求服务端退出。实际 `AppShell` 先等待 `/auth/logout` 成功，再调用 clear；修改密码成功也会 clear。调用者应只向 `authenticate()` 传入成功登录的服务端响应；函数直接保存传入对象，不校验其来源或结构，也不承担凭据验证。
-
-### 错误、解析与取消
-
-| 情况                                                       | 结果                                                                                 |
-| ---------------------------------------------------------- | ------------------------------------------------------------------------------------ |
-| fetch 抛错且 signal 已取消                                 | 原样抛出 cause，调用者可检查 `signal.aborted` 后静默处理                             |
-| 其他 fetch 失败                                            | `RequestError`，status 为 `0`、code 为 `NETWORK_ERROR`，提示连接失败                 |
-| HTTP 非 2xx                                                | 解析服务端 `ApiError` 后抛 `RequestError`；缺少字段时使用通用消息和 `REQUEST_FAILED` |
-| 响应 body 不能解析为 JSON                                  | 将 body 当作 `null`；即便 2xx 也不做进一步 schema 校验                               |
-| 请求捕获代数仍等于当前代数的 401，且路径不是 `/auth/login` | 先发出 `session-expired` 浏览器事件，再抛请求错误                                    |
-| 登录接口 401                                               | 抛请求错误，由登录页显示，不发会话失效事件                                           |
-
-#### 会话代数的有限责任
-
-`advanceSessionGeneration(): void` 递增模块级计数，当前只有 `SessionProvider.authenticate` 和 `clear` 使用。每个 request 在发起时捕获该代数；收到 401 时仅当代数仍一致才发送失效事件，避免旧会话的请求清掉刚登录的新会话。
-
-这一机制不取消所有旧请求，也不丢弃旧请求的成功响应，不判断当前班级、记录或页面身份。业务读取仍使用 AbortController、generation、资源 key；写入回调仍检查原页面是否有效。正常页面通过 `authenticate` / `clear` 切换会话，不直接操纵代数。
+退出先等待服务端成功再 clear，失败保留会话。会话代数只隔离旧 401，不会自动取消其他请求或抛弃旧成功响应；资源请求仍需要自己的 abort、generation、key 和写回检查。切换语言只重新解释错误，不触发身份替换。
 
 ## 真实消费者
 
-- [`main.tsx`](../../apps/web/src/main.tsx) 安装 SessionProvider；[`Application.tsx`](../../apps/web/src/Application.tsx) 根据加载、用户和错误选择页面。
-- [`LoginPage.tsx`](../../apps/web/src/LoginPage.tsx) 调用登录后 authenticate；[`AppShell.tsx`](../../apps/web/src/framework/AppShell.tsx) 在退出或改密成功后 clear。
-- [`WorkspacePage.tsx`](../../apps/web/src/pages/WorkspacePage.tsx)、[`AccountsPage.tsx`](../../apps/web/src/pages/AccountsPage.tsx)、[`RolesPage.tsx`](../../apps/web/src/pages/RolesPage.tsx)、[`AuthorizationPage.tsx`](../../apps/web/src/pages/AuthorizationPage.tsx) 读取会话展示快照。
-- [`useRemoteList.ts`](../../apps/web/src/hooks/useRemoteList.ts) 和各业务写入流程调用 request；学生 Excel 本地处理走[Worker 能力](../modules/student-transfer.md)，不使用该 JSON 请求封装。
+- [main](../../apps/web/src/main.tsx)安装 Provider，[routes](../../apps/web/src/routes/index.tsx)根据状态选择页面。
+- [AppShell](../../apps/web/src/layouts/AppLayout/AppShell.tsx)退出会话，[ChangePassword](../../apps/web/src/pages/login/ChangePassword.tsx)改密成功后清除会话。
+- [远程列表](../../apps/web/src/hooks/useRemoteList.ts)与[账户 API](../../apps/web/src/api/accounts.ts)、[角色 API](../../apps/web/src/api/roles.ts)复用 request。
 
 ## 验证方式
 
-[`workspace.spec.ts`](../../tests/browser/workspace.spec.ts) 是登录与会话消费者的浏览器流程入口；服务端会话撤销与权限验证见 [`integration.test.ts`](../../apps/api/test/integration.test.ts)。后者另需专用 TEST_DATABASE_URL，不由下面浏览器命令运行。
-
-按受影响的消费者执行以下命令；浏览器用例验证实际消费流程，不是各组件的独立单元测试。
-
-```bash
-pnpm --filter @halfacre/web typecheck
-pnpm --filter @halfacre/web build
-PLAYWRIGHT_CHANNEL=chrome pnpm exec playwright test tests/browser/workspace.spec.ts
-```
-
-浏览器验收需要已启动的应用、对应数据库和有效管理员凭据；连续登录可能受限流影响。具体准备、分批执行及跳过项报告见[测试指南](../development/testing.md)。文中概念示例未经独立执行。
+[api-client.test.ts](../../apps/web/test/api-client.test.ts)验证未知/无效协议及旧会话 401；[workspace.spec.ts](../../tests/browser/workspace.spec.ts)验证登录、退出、会话刷新与真实消费者；[modernization.spec.ts](../../tests/browser/modernization.spec.ts)验证三语错误和状态保留。运行 Web 单元测试和[隔离浏览器验收](../development/testing.md)，服务端撤销另由[数据库测试](../../apps/api/test/integration.test.ts)验证。
 
 ## 维护清单
 
-1. 验证登录成功/错误、过期会话、退出失败、窗口聚焦刷新失败及恢复。
-2. 修改 generation/revision 时检查旧会话 401 在新登录后到达、旧 auth/me 成功在 clear 后到达。
-3. 业务旧成功响应仍由调用处隔离，不把会话 generation 误当成所有资源请求取消机制。
-4. 调整 JSON/错误/安全头约定时同步 API、request、消费者与共享契约；上列边界是验收要求，未运行的场景不得作为已有验证结论。
+- 修改身份 generation/revision 时验证旧 401、新登录、旧 auth/me 与 clear 的所有交错。
+- 保留机器错误，不把翻译文案写回状态或 Worker 协议。
+- 请求协议、Cookie、安全头和消费者同时调整；资源迟到响应仍由页面保护。
+- 新能力说明取消、重试、数据副作用和失败恢复，不把泛型视作运行时校验。

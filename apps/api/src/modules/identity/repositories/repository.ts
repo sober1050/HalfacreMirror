@@ -1,0 +1,316 @@
+import type { IdGenerator } from '../../../platform/identifiers/index.js';
+import { and, asc, eq, gt, inArray, sql } from 'drizzle-orm';
+import {
+  MENU_DEFINITIONS,
+  menuIds,
+  type Account,
+  type ListAccountsQuery,
+  type ListRolesQuery,
+  type MenuId,
+  type Role,
+  type SessionUser,
+  type RoleSummary,
+} from '@halfacre/contracts';
+import type { Connection } from '../../../platform/database/client.js';
+import { accounts, accountRoles, roleMenus, roles, sessions } from '../models/schema.js';
+import { ApiFailure, forbidden, notFound } from '../../../platform/http/errors.js';
+
+// Serialize security mutations so concurrent role changes cannot remove the final admin.
+// Every permission-sensitive write re-reads the actor after taking this lock.
+export async function lockSecurity(connection: Connection): Promise<void> {
+  await connection.execute(sql`SELECT pg_advisory_xact_lock(184371, 1)`);
+}
+
+function literalSearchPattern(search: string): string {
+  // Use an explicit escape character so user input stays a literal substring.
+  return `%${search.replace(/[!%_]/g, '!$&')}%`;
+}
+
+export async function listRoles(
+  connection: Connection,
+  query: ListRolesQuery = {},
+  ids?: string[],
+): Promise<Role[]> {
+  const rows = await connection
+    .select()
+    .from(roles)
+    .where(
+      and(
+        ids ? inArray(roles.id, ids) : undefined,
+        query.search
+          ? sql`concat_ws(' ', ${roles.name}, ${roles.code}, ${roles.description}) ILIKE ${literalSearchPattern(query.search)} ESCAPE '!'`
+          : undefined,
+      ),
+    )
+    .orderBy(asc(roles.code));
+  const selectedIds = rows.map((row) => row.id);
+  if (!selectedIds.length) return [];
+  const menus = await connection
+    .select()
+    .from(roleMenus)
+    .where(inArray(roleMenus.roleId, selectedIds));
+  const links = await connection
+    .select()
+    .from(accountRoles)
+    .where(inArray(accountRoles.roleId, selectedIds));
+  return rows.map((row) => ({
+    ...row,
+    menuIds:
+      row.code === 'admin'
+        ? [...menuIds]
+        : menuIds.filter(
+            (id) =>
+              id === 'workspace' ||
+              menus.some((menu) => menu.roleId === row.id && menu.menuId === id),
+          ),
+    accountCount: links.filter((link) => link.roleId === row.id).length,
+  }));
+}
+export async function findRole(connection: Connection, id: string): Promise<Role> {
+  return (await listRoles(connection, {}, [id]))[0] ?? notFound('role');
+}
+
+export async function listAccounts(
+  connection: Connection,
+  query: ListAccountsQuery = {},
+  id?: string,
+): Promise<Account[]> {
+  const rows = await connection
+    .select({
+      id: accounts.id,
+      username: accounts.username,
+      displayName: accounts.displayName,
+      status: accounts.status,
+      createdAt: accounts.createdAt,
+    })
+    .from(accounts)
+    .where(
+      and(
+        id ? eq(accounts.id, id) : undefined,
+        query.search
+          ? sql`concat_ws(' ', ${accounts.username}, ${accounts.displayName}) ILIKE ${literalSearchPattern(query.search)} ESCAPE '!'`
+          : undefined,
+        query.status ? eq(accounts.status, query.status) : undefined,
+      ),
+    )
+    .orderBy(asc(accounts.createdAt));
+  const links = await connection
+    .select({
+      accountId: accountRoles.accountId,
+      roleId: roles.id,
+      roleName: roles.name,
+      roleCode: roles.code,
+      roleBuiltIn: roles.builtIn,
+    })
+    .from(accountRoles)
+    .innerJoin(roles, eq(roles.id, accountRoles.roleId))
+    .where(
+      rows.length
+        ? inArray(
+            accountRoles.accountId,
+            rows.map((row) => row.id),
+          )
+        : sql`false`,
+    )
+    .orderBy(asc(roles.code));
+  return rows.map((row) => ({
+    ...row,
+    createdAt: row.createdAt.toISOString(),
+    roleIds: links.filter((link) => link.accountId === row.id).map((link) => link.roleId),
+    roles: links
+      .filter((link) => link.accountId === row.id)
+      .map((link): RoleSummary => ({
+        id: link.roleId,
+        code: link.roleCode,
+        name: link.roleName,
+        builtIn: link.roleBuiltIn,
+      })),
+  }));
+}
+export async function findAccount(connection: Connection, id: string): Promise<Account> {
+  return (await listAccounts(connection, {}, id))[0] ?? notFound('account');
+}
+export async function userForAccount(
+  connection: Connection,
+  id: string,
+): Promise<SessionUser | null> {
+  const [account] = await connection
+    .select({ id: accounts.id, username: accounts.username, displayName: accounts.displayName })
+    .from(accounts)
+    .where(and(eq(accounts.id, id), eq(accounts.status, 'active')));
+  if (!account) return null;
+  const assigned = await connection
+    .select({ id: roles.id, code: roles.code, name: roles.name, builtIn: roles.builtIn })
+    .from(accountRoles)
+    .innerJoin(roles, eq(roles.id, accountRoles.roleId))
+    .where(eq(accountRoles.accountId, id))
+    .orderBy(asc(roles.code));
+  const isAdmin = assigned.some((role) => role.builtIn && role.code === 'admin');
+  const granted = assigned.length
+    ? await connection
+        .select()
+        .from(roleMenus)
+        .where(
+          inArray(
+            roleMenus.roleId,
+            assigned.map((role) => role.id),
+          ),
+        )
+    : [];
+  const allowed = new Set<MenuId>(['workspace', ...granted.map((row) => row.menuId)]);
+  const visibleMenus = menuIds.filter((id) => isAdmin || allowed.has(id));
+  const permissions = [
+    ...new Set(
+      MENU_DEFINITIONS.filter((menu) => visibleMenus.includes(menu.id)).flatMap(
+        (menu) => menu.permissions,
+      ),
+    ),
+  ];
+  return { ...account, roles: assigned, isAdmin, menuIds: visibleMenus, permissions };
+}
+export async function authenticate(
+  connection: Connection,
+  tokenHash: string | undefined,
+  now: Date,
+): Promise<SessionUser> {
+  if (!tokenHash) throw new ApiFailure(401, 'UNAUTHENTICATED');
+  const [session] = await connection
+    .select()
+    .from(sessions)
+    .where(and(eq(sessions.tokenHash, tokenHash), gt(sessions.expiresAt, now)));
+  const user = session ? await userForAccount(connection, session.accountId) : null;
+  if (!user) throw new ApiFailure(401, 'UNAUTHENTICATED');
+  return user;
+}
+export async function assertAssignableRoles(
+  connection: Connection,
+  actor: SessionUser,
+  ids: string[],
+): Promise<Role[]> {
+  const uniqueIds = [...new Set(ids)];
+  const selected = await listRoles(connection, {}, uniqueIds);
+  if (selected.length !== uniqueIds.length) throw new ApiFailure(400, 'INVALID_ROLES');
+  for (const role of selected) assertManageableRole(actor, role);
+  return selected;
+}
+export function assertManageableRole(actor: SessionUser, role: Role): void {
+  if (
+    !actor.isAdmin &&
+    (role.code === 'admin' || role.menuIds.some((id) => !actor.menuIds.includes(id)))
+  )
+    forbidden();
+}
+export async function assertManageableAccount(
+  connection: Connection,
+  actor: SessionUser,
+  id: string,
+): Promise<Account> {
+  const target = await findAccount(connection, id);
+  await assertAssignableRoles(connection, actor, target.roleIds);
+  return target;
+}
+export async function assertActiveAdministrator(connection: Connection): Promise<void> {
+  const [admin] = await connection
+    .select({ id: accounts.id })
+    .from(accounts)
+    .innerJoin(accountRoles, eq(accountRoles.accountId, accounts.id))
+    .innerJoin(roles, eq(roles.id, accountRoles.roleId))
+    .where(and(eq(accounts.status, 'active'), eq(roles.code, 'admin')))
+    .limit(1);
+  if (!admin) throw new ApiFailure(409, 'LAST_ADMIN');
+}
+export async function replaceAccountRoles(
+  connection: Connection,
+  accountId: string,
+  roleIds: string[],
+  ids: IdGenerator,
+): Promise<void> {
+  await connection.delete(accountRoles).where(eq(accountRoles.accountId, accountId));
+  if (roleIds.length)
+    await connection.insert(accountRoles).values(
+      await Promise.all(
+        [...new Set(roleIds)].map(async (roleId) => ({
+          id: await ids.next(),
+          accountId,
+          roleId,
+        })),
+      ),
+    );
+}
+
+export async function accountCredentials(connection: Connection, username: string) {
+  return (await connection.select().from(accounts).where(eq(accounts.username, username)))[0];
+}
+export async function accountPassword(connection: Connection, id: string) {
+  return (
+    await connection
+      .select({ passwordHash: accounts.passwordHash })
+      .from(accounts)
+      .where(eq(accounts.id, id))
+  )[0]?.passwordHash;
+}
+export async function createAccountRow(
+  connection: Connection,
+  input: typeof accounts.$inferInsert,
+) {
+  await connection.insert(accounts).values(input);
+}
+export async function updateAccountRow(
+  connection: Connection,
+  id: string,
+  input: Partial<Pick<typeof accounts.$inferInsert, 'displayName' | 'status' | 'passwordHash'>>,
+) {
+  await connection.update(accounts).set(input).where(eq(accounts.id, id));
+}
+export async function deleteAccountSessions(connection: Connection, id: string) {
+  await connection.delete(sessions).where(eq(sessions.accountId, id));
+}
+export async function deleteSession(connection: Connection, tokenHash: string) {
+  await connection.delete(sessions).where(eq(sessions.tokenHash, tokenHash));
+}
+export async function createSession(
+  connection: Connection,
+  input: typeof sessions.$inferInsert,
+  now: Date,
+) {
+  await connection.delete(sessions).where(sql`${sessions.expiresAt} <= ${now}`);
+  await connection.insert(sessions).values(input);
+}
+export async function createRoleRow(connection: Connection, input: typeof roles.$inferInsert) {
+  await connection.insert(roles).values(input);
+}
+export async function updateRoleRow(
+  connection: Connection,
+  id: string,
+  input: Pick<typeof roles.$inferInsert, 'name' | 'description'>,
+) {
+  await connection.update(roles).set(input).where(eq(roles.id, id));
+}
+export async function removeRole(connection: Connection, id: string) {
+  const assigned = await connection
+    .select({ id: accountRoles.id })
+    .from(accountRoles)
+    .where(eq(accountRoles.roleId, id))
+    .limit(1);
+  if (assigned.length) throw new ApiFailure(409, 'ROLE_IN_USE');
+  await connection.delete(roleMenus).where(eq(roleMenus.roleId, id));
+  await connection.delete(roles).where(eq(roles.id, id));
+}
+export async function replaceRoleMenus(
+  connection: Connection,
+  id: string,
+  menus: MenuId[],
+  ids: IdGenerator,
+) {
+  await connection.delete(roleMenus).where(eq(roleMenus.roleId, id));
+  const unique = [...new Set<MenuId>(['workspace', ...menus])].filter(
+    (menuId) => menuId !== 'audit',
+  );
+  await connection
+    .insert(roleMenus)
+    .values(
+      await Promise.all(
+        unique.map(async (menuId) => ({ id: await ids.next(), roleId: id, menuId })),
+      ),
+    );
+}

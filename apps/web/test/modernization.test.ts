@@ -1,0 +1,165 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { readFileSync } from 'node:fs';
+import { createInstance } from 'i18next';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { createElement } from 'react';
+import { formatDateTime } from '../src/common/date-time.ts';
+import { resolveLocale, i18n } from '../src/locales/index.ts';
+import { ErrorContent } from '../src/components/ErrorContent.tsx';
+import {
+  readStudentWorkbook,
+  writeStudentWorkbook,
+} from '../src/pages/classes/transfer/workbook.ts';
+import { utils, write } from 'xlsx';
+import {
+  createRandomRollCallState,
+  readRandomRollCallState,
+  randomRollCallStorageKey,
+  saveRandomRollCallState,
+} from '../src/pages/random-roll-call/state.ts';
+
+const languages = ['zh-CN', 'en-US', 'ja-JP'] as const;
+const resources = Object.fromEntries(
+  languages.map((language) => [
+    language,
+    JSON.parse(
+      readFileSync(new URL(`../src/locales/${language}/messages.json`, import.meta.url), 'utf8'),
+    ),
+  ]),
+);
+function flatten(value: Record<string, unknown>, prefix = ''): Record<string, string> {
+  return Object.assign(
+    {},
+    ...Object.entries(value).map(([key, item]) =>
+      typeof item === 'string'
+        ? { [prefix + key]: item }
+        : flatten(item as Record<string, unknown>, prefix + key + '.'),
+    ),
+  );
+}
+test('all language resources have matching semantic keys and interpolation contracts', () => {
+  const chinese = flatten(resources['zh-CN']);
+  for (const language of languages) {
+    const translated = flatten(resources[language]);
+    assert.deepEqual(Object.keys(translated).sort(), Object.keys(chinese).sort());
+    for (const key of Object.keys(chinese)) {
+      const params = (text: string) =>
+        [...text.matchAll(/{{([^}]+)}}/g)].map((match) => match[1]).sort();
+      assert.deepEqual(params(translated[key]), params(chinese[key]), `${language}:${key}`);
+      assert.ok(translated[key].trim(), `${language}:${key} is empty`);
+    }
+  }
+});
+test('locale preference precedes browser preferences and unsupported languages fall back to Chinese', () => {
+  assert.equal(resolveLocale('ja-JP', ['en-US']), 'ja-JP');
+  assert.equal(resolveLocale(null, ['fr-FR', 'en-GB']), 'en-US');
+  assert.equal(resolveLocale('unsupported', ['ja']), 'ja-JP');
+  assert.equal(resolveLocale(null, ['fr-FR']), 'zh-CN');
+});
+test('the real import and random draw messages use English singular and plural forms', async () => {
+  const instance = createInstance();
+  await instance.init({ lng: 'en-US', resources });
+  assert.equal(instance.t('classes:importStudents2', { count: 1 }), 'Import 1 student');
+  assert.equal(instance.t('classes:importStudents2', { count: 2 }), 'Import 2 students');
+  assert.equal(
+    instance.t('random-roll-call:eachDrawIncludesStudents', { count: 1 }),
+    'Each draw includes 1 student',
+  );
+  assert.equal(
+    instance.t('random-roll-call:eachDrawIncludesStudents', { count: 2 }),
+    'Each draw includes 2 students',
+  );
+});
+test('formatter keeps the instant, locale and IANA time zone independent including DST and midnight', () => {
+  const instant = '2026-10-14T00:00:00.000Z';
+  assert.match(formatDateTime(instant, 'en-US', 'UTC'), /00:00:00/);
+  assert.match(formatDateTime(instant, 'en-US', 'Asia/Shanghai'), /08:00:00/);
+  assert.match(formatDateTime(instant, 'ja-JP', 'Asia/Tokyo'), /09:00:00/);
+  assert.match(formatDateTime(instant, 'en-US', 'America/New_York'), /10\/13\/2026/);
+  assert.match(formatDateTime('2026-03-08T06:59:00Z', 'en-US', 'America/New_York'), /01:59:00/);
+  assert.match(formatDateTime('2026-03-08T07:00:00Z', 'en-US', 'America/New_York'), /03:00:00/);
+  assert.match(formatDateTime(instant, 'en-US', 'invalid'), /00:00:00/);
+  assert.equal(formatDateTime(null, 'en-US'), '—');
+  assert.equal(formatDateTime('invalid', 'en-US'), '—');
+});
+test('error objects are translated at rendering time, with unknown codes and fields kept safe', async () => {
+  const error = {
+    code: 'VALIDATION_FAILED',
+    issues: [{ path: ['name'], code: 'STRING_TOO_LONG', params: { max: 60 } }],
+  };
+  await i18n.changeLanguage('en-US');
+  assert.match(renderToStaticMarkup(createElement(ErrorContent, { error })), /at most 60/);
+  await i18n.changeLanguage('ja-JP');
+  assert.match(renderToStaticMarkup(createElement(ErrorContent, { error })), /60文字以内/);
+  assert.match(
+    renderToStaticMarkup(createElement(ErrorContent, { error: { code: 'UNKNOWN_SERVER_CODE' } })),
+    /操作を完了/,
+  );
+  await i18n.changeLanguage('zh-CN');
+});
+test('all three Excel exports round trip independently of UI locale and alias collisions are rejected', () => {
+  const rows = [
+    { studentNumber: '000012345678901234567890', name: '张三 / Alex / 太郎', notes: '=1+1' },
+  ];
+  for (const language of languages)
+    assert.deepEqual(readStudentWorkbook(writeStudentWorkbook(rows, language)).students, rows);
+  const workbook = utils.book_new();
+  utils.book_append_sheet(
+    workbook,
+    utils.aoa_to_sheet([
+      ['姓名', 'Name'],
+      ['张三', 'Alex'],
+    ]),
+    'Mixed',
+  );
+  assert.throws(
+    () => readStudentWorkbook(write(workbook, { type: 'array', bookType: 'xlsx' })),
+    /WORKBOOK_DUPLICATE_HEADER/,
+  );
+});
+test('fresh random state ignores and preserves legacy namespaces and round trips 64 bit identifiers exactly', () => {
+  const values = new Map<string, string>();
+  const storage = {
+    getItem: (key: string) => values.get(key) ?? null,
+    setItem: (key: string, value: string) => {
+      values.set(key, value);
+    },
+  };
+  const legacyKey = 'halfacre:random-roll-call:v1:old-account:old-class';
+  values.set(legacyKey, 'legacy-progress');
+  const account = '9223372036854775807',
+    classroom = '9223372036854775806';
+  assert.deepEqual(
+    readRandomRollCallState(storage, account, classroom),
+    createRandomRollCallState(),
+  );
+  const state = {
+    ...createRandomRollCallState(),
+    history: [
+      {
+        id: '9223372036854775805',
+        name: '张三',
+        studentNumber: '001',
+        drawId: crypto.randomUUID(),
+        drawnAt: '2026-10-14T00:00:00.000Z',
+      },
+    ],
+  };
+  saveRandomRollCallState(storage, account, classroom, state);
+  assert.deepEqual(readRandomRollCallState(storage, account, classroom), state);
+  assert.match(randomRollCallStorageKey(account, classroom), /:v2:/);
+  assert.equal(values.get(legacyKey), 'legacy-progress');
+});
+
+test('Worker error transport contains only structured machine fields and survives structured clone', async () => {
+  const { ApplicationError, normalizeError } = await import('../src/common/errors.ts');
+  const cause = new ApplicationError({
+    code: 'WORKBOOK_FORMULA',
+    params: { row: 2, field: 'name' },
+  });
+  const error = structuredClone(normalizeError(cause));
+  assert.deepEqual(error, { code: 'WORKBOOK_FORMULA', params: { row: 2, field: 'name' } });
+  assert.equal(Object.hasOwn(error, 'stack'), false);
+  assert.equal(Object.hasOwn(error, 'message'), false);
+});

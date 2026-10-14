@@ -8,17 +8,17 @@
 
 ## 公开接口
 
-| 组件            | 参数                       | 源码                                                                  | 实际消费者                                   |
-| --------------- | -------------------------- | --------------------------------------------------------------------- | -------------------------------------------- |
-| `BusinessPage`  | 必填 `children: ReactNode` | [`BusinessPage.tsx`](../../apps/web/src/framework/BusinessPage.tsx)   | `AppShell`                                   |
-| `SidebarFooter` | 无                         | [`SidebarFooter.tsx`](../../apps/web/src/framework/SidebarFooter.tsx) | `AppShell` 的桌面侧栏和移动抽屉              |
-| `Copyright`     | 无                         | [`Copyright.tsx`](../../apps/web/src/framework/Copyright.tsx)         | `BusinessPage`、`SidebarFooter`、`LoginPage` |
+| 组件            | 参数                       | 源码                                                                          | 实际消费者                                   |
+| --------------- | -------------------------- | ----------------------------------------------------------------------------- | -------------------------------------------- |
+| `BusinessPage`  | 必填 `children: ReactNode` | [`BusinessPage.tsx`](../../apps/web/src/layouts/AppLayout/BusinessPage.tsx)   | `AppShell`                                   |
+| `SidebarFooter` | 无                         | [`SidebarFooter.tsx`](../../apps/web/src/layouts/AppLayout/SidebarFooter.tsx) | `AppShell` 的桌面侧栏和移动抽屉              |
+| `Copyright`     | 无                         | [`Copyright.tsx`](../../apps/web/src/layouts/AppLayout/Copyright.tsx)         | `BusinessPage`、`SidebarFooter`、`LoginPage` |
 
-黑白主调、浅色内容面板、蓝青环境背景与玻璃导航由公共样式统一维护；页面只增加业务所需布局。布局由 [`framework.css`](../../apps/web/src/framework/framework.css) 和 [`styles.css`](../../apps/web/src/styles.css) 共同提供。`BusinessPage` 使用 `useLocation`，必须位于 Router 内；另外两个组件不依赖会话或 Router。
+黑白主调、浅色内容面板、蓝青环境背景与玻璃导航由公共样式统一维护；页面只增加业务所需布局。布局由 [`layout.css`](../../apps/web/src/layouts/AppLayout/layout.css) 和 [`base.css`](../../apps/web/src/styles/base.css) 共同提供。`BusinessPage` 使用 `useLocation`，必须位于 Router 内；另外两个组件不依赖会话或 Router。
 
 ## 使用示例
 
-以下为壳内布局的概念示例，未经独立执行。假定组件位于 `apps/web/src/framework/`，且上层已有 Router；实际完整壳见 [`AppShell.tsx`](../../apps/web/src/framework/AppShell.tsx)。
+以下为壳内布局的概念示例，未经独立执行。假定组件位于 `apps/web/src/framework/`，且上层已有 Router；实际完整壳见 [`AppShell.tsx`](../../apps/web/src/layouts/AppLayout/AppShell.tsx)。
 
 ```tsx
 import { Outlet } from 'react-router-dom';
@@ -45,7 +45,7 @@ export function ShellLayoutExample() {
 }
 ```
 
-普通业务页面不复制这个壳。独立登录页使用自己的 `main` 与布局，在其 footer 直接调用 `<Copyright />`，实际消费者见 [`LoginPage.tsx`](../../apps/web/src/LoginPage.tsx)。
+普通业务页面不复制这个壳。独立登录页使用自己的 `main` 与布局，在其 footer 直接调用 `<Copyright />`，实际消费者见 [`LoginPage.tsx`](../../apps/web/src/pages/login/LoginPage.tsx)。
 
 ## 状态与副作用
 
@@ -58,9 +58,9 @@ export function ShellLayoutExample() {
 
 ## 真实消费者
 
-- [`AppShell.tsx`](../../apps/web/src/framework/AppShell.tsx) 只挂载一层 `BusinessPage`，并在桌面导航与移动抽屉内共用 `SidebarFooter`。
-- [`BusinessPage.tsx`](../../apps/web/src/framework/BusinessPage.tsx) 与 [`SidebarFooter.tsx`](../../apps/web/src/framework/SidebarFooter.tsx) 调用 `Copyright`。
-- [`LoginPage.tsx`](../../apps/web/src/LoginPage.tsx) 使用独立登录布局，只复用 `Copyright`。
+- [`AppShell.tsx`](../../apps/web/src/layouts/AppLayout/AppShell.tsx) 只挂载一层 `BusinessPage`，并在桌面导航与移动抽屉内共用 `SidebarFooter`。
+- [`BusinessPage.tsx`](../../apps/web/src/layouts/AppLayout/BusinessPage.tsx) 与 [`SidebarFooter.tsx`](../../apps/web/src/layouts/AppLayout/SidebarFooter.tsx) 调用 `Copyright`。
+- [`LoginPage.tsx`](../../apps/web/src/pages/login/LoginPage.tsx) 使用独立登录布局，只复用 `Copyright`。
 
 ## 验证方式
 

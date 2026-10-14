@@ -1,3 +1,4 @@
+// Existing end-to-end business flows use the primary language.
 import { test as base, expect, type Page } from '@playwright/test';
 import { randomUUID } from 'node:crypto';
 import type { Classroom } from '../../packages/contracts/src/index';
@@ -41,6 +42,7 @@ const test = base.extend<{ classroom: Classroom }>({
     }
   },
 });
+test.use({ locale: 'zh-CN' });
 
 async function openClass(page: Page, classroom: Classroom) {
   await page.goto('/random-roll-call');

@@ -1,142 +1,60 @@
-# 数据库、事务、迁移与初始化
+# 数据库、基线与初始化
 
-[文档首页](../README.md) · [后端目录](README.md) · [模块目录](../modules/README.md)
+[文档首页](../README.md) · [后端目录](README.md) · [发号](identifiers.md)
 
 ## 职责与边界
 
-数据库封装负责连接、类型化查询、事务、版本化迁移和初始化。入口为 [`client.ts`](../../apps/api/src/db/client.ts)、[`migrate.ts`](../../apps/api/src/db/migrate.ts)、[`seed.ts`](../../apps/api/src/db/seed.ts)。业务归属与授权由应用操作负责；Connection 类型不代表已持锁，数据库没有自动替代业务权限检查的 RLS 策略。
+[数据库连接](../../apps/api/src/platform/database/client.ts)提供 UTC 连接池和 Drizzle；[基线验证](../../apps/api/src/platform/database/baseline.ts)拒绝旧库、错误 lineage 与外键。项目尚未上线，本次重建全新 SQL 基线，不提供 UUID 数据、旧 URL 或浏览器进度兼容。现有本地库不会自动删除或迁移，开发和验收使用新库。
 
 ## 公开接口
 
-| 导出                                                       | 参数 / 返回值                           | 调用责任                                 |
-| ---------------------------------------------------------- | --------------------------------------- | ---------------------------------------- |
-| `createDatabase(databaseUrl)`                              | URL 字符串，返回 `{ db, pool }`         | 调用者拥有 pool 并最终 end               |
-| `Database` / `Transaction` / `Connection`                  | Drizzle db、事务 tx、二者联合类型       | Connection 不保证已在事务内              |
-| `migrateDatabase(databaseUrl)`                             | 返回 `Promise<void>`，失败抛错          | 显式运行版本化 SQL，函数管理自己的连接   |
-| `seedDatabase(databaseUrl, username = 'admin', password?)` | 返回 `Promise<'created' \| 'existing'>` | 首次创建要求合法密码；函数管理事务和连接 |
+| 符号                                              | 参数/返回值                             | 生命周期                                  |
+| ------------------------------------------------- | --------------------------------------- | ----------------------------------------- |
+| `createDatabase(databaseUrl, reportIdleError?)`   | 返回 db 和 pool；可选回调只接收安全诊断 | 始终监听池 error，调用者最终 `pool.end()` |
+| `migrateDatabase(databaseUrl, directory?)`        | Promise<void>，默认源码迁移目录         | 拥有迁移锁、连接与迁移发号节点            |
+| `assertCurrentDatabase(client)`                   | 接受可 query 的连接/池                  | 核对新基线固定 SHA、迁移完成状态和零外键  |
+| `seedDatabase(databaseUrl, username?, password?)` | 默认用户名 admin；返回 created/existing | 自有连接、节点 2、持锁事务；拒绝不兼容库  |
 
-Schema 导出 accounts、roles、accountRoles、roleMenus、sessions、classes、students、attendanceSessions、attendanceEntries、attendanceStartRequests，定义见 [`schema.ts`](../../apps/api/src/db/schema.ts)；每张表的字段及约束见“状态与副作用”。
+`Connection`、`Transaction` 为平台/仓储内部类型，不能进入业务模块 public.ts。跨模块使用[不透明上下文](transactions.md)。[entityId 列适配](../../apps/api/src/platform/database/columns.ts)令 BIGINT 全程作为十进制字符串，禁止 Number 转换。
 
 ## 使用示例
 
-以下说明真实 CLI 调用顺序，未作为独立示例执行；命令会修改所配置的数据库。
-
-```bash
-pnpm db:migrate
-pnpm db:seed
-```
-
-[`scripts/migrate.ts`](../../apps/api/scripts/migrate.ts) 通过 readConfig 读取 DATABASE_URL，传给 migrateDatabase；成功返回 void，失败抛错并使命令失败。[`scripts/seed.ts`](../../apps/api/scripts/seed.ts) 再把相同连接、ADMIN_USERNAME 和 ADMIN_PASSWORD 传给 seedDatabase，根据 created/existing 打印初始化结果；既有账户分支保留密码与关联。迁移和 seed 分别拥有事务，前一个命令成功不代表后一个命令成功。
-
-HTTP 中的实际组合见 [`app.ts`](../../apps/api/src/app.ts)：buildApp 持有 createDatabase 返回的连接，mutate 将同一个 tx 传入业务函数，应用关闭时释放 pool。
+[迁移 CLI](../../apps/api/scripts/migrate.ts)先加载显式环境再迁移，[seed CLI](../../apps/api/scripts/seed.ts)只在兼容新库上初始化；生产构建提供 `dist/migrate.js`、`dist/seed.js` 和 `dist/migrations/`。命令本身会改配置指向的新库，不能用运行库替代测试库。本页不声称命令示例已独立执行。
 
 ## 状态与副作用
 
-### 连接与事务所有权
+### 新基线
 
-[createDatabase](../../apps/api/src/db/client.ts) 创建 `pg.Pool({ connectionString, max: 10 })`，将 [schema.ts](../../apps/api/src/db/schema.ts) 交给 Drizzle，并返回 `{ db, pool }`。
+[0001_platform.sql](../../apps/api/migrations/0001_platform.sql)创建发号状态和迁移登记；[0002_business.sql](../../apps/api/migrations/0002_business.sql)创建身份、班级、出勤表；[0003_audit.sql](../../apps/api/migrations/0003_audit.sql)创建审计。全部 13 张表以雪花 BIGINT 为主键，保留关系组合唯一性、token_hash 唯一性和请求幂等唯一性。`request_id` 仍为客户端 UUID，学生 `sort_order` 仍为排序 identity。
 
-| 类型/调用         | 含义                                    | 生命周期                         |
-| ----------------- | --------------------------------------- | -------------------------------- |
-| `Database`        | `createDatabase` 返回的 Drizzle db 类型 | 应用或调用者持有                 |
-| `Transaction`     | `db.transaction` 回调获得的 tx 类型     | 回调正常结束提交，抛错回滚       |
-| `Connection`      | `Database \| Transaction`               | 统一查询参数，不自动保证在事务内 |
-| `buildApp`        | 创建应用连接池                          | Fastify `onClose` 关闭 pool      |
-| `seedDatabase`    | 自己创建连接并开启事务                  | finally 关闭 pool                |
-| `migrateDatabase` | 自建 max=1 的 pg 池和 client            | finally 释放 client、关闭 pool   |
+所有模块内及跨模块均禁止 FOREIGN KEY、REFERENCES、数据库级联、SET NULL 与模拟级联触发器。只保留主键、唯一约束、普通索引和业务 CHECK。模型分别由[身份](../../apps/api/src/modules/identity/models/schema.ts)、[班级](../../apps/api/src/modules/classes/models/schema.ts)、[出勤](../../apps/api/src/modules/attendance/models/schema.ts)、[审计](../../apps/api/src/modules/audit/models/schema.ts)拥有。
 
-[store.ts](../../apps/api/src/store.ts) 和 [classes.ts](../../apps/api/src/classes.ts) 操作接收 `Connection`；[attendance.ts](../../apps/api/src/attendance.ts) 的写操作明确要求 `Transaction`。普通 HTTP 写操作由 `app.ts` 的 `mutate` 建立事务并获得全局安全锁。不要在需要一致性的子操作中改用另一个 db 连接，或把 `Connection` 类型等同于已持锁事务。
+### 迁移执行
 
-### 当前表与约束
+[迁移器](../../apps/api/src/platform/database/migrate.ts)以 session advisory lock `(184371,2)` 串行整轮操作。首次引导只接受 public 下没有表、视图、物化视图、序列等持久关系的空库；发现旧非空库直接拒绝并保留对象。首次元数据和水位原子提交后，正常迁移逐文件事务执行，成功记录 name/checksum/applied_at；重跑核对原文 SHA，未知或被修改的已登记文件拒绝继续。没有自动 down 命令。
 
-Drizzle schema 包含 **10 张业务表**，另有迁移器管理的 `schema_migrations`，合计 11 张应用相关表。下面按 SQL 列名列出关键结构；真实定义以 [schema.ts](../../apps/api/src/db/schema.ts) 和 [SQL 迁移](../../apps/api/migrations/) 为准。
+### 应用维护关系
 
-| 表                          | 关键字段                                                                                                                            | 主键、约束与索引                                                                                                          |
-| --------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
-| `accounts`                  | UUID `id`、`username varchar(40)`、`display_name varchar(60)`、`password_hash text`、`status varchar(8)`、`created_at`              | id 主键；username 唯一且必须小写；status 仅 active/disabled，默认 active                                                  |
-| `roles`                     | UUID `id`、`code varchar(40)`、`name varchar(40)`、`description varchar(200)`、`built_in boolean`                                   | id 主键；code 唯一；说明默认空，built_in 默认 false                                                                       |
-| `account_roles`             | `account_id`、`role_id`                                                                                                             | 联合主键；role_id 索引                                                                                                    |
-| `role_menus`                | `role_id`、`menu_id varchar(40)`                                                                                                    | 联合主键；menu_id CHECK 限于代码支持的七个菜单                                                                            |
-| `sessions`                  | `token_hash varchar(64)`、`account_id`、`expires_at`、`created_at`                                                                  | token_hash 主键；account_id 与 expires_at 各有索引                                                                        |
-| `classes`                   | UUID `id`、`owner_id`、`name varchar(60)`、`created_at`                                                                             | id 主键；name trim 后非空；owner_id 索引                                                                                  |
-| `students`                  | UUID `id`、identity `sort_order`、`class_id`、`student_number varchar(40)`、`name varchar(60)`、`notes varchar(500)`、`created_at`  | id 主键；name trim 后非空；class_id 索引；学号/备注默认空，无姓名/学号唯一约束                                            |
-| `attendance_sessions`       | UUID `id`、`owner_id`、可空 `class_id`、`class_name varchar(60)`、`started_at`、可空 `completed_at`                                 | id 主键；owner_id+started_at 索引；`completed_at IS NULL` 时 class_id 部分唯一索引                                        |
-| `attendance_entries`        | UUID `id`、`session_id`、可空 `student_id`、学号/姓名快照、`sort_order integer`、`status varchar(7)`、`absence_reason varchar(500)` | id 主键；session_id+sort_order 唯一；student_id 索引；状态限 pending/present/absent，默认 pending；非 absent 时原因必须空 |
-| `attendance_start_requests` | `owner_id`、`request_id`、原 `class_id`、`session_id`                                                                               | owner_id+request_id 联合主键；原 class_id 无外键，保留幂等请求目标                                                        |
-| `schema_migrations`         | `name text`、`checksum text`、`applied_at`                                                                                          | name 主键；迁移器创建，不在 Drizzle schema 中                                                                             |
+班级删除在同一安全锁事务内通知出勤能力，将历史 classId、studentId 置空，再删除本班学生和班级；学生删除先置空历史 studentId。历史姓名、学号、班名、时间和结果保留。start request 的原 classId 始终保留，保证删除班级后重试仍定位原记录。角色被账户引用时拒绝删除；允许删除时先清理 role_menus。
 
-业务实体 UUID 默认 `gen_random_uuid()`；创建时间和点名开始时间为 PostgreSQL `timestamptz`，默认 `now()`。`sessions.expires_at` 由登录操作计算，点名完成时间由完成操作写入 `clock_timestamp()`。`students.sort_order` 为数据库生成 identity，点名条目 sort_order 为开始时按名册生成的顺序索引，不能互换。
+所有写入先检查身份与父资源存在性、归属；全局安全锁串行父删除与子创建，避免没有数据库外键时的检查/写入竞态。当前无账户删除或出勤记录删除 API，不增加隐含清理路径。直接 SQL 绕过应用不保证这些关系，运维不得随意删业务记录。
 
-#### 外键关系与删除行为
+### Seed
 
-| 父项被删除         | 关系行为                                                                                  |
-| ------------------ | ----------------------------------------------------------------------------------------- |
-| account            | 级联删除 account_roles、sessions、classes、attendance_sessions、attendance_start_requests |
-| role               | 有 account_roles 引用时 RESTRICT；role_menus 级联删除                                     |
-| class              | students 级联删除；attendance_sessions.class_id 置 null                                   |
-| student            | attendance_entries.student_id 置 null                                                     |
-| attendance session | attendance_entries 与 attendance_start_requests 级联删除                                  |
-
-这是数据库行为，不能理解为已有删除账户或删除点名的 HTTP 接口；当前没有这两个 API。班级和学生可以删除，但点名历史保留班名、姓名、学号快照。菜单 ID 没有独立菜单表，由 CHECK 与代码枚举约束。
-
-约束只覆盖一部分业务规则：至少保留一个启用管理员、资源归属、完成前无 pending 等由应用事务检查；不是数据库触发器或 RLS 策略。学生和点名的归属规则见 [授权](authorization.md#资源归属与委派边界)。
-
-### 版本化迁移
-
-[migrateDatabase](../../apps/api/src/db/migrate.ts) 由 [scripts/migrate.ts](../../apps/api/scripts/migrate.ts) 调用，根命令为 `pnpm db:migrate`。
-
-1. 开启事务，取得 `pg_advisory_xact_lock(184371, 2)`，创建迁移记录表（若不存在）。
-2. 从 `apps/api/migrations/` 读取名称匹配数字开头且以 `.sql` 结束的文件，按名称排序。
-3. 为文件原始内容计算 SHA-256。已记录且 checksum 相同则跳过；不同则抛错并回滚。
-4. 新文件执行后记录文件名和摘要；整轮成功后提交，任一异常回滚本轮。
-
-已有版本：
-
-| 迁移                                                                                       | 内容                                                                                     |
-| ------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------- |
-| [0001_initial.sql](../../apps/api/migrations/0001_initial.sql)                             | 账户、角色、角色菜单、会话                                                               |
-| [0002_classes.sql](../../apps/api/migrations/0002_classes.sql)                             | 班级/学生、扩展菜单 CHECK，并向现有内建 admin/teacher 授予 classes                       |
-| [0003_student_import_order.sql](../../apps/api/migrations/0003_student_import_order.sql)   | 学生 identity sort_order，保留导入行序                                                   |
-| [0004_attendance.sql](../../apps/api/migrations/0004_attendance.sql)                       | 三张点名表、扩展菜单 CHECK，并向现有内建 admin/teacher 授予 attendance                   |
-| [0005_random_roll_call_menu.sql](../../apps/api/migrations/0005_random_roll_call_menu.sql) | 扩展菜单 CHECK，并向现有内建 admin/teacher 一次性授予 random-roll-call；不增加随机记录表 |
-
-修改数据库必须新增顺序编号迁移，并同步 Drizzle schema；不要改已执行文件，包括仅改 SQL 注释或格式也会改变 checksum。当前迁移器没有 down 回滚命令、自动差异生成或自动删除迁移记录机制。迁移锁与业务安全锁使用不同 key，不能假设执行迁移时所有 HTTP 写请求自动停住。
-
-### 种子与默认授权
-
-[seedDatabase](../../apps/api/src/db/seed.ts) 由 [scripts/seed.ts](../../apps/api/scripts/seed.ts) 调用，根命令为 `pnpm db:seed`。它在数据库事务和 `lockSecurity(184371, 1)` 内：
-
-1. 以 code 唯一性创建缺失的内建 `admin` / `teacher`；若已有同 code 角色却非 builtIn，则报错。
-2. admin 补齐全部代码菜单，teacher 补入 workspace；**仅本次新建 teacher** 时额外授予 classes、attendance 和 random-roll-call。
-3. 规范化管理员登录名后，若同名账户已存在，保留其密码、状态和角色关联并返回 `existing`；不会强制将此账户重新提升为管理员。
-4. 首次建账户要求有效 `ADMIN_PASSWORD`，无默认密码；哈希后创建账户并关联 admin，返回 `created`。
-
-随机点名记录保存在浏览器，不创建对应数据表；但新增菜单必须先执行 `0005_random_roll_call_menu.sql`，使角色菜单 CHECK 接受新值。
-
-已有环境获得新增默认工具权限靠新迁移；seed 重跑不会恢复曾被撤销的教师 classes/attendance/random-roll-call 权限。工作台和管理员全部菜单属于固定规则，应与这一保留撤销原则分开理解。
+[seed 装配](../../apps/api/src/bootstrap/seed.ts)在基线验证后调用[身份初始化](../../apps/api/src/modules/identity/repositories/seed.ts)。只创建缺失的内建角色，admin 补齐可授予菜单；新 teacher 授予班级/出勤/随机功能，既有 teacher 不恢复已撤销的工具权限。已有同名账户保留密码、状态及角色，首次创建要求显式有效管理员密码，无默认密码。
 
 ## 真实消费者
 
-- [`app.ts`](../../apps/api/src/app.ts) 管应用连接与普通写事务。
-- [`store.ts`](../../apps/api/src/store.ts)、[`classes.ts`](../../apps/api/src/classes.ts)、[`attendance.ts`](../../apps/api/src/attendance.ts) 使用 Connection/Transaction 实施业务查询和写入。
-- [`scripts/migrate.ts`](../../apps/api/scripts/migrate.ts)、[`scripts/seed.ts`](../../apps/api/scripts/seed.ts) 是数据库命令入口。
-- [`integration.test.ts`](../../apps/api/test/integration.test.ts) 管测试库的迁移、seed 和逐例清理。
+[应用装配](../../apps/api/src/bootstrap/application.ts)管理运行池；各模块仓储只访问自己的模型。[Runtime](../../apps/api/src/platform/database/runtime.ts)组合配置、Clock、发号器和事务管理器；不包含其他业务模块。
 
 ## 验证方式
 
-[`integration.test.ts`](../../apps/api/test/integration.test.ts) 在 setup 连续执行两次迁移，并检查 seed 保留密码/角色关联、撤权后重复 seed 和点名历史快照等行为；随机点名菜单升级用例在事务内执行真实 `0005` SQL，验证仅内建角色获得默认授权，并保留既有自定义授权、学生和点名快照。当前没有自动 down migration 测试；恢复能力需在部署环境另行验证。
+验证入口：[平台测试](../../apps/api/test/platform.test.ts)、[PostgreSQL 集成测试](../../apps/api/test/integration.test.ts)。
 
-```bash
-pnpm --filter @halfacre/api typecheck
-pnpm --filter @halfacre/api test
-```
-
-运行 API 数据库测试前，须设置指向名称以 `_test` 结尾的独立测试库的 `TEST_DATABASE_URL`。测试会清空业务表；未设置连接时数据库套件跳过，退出成功不能证明这些数据库路径已执行。命令与环境边界见[测试指南](../development/testing.md)。测试文件说明覆盖范围，实际执行结果应在交付说明中记录。
+`pnpm test:integration` 新建唯一 `_test` 库，验证空库安装、重复迁移、全部主键 BIGINT、零外键、错误基线拒绝、引导故障回滚、事务清理和历史快照。测试清理显式列出所有业务表，不使用 CASCADE；测试套件串行执行。恢复制品演练由独立发布测试负责。
 
 ## 维护清单
 
-1. 新增顺序编号 SQL，并同步 Drizzle schema、默认值、既有数据升级与共享响应。
-2. 保留所有已应用 SQL 原始内容，注释或格式变化同样会改变 checksum。
-3. 改外键或删除操作时核对级联、置空与历史快照；不将底层关系误写成已存在的 HTTP 删除接口。
-4. 多步一致性操作传递同一 tx，检查锁 key、等待顺序与并发行为。
-5. 连接生命周期、seed 策略或迁移行为变化同步消费者、测试与[部署边界](../operations/deployment.md)。
+- 已发布新基线后的变更新增顺序迁移，不修改历史 SHA；当前旧未上线迁移已由本次新基线替换。
+- 新表需要雪花主键、明确模块所有者、存在性/删除用例和并发测试，禁止数据库外键。
+- 发号状态不随逐例业务表清理重置；备份恢复需同时保留元数据水位。

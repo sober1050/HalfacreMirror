@@ -1,3 +1,4 @@
+// Existing end-to-end business flows use the primary language.
 import { test as base, expect, type Page } from '@playwright/test';
 import { randomUUID } from 'node:crypto';
 import { createRequire } from 'node:module';
@@ -78,6 +79,7 @@ const test = base.extend<{ classroom: Classroom }>({
     }
   },
 });
+test.use({ locale: 'zh-CN' });
 
 async function startAttendance(page: Page, classroom: Classroom) {
   await page.goto('/attendance');
@@ -242,13 +244,13 @@ test('保存失败不跳过学生，保存期间连按不重复提交，重复�
   await page.route(firstEntryUrl, async (route) => {
     await route.fulfill({
       status: 503,
-      json: { code: 'UNAVAILABLE', message: '测试点名保存失败' },
+      json: { code: 'INTERNAL_ERROR', traceId: 'browser-test' },
     });
   });
   const failed = page.waitForResponse(firstEntryUrl);
   await page.keyboard.press('y');
   expect((await failed).status()).toBe(503);
-  await expect(page.getByRole('alert')).toContainText('测试点名保存失败');
+  await expect(page.getByRole('alert')).toContainText('服务暂时未能完成操作，请稍后重试。');
   await expect(
     currentStudent(page).getByRole('heading', { name: '学生甲', exact: true }),
   ).toBeVisible();

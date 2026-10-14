@@ -6,8 +6,11 @@ import {
   MAX_WORKBOOK_BYTES,
   previewNames,
   rosterFilename,
-} from '../src/students/import-preview.ts';
-import { readStudentWorkbook, writeStudentWorkbook } from '../src/students/workbook.ts';
+} from '../src/pages/classes/transfer/import-preview.ts';
+import {
+  readStudentWorkbook,
+  writeStudentWorkbook,
+} from '../src/pages/classes/transfer/workbook.ts';
 
 function excel(
   rows: unknown[][],
@@ -28,16 +31,16 @@ test('newline imports trim names, ignore blank lines and retain namesakes in sou
     result.students,
     ['张三', '李四', '王五', '张三'].map((name) => ({ name, studentNumber: '', notes: '' })),
   );
-  assert.match(previewNames('\n\n').errors[0]!, /没有可导入/);
-  assert.match(previewNames(`张三\n\n${'长'.repeat(61)}`).errors[0]!, /第 3 行/);
-  assert.match(previewNames('姓名\0').errors[0]!, /无效字符/);
-  assert.match(
+  assert.equal(previewNames('\n\n').errors[0]!.code, 'IMPORT_EMPTY');
+  assert.equal(previewNames(`张三\n\n${'长'.repeat(61)}`).errors[0]!.params?.row, 3);
+  assert.equal(previewNames('姓名\0').errors[0]!.issues?.[0]?.code, 'INVALID_CHARACTERS');
+  assert.equal(
     previewNames(
       Array(MAX_STUDENT_IMPORT_ROWS + 1)
         .fill('张三')
         .join('\n'),
-    ).errors[0]!,
-    /最多导入/,
+    ).errors[0]!.code,
+    'IMPORT_TOO_MANY_ROWS',
   );
 });
 
@@ -79,12 +82,14 @@ test('only the name column is required; invalid rows are reported with actual Ex
     ]),
   );
   assert.equal(result.errors.length, 2);
-  assert.match(result.errors[0]!, /第 4 行.*姓名/);
-  assert.match(result.errors[1]!, /第 5 行.*备注/);
+  assert.equal(result.errors[0]!.params?.row, 4);
+  assert.deepEqual(result.errors[0]!.issues?.[0]?.path, ['name']);
+  assert.equal(result.errors[1]!.params?.row, 5);
+  assert.deepEqual(result.errors[1]!.issues?.[0]?.path, ['notes']);
 });
 
 test('missing/duplicate headers and formulas fail instead of silently losing or computing data', () => {
-  assert.throws(() => readStudentWorkbook(excel([['名字'], ['张三']])), /姓名.*表头/);
+  assert.throws(() => readStudentWorkbook(excel([['名字'], ['张三']])), /WORKBOOK_NAME_REQUIRED/);
   assert.throws(
     () =>
       readStudentWorkbook(
@@ -93,7 +98,7 @@ test('missing/duplicate headers and formulas fail instead of silently losing or 
           ['张三', '李四'],
         ]),
       ),
-    /重复/,
+    /WORKBOOK_DUPLICATE_HEADER/,
   );
   assert.throws(
     () =>
@@ -102,7 +107,7 @@ test('missing/duplicate headers and formulas fail instead of silently losing or 
           sheet.A2 = { t: 's', v: '张三', f: '"张三"' };
         }),
       ),
-    /第 2 行.*公式/,
+    /WORKBOOK_FORMULA/,
   );
   assert.throws(
     () =>
@@ -111,7 +116,7 @@ test('missing/duplicate headers and formulas fail instead of silently losing or 
           sheet.A2 = { t: 'e', v: 7 };
         }),
       ),
-    /错误值/,
+    /WORKBOOK_CELL_ERROR/,
   );
 });
 
@@ -119,17 +124,23 @@ test('workbook limits and invalid files fail without silently truncating the ros
   assert.throws(
     () =>
       readStudentWorkbook(excel([['姓名'], ...Array(MAX_STUDENT_IMPORT_ROWS + 1).fill(['张三'])])),
-    /最多支持/,
+    /IMPORT_TOO_MANY_ROWS/,
   );
   assert.throws(
     () => readStudentWorkbook(new TextEncoder().encode('姓名\n张三').buffer),
-    /有效的 Excel/,
+    /WORKBOOK_INVALID_FILE/,
   );
-  assert.throws(() => readStudentWorkbook(new Uint8Array([0x50, 0x4b, 3, 4]).buffer), /无法读取/);
-  assert.throws(() => readStudentWorkbook(new ArrayBuffer(MAX_WORKBOOK_BYTES + 1)), /5 MB/);
+  assert.throws(
+    () => readStudentWorkbook(new Uint8Array([0x50, 0x4b, 3, 4]).buffer),
+    /WORKBOOK_READ_FAILED/,
+  );
+  assert.throws(
+    () => readStudentWorkbook(new ArrayBuffer(MAX_WORKBOOK_BYTES + 1)),
+    /WORKBOOK_TOO_LARGE/,
+  );
   assert.throws(
     () => readStudentWorkbook(excel([['姓名', ...Array(50).fill('其他')], ['张三']])),
-    /列数过多/,
+    /WORKBOOK_TOO_MANY_COLUMNS/,
   );
 });
 
@@ -148,5 +159,5 @@ test('exported XLSX round-trips text, empty fields and formula-like literals wit
   }
   const template = read(writeStudentWorkbook([])).Sheets['学生名册']!;
   assert.deepEqual(utils.sheet_to_json(template, { header: 1 }), [['学号', '姓名', '备注']]);
-  assert.equal(rosterFilename('三/一班'), '三_一班学生名册.xlsx');
+  assert.equal(rosterFilename('三/一班', '学生名册', '班级'), '三_一班学生名册.xlsx');
 });

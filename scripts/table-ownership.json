@@ -1,0 +1,15 @@
+{
+  "accounts": "identity",
+  "roles": "identity",
+  "sessions": "identity",
+  "account_roles": "identity",
+  "role_menus": "identity",
+  "classes": "classes",
+  "students": "classes",
+  "attendance_sessions": "attendance",
+  "attendance_entries": "attendance",
+  "attendance_start_requests": "attendance",
+  "audit_events": "audit",
+  "identifier_nodes": "platform",
+  "schema_migrations": "platform"
+}

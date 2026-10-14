@@ -1,4 +1,6 @@
+// Existing end-to-end business flows use the primary language.
 import { expect, test, type BrowserContext, type Page } from '@playwright/test';
+test.use({ locale: 'zh-CN' });
 import type {
   Classroom,
   RandomRollCallStudent,
@@ -7,38 +9,38 @@ import type {
 import {
   randomRollCallStorageKey,
   type RandomRollCallState,
-} from '../../apps/web/src/random-roll-call/state';
+} from '../../apps/web/src/pages/random-roll-call/state';
 
 const firstClass: Classroom = {
-  id: 'd28f0d50-aad6-40a4-b5cd-a8a0560dd501',
+  id: '910000000000000010',
   name: '边界一班',
   studentCount: 3,
   createdAt: '2026-10-01T00:00:00.000Z',
 };
 const secondClass: Classroom = {
   ...firstClass,
-  id: 'd28f0d50-aad6-40a4-b5cd-a8a0560dd502',
+  id: '910000000000000011',
   name: '边界二班',
 };
 const firstRoster: RandomRollCallStudent[] = ['边界甲', '边界乙', '边界丙'].map((name, index) => ({
-  id: `first-${index}`,
+  id: String(921000000000000000n + BigInt(index)),
   name,
   studentNumber: `00${index + 1}`,
 }));
 const secondRoster: RandomRollCallStudent[] = ['第二班甲', '第二班乙', '第二班丙'].map(
   (name, index) => ({
-    id: `second-${index}`,
+    id: String(922000000000000000n + BigInt(index)),
     name,
     studentNumber: `10${index + 1}`,
   }),
 );
 
-function user(id = 'account-a'): SessionUser {
+function user(id = '910000000000000000'): SessionUser {
   return {
     id,
     username: id,
-    displayName: id === 'account-a' ? '边界教师甲' : '边界教师乙',
-    roles: [{ id: 'teacher-role', code: 'teacher', name: '教师' }],
+    displayName: id === '910000000000000000' ? '边界教师甲' : '边界教师乙',
+    roles: [{ id: '910000000000000009', code: 'teacher', name: '教师', builtIn: true }],
     menuIds: ['workspace', 'random-roll-call'],
     permissions: ['random-roll-call.use'],
     isAdmin: false,
@@ -47,27 +49,33 @@ function user(id = 'account-a'): SessionUser {
 
 async function mockApi(context: BrowserContext) {
   const session = { current: user(), unexpectedWrites: [] as string[] };
-  await context.route('**/api/**', async (route) => {
-    const request = route.request();
-    const path = new URL(request.url()).pathname;
-    if (request.method() !== 'GET') {
-      session.unexpectedWrites.push(`${request.method()} ${path}`);
-      await route.fulfill({
-        status: 500,
-        json: { code: 'UNEXPECTED_WRITE', message: '不应写入 API' },
-      });
-    } else if (path === '/api/auth/me') {
-      await route.fulfill({ json: session.current });
-    } else if (path === '/api/random-roll-call/classes') {
-      await route.fulfill({ json: [firstClass, secondClass] });
-    } else if (path === `/api/random-roll-call/classes/${firstClass.id}/students`) {
-      await route.fulfill({ json: firstRoster });
-    } else if (path === `/api/random-roll-call/classes/${secondClass.id}/students`) {
-      await route.fulfill({ json: secondRoster });
-    } else {
-      await route.fulfill({ status: 404, json: { code: 'UNEXPECTED_PATH', message: path } });
-    }
-  });
+  await context.route(
+    (url) => url.pathname.startsWith('/api/'),
+    async (route) => {
+      const request = route.request();
+      const path = new URL(request.url()).pathname;
+      if (request.method() !== 'GET') {
+        session.unexpectedWrites.push(`${request.method()} ${path}`);
+        await route.fulfill({
+          status: 500,
+          json: { code: 'UNEXPECTED_WRITE', traceId: 'browser-test' },
+        });
+      } else if (path === '/api/auth/me') {
+        await route.fulfill({ json: session.current });
+      } else if (path === '/api/random-roll-call/classes') {
+        await route.fulfill({ json: [firstClass, secondClass] });
+      } else if (path === `/api/random-roll-call/classes/${firstClass.id}/students`) {
+        await route.fulfill({ json: firstRoster });
+      } else if (path === `/api/random-roll-call/classes/${secondClass.id}/students`) {
+        await route.fulfill({ json: secondRoster });
+      } else {
+        await route.fulfill({
+          status: 404,
+          json: { code: 'UNEXPECTED_PATH', traceId: 'browser-test' },
+        });
+      }
+    },
+  );
   return session;
 }
 
@@ -76,7 +84,7 @@ const records = (page: Page) => page.getByRole('table', { name: '随机点名记
 const drawButton = (page: Page) => page.getByRole('button', { name: '随机点名', exact: true });
 const summary = (page: Page, count: number) =>
   page.getByText(`共 ${count} 次 · 点到 ${count} 人`, { exact: true });
-const storageKey = randomRollCallStorageKey('account-a', firstClass.id);
+const storageKey = randomRollCallStorageKey('910000000000000000', firstClass.id);
 
 async function openClass(page: Page, classroom = firstClass) {
   await page.goto(`/random-roll-call?class=${classroom.id}`);
@@ -101,7 +109,7 @@ async function resetClass(page: Page) {
 
 async function seedRepeatedDraws(page: Page) {
   const value: RandomRollCallState = {
-    version: 1,
+    version: 2,
     mode: 'random',
     theme: 'default',
     history: [firstRoster[0], firstRoster[1], firstRoster[0]].map((student, index) => ({
@@ -449,18 +457,18 @@ test('当前账户改变后同班记录立即隔离，切回原账户仍保留�
   const original = await storedHistory(page);
   expect(original).toHaveLength(1);
 
-  session.current = user('account-b');
+  session.current = user('910000000000000001');
   await page.evaluate(() => window.dispatchEvent(new Event('focus')));
   await expect(page.locator('.user-menu[aria-label="边界教师乙的账户菜单"]')).toBeVisible();
   await expect(summary(page, 0)).toBeVisible();
   await expect(stage(page)).toContainText('还有 3 人未点到');
-  expect(await storedHistory(page, randomRollCallStorageKey('account-b', firstClass.id))).toEqual(
-    [],
-  );
+  expect(
+    await storedHistory(page, randomRollCallStorageKey('910000000000000001', firstClass.id)),
+  ).toEqual([]);
   await drawButton(page).click();
   await expect(drawButton(page)).toBeEnabled();
   expect(
-    await storedHistory(page, randomRollCallStorageKey('account-b', firstClass.id)),
+    await storedHistory(page, randomRollCallStorageKey('910000000000000001', firstClass.id)),
   ).toHaveLength(1);
   expect(await storedHistory(page)).toEqual(original);
 
@@ -496,7 +504,10 @@ test('旧班名册迟到不会覆盖新班，抽取只使用当前选中班级',
   release();
   await drawButton(page).click();
   await expect(drawButton(page)).toBeEnabled();
-  const history = await storedHistory(page, randomRollCallStorageKey('account-a', secondClass.id));
+  const history = await storedHistory(
+    page,
+    randomRollCallStorageKey('910000000000000000', secondClass.id),
+  );
   expect(history).toHaveLength(1);
   expect(secondRoster.map((student) => student.id)).toContain(history[0].id);
   await expect(records(page).getByText(history[0].name, { exact: true })).toBeVisible();

@@ -1,4 +1,6 @@
+// Existing end-to-end business flows use the primary language.
 import { expect, test, type BrowserContext, type Page } from '@playwright/test';
+test.use({ locale: 'zh-CN' });
 import {
   MENU_DEFINITIONS,
   type Account,
@@ -10,13 +12,13 @@ import {
 } from '../../packages/contracts/src/index';
 
 const classroom: Classroom = {
-  id: 'd28f0d50-aad6-40a4-b5cd-a8a0560dd601',
+  id: '910000000000000012',
   name: '三年级一班',
   studentCount: 4,
   createdAt: '2026-10-01T00:00:00.000Z',
 };
 const students: Student[] = ['林知夏', '陈书言', '许清和', '周予安'].map((name, index) => ({
-  id: `student-${index}`,
+  id: String(920000000000000000n + BigInt(index)),
   classId: classroom.id,
   name,
   studentNumber: `20260${index + 1}`,
@@ -25,7 +27,7 @@ const students: Student[] = ['林知夏', '陈书言', '许清和', '周予安']
 }));
 const roles: Role[] = [
   {
-    id: 'role-teacher',
+    id: '910000000000000002',
     code: 'teacher',
     name: '班主任',
     description: '管理班级名册，记录出勤，开展课堂互动。',
@@ -34,7 +36,7 @@ const roles: Role[] = [
     accountCount: 12,
   },
   {
-    id: 'role-admin',
+    id: '910000000000000003',
     code: 'admin',
     name: '系统管理员',
     description: '维护账户、角色与菜单授权。',
@@ -45,27 +47,27 @@ const roles: Role[] = [
 ];
 const accounts: Account[] = [
   {
-    id: 'account-teacher',
+    id: '910000000000000004',
     username: 'lin.teacher',
     displayName: '林老师',
     status: 'active',
     roleIds: [roles[0]!.id],
-    roleNames: [roles[0]!.name],
+    roles: [roles[0]!],
     createdAt: classroom.createdAt,
   },
   {
-    id: 'account-disabled',
+    id: '910000000000000005',
     username: 'chen.teacher',
     displayName: '陈老师',
     status: 'disabled',
     roleIds: [],
-    roleNames: [],
+    roles: [],
     createdAt: classroom.createdAt,
   },
 ];
 const records: AttendanceRecord[] = [
   {
-    id: 'attendance-completed',
+    id: '910000000000000006',
     classId: classroom.id,
     className: classroom.name,
     startedAt: '2026-10-13T00:30:00.000Z',
@@ -77,10 +79,10 @@ const records: AttendanceRecord[] = [
   },
 ];
 const user: SessionUser = {
-  id: 'ui-review-user',
+  id: '910000000000000007',
   username: 'lin.teacher',
   displayName: '林老师',
-  roles: [{ id: 'role-admin', code: 'admin', name: '系统管理员' }],
+  roles: [{ id: '910000000000000003', code: 'admin', name: '系统管理员', builtIn: true }],
   menuIds: MENU_DEFINITIONS.map((menu) => menu.id),
   permissions: [...new Set(MENU_DEFINITIONS.flatMap((menu) => menu.permissions))],
   isAdmin: true,
@@ -89,40 +91,47 @@ const user: SessionUser = {
 // Every API request is fulfilled locally; this suite never changes a real account or database.
 async function mockApi(context: BrowserContext, signedIn = true) {
   const unexpected: string[] = [];
-  await context.route('**/api/**', async (route) => {
-    const request = route.request();
-    const path = new URL(request.url()).pathname;
-    if (request.method() === 'POST' && path === '/api/auth/login') {
-      signedIn = true;
-      await route.fulfill({ json: user });
-      return;
-    }
-    if (request.method() === 'GET' && path === '/api/auth/me') {
-      await route.fulfill(
-        signedIn
-          ? { json: user }
-          : { status: 401, json: { code: 'UNAUTHORIZED', message: '请先登录' } },
-      );
-      return;
-    }
-    const responses: Record<string, unknown> = {
-      '/api/classes': [classroom, { ...classroom, id: 'second-class', name: '三年级二班' }],
-      [`/api/classes/${classroom.id}/students`]: students,
-      '/api/attendance/classes': [classroom],
-      '/api/attendance': records,
-      '/api/random-roll-call/classes': [classroom],
-      [`/api/random-roll-call/classes/${classroom.id}/students`]: students,
-      '/api/accounts': accounts,
-      '/api/roles': roles,
-      '/api/menus': MENU_DEFINITIONS,
-    };
-    if (request.method() === 'GET' && path in responses) {
-      await route.fulfill({ json: responses[path] });
-      return;
-    }
-    unexpected.push(`${request.method()} ${path}`);
-    await route.fulfill({ status: 500, json: { code: 'UNEXPECTED_REQUEST', message: path } });
-  });
+  await context.route(
+    (url) => url.pathname.startsWith('/api/'),
+    async (route) => {
+      const request = route.request();
+      const path = new URL(request.url()).pathname;
+      if (request.method() === 'POST' && path === '/api/auth/login') {
+        signedIn = true;
+        await route.fulfill({ json: user });
+        return;
+      }
+      if (request.method() === 'GET' && path === '/api/auth/me') {
+        await route.fulfill(
+          signedIn
+            ? { json: user }
+            : { status: 401, json: { code: 'UNAUTHORIZED', traceId: 'browser-test' } },
+        );
+        return;
+      }
+      const responses: Record<string, unknown> = {
+        '/api/classes': [classroom, { ...classroom, id: '910000000000000008', name: '三年级二班' }],
+        [`/api/classes/${classroom.id}/students`]: students,
+        '/api/attendance/classes': [classroom],
+        '/api/attendance': records,
+        '/api/random-roll-call/classes': [classroom],
+        [`/api/random-roll-call/classes/${classroom.id}/students`]: students,
+        '/api/accounts': accounts,
+        '/api/roles': roles,
+        '/api/menus': MENU_DEFINITIONS,
+        '/api/audit/events': { items: [], total: 0, page: 1, pageSize: 20 },
+      };
+      if (request.method() === 'GET' && path in responses) {
+        await route.fulfill({ json: responses[path] });
+        return;
+      }
+      unexpected.push(`${request.method()} ${path}`);
+      await route.fulfill({
+        status: 500,
+        json: { code: 'UNEXPECTED_REQUEST', traceId: 'browser-test' },
+      });
+    },
+  );
   return unexpected;
 }
 

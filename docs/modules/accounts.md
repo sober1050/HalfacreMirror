@@ -8,18 +8,20 @@
 
 账户是全局管理资源，由管理员或具备 `accounts.manage` 的受委派账户创建；没有公开注册和删除账户接口。停用是当前撤销账户访问的操作。`accounts` 保存身份、密码摘要和状态，`account_roles` 保存角色关联；教师的班级和点名另按账户归属隔离。
 
-真实入口为 [AccountsPage](../../apps/web/src/pages/AccountsPage.tsx)、[app.ts](../../apps/api/src/app.ts) 的 `/api/accounts` 路由、[store.ts](../../apps/api/src/store.ts) 的账户查询和可管理范围检查，以及 [共享契约](../../packages/contracts/src/index.ts)。
+真实入口为 [AccountsPage](../../apps/web/src/pages/accounts/AccountsPage.tsx)、[路由入口](../../apps/api/src/modules/identity/routes.ts) 的 `/api/accounts` 路由、[身份仓储](../../apps/api/src/modules/identity/repositories/repository.ts) 的账户查询和可管理范围检查，以及 [共享契约](../../packages/contracts/src/index.ts)。
 
 ## 代码入口
 
 账户列表通过公共 `DataTable` 的列配置与数据源呈现，筛选、表单和标签使用 Ant Design；清晰内容面板、弹窗与语义状态反馈沿用[公共组件](../components/README.md)，账户管理规则和权限边界不变。
 
-| 入口                                                      | 当前消费者与责任                                           |
-| --------------------------------------------------------- | ---------------------------------------------------------- |
-| [AccountsPage](../../apps/web/src/pages/AccountsPage.tsx) | Application 的 accounts 路由；账户列表、角色选择与操作表单 |
-| [app.ts](../../apps/api/src/app.ts)                       | Web 提交的账户 HTTP 路由、写入事务和密码派生顺序           |
-| [store.ts](../../apps/api/src/store.ts)                   | 路由消费的 listAccounts、角色可分配范围与最后管理员检查    |
-| [共享契约](../../packages/contracts/src/index.ts)         | 前端表单和服务器共同消费输入 schema、Account/Role 类型     |
+| 入口                                                                       | 当前消费者与责任                                           |
+| -------------------------------------------------------------------------- | ---------------------------------------------------------- |
+| [AccountsPage](../../apps/web/src/pages/accounts/AccountsPage.tsx)         | Application 的 accounts 路由；账户列表、角色选择与操作表单 |
+| [路由入口](../../apps/api/src/modules/identity/routes.ts)                  | Web 提交的账户 HTTP 路由、写入事务和密码派生顺序           |
+| [身份仓储](../../apps/api/src/modules/identity/repositories/repository.ts) | 路由消费的 listAccounts、角色可分配范围与最后管理员检查    |
+| [共享契约](../../packages/contracts/src/index.ts)                          | 前端表单和服务器共同消费输入 schema、Account/Role 类型     |
+
+[身份用例](../../apps/api/src/modules/identity/services/service.ts) 组合账户修改与审计，Web 使用[账户 API](../../apps/web/src/api/accounts.ts)；[角色显示适配](../../apps/web/src/common/roles.ts)区分内建 code 和用户自定义名称。
 
 ## 业务规则与流程
 
@@ -41,12 +43,12 @@
 | `POST /api/accounts/:id/reset-password` | `accounts.manage`，另检查目标            | `{ password }`                                 | `200 { ok: true }`                 |
 | `GET /api/roles`                        | `roles.read` **或** `accounts.manage`    | 可选 `search`                                  | `200 Role[]`，供账户角色选择器消费 |
 
-`Account` 包含 `id, username, displayName, status, roleIds, roleNames, createdAt`；`createdAt` 为 ISO 字符串。返回不包含 `passwordHash`。`Role` 结构见 [角色管理](roles-authorization.md#角色管理)。
+`Account` 包含 `id, username, displayName, status, roleIds, roles, createdAt`；`roles` 包含稳定的 `id/code/name/builtIn`；`createdAt` 为 UTC ISO 字符串，由公共 formatter 按当前语言与客户端时区展示。返回不包含 `passwordHash`。`Role` 结构见 [角色管理](roles-authorization.md#角色管理)。
 
 ### 输入与查询语义
 
 - `username` trim 后为 3–40 位，只允许英文字母、数字、点、下划线、短横线，保存前转小写；创建后无修改登录名接口。
-- `displayName` trim 后 1–60 位；新建/重置密码 12–128 位且不 trim；`roleIds` 是最多 30 个 UUID，可为空，持久化时去重。
+- `displayName` trim 后 1–60 位；新建/重置密码 12–128 位且不 trim；`roleIds` 是最多 30 个雪花 ID 字符串，可为空，持久化时去重。
 - 账户 body 使用 `z.object`，未知键在解析结果中被移除；PATCH 不是任意字段补丁，必须提交显示名、状态和完整角色数组。
 - 列表 query 使用严格 schema：拒绝未知键、重复成数组的键、非法 status。`search` trim、最多 200 位、拒绝 NUL；空字符串等同不筛选。
 - 搜索在 PostgreSQL 对登录名和显示名的拼接文本执行不区分大小写的字面子串匹配，转义 `%`、`_`、`!`；`status` 与搜索取交集。
@@ -62,14 +64,14 @@
 
 更新事务替换完整角色集合，然后确认至少还有一个 `active` 的管理员；若没有则 `409 LAST_ADMIN` 回滚，包含此前的账户更新及角色替换。停用和密码重置同时删除该账户全部会话；重新启用不复活旧会话。
 
-| 错误                 | 触发条件                                                      |
-| -------------------- | ------------------------------------------------------------- |
-| `400 INVALID_INPUT`  | 输入或路径格式不符合 schema                                   |
-| `400 INVALID_ROLES`  | 数组含不存在的角色                                            |
-| `403 FORBIDDEN`      | 缺少接口权限、目标/分配角色超过操作者权限，或公共来源检查失败 |
-| `404 NOT_FOUND`      | 目标账户不存在                                                |
-| `409 ALREADY_EXISTS` | 登录名唯一约束冲突                                            |
-| `409 LAST_ADMIN`     | 更新后将没有启用的管理员                                      |
+| 错误                    | 触发条件                                                      |
+| ----------------------- | ------------------------------------------------------------- |
+| `400 VALIDATION_FAILED` | 输入或路径格式不符合 schema                                   |
+| `400 INVALID_ROLES`     | 数组含不存在的角色                                            |
+| `403 FORBIDDEN`         | 缺少接口权限、目标/分配角色超过操作者权限，或公共来源检查失败 |
+| `404 NOT_FOUND`         | 目标账户不存在                                                |
+| `409 ALREADY_EXISTS`    | 登录名唯一约束冲突                                            |
+| `409 LAST_ADMIN`        | 更新后将没有启用的管理员                                      |
 
 另有 [认证与通用错误](../backend/runtime.md#错误与响应)。权限修改在后续请求按数据库现状生效。
 

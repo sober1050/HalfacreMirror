@@ -1,35 +1,41 @@
-# 部署与运维边界
+# 单机部署
 
-[文档导航](../README.md) · [本地启动](../development/getting-started.md) · [运行时配置](../backend/runtime.md)
+[文档导航](../README.md) · [配置](configuration.md) · [发布](release.md) · [备份恢复](backup-restore.md) · [可观测性](observability.md)
 
-## 当前交付形态
+## 生产拓扑
 
-[compose.yaml](../../compose.yaml)仅提供本地 PostgreSQL，使用开发凭据并绑定回环地址。仓库没有生产容器编排、自动部署流水线或现成备份服务。部署目标需要自行提供 Node.js 运行环境、PostgreSQL、TLS 与静态文件/反向代理服务。
+[生产Compose](../../compose.production.yaml)提供PostgreSQL17、API、Caddy三个服务。Caddy提供Web静态文件和 `/api` 同源反向代理，自动处理公开域名TLS；数据库与API只在Compose内部网络监听，宿主机只公开80/443。`/api/metrics`在代理侧返回404，内部采集器可直接访问API容器。
 
-## 构建与服务组合
+[Dockerfile](../../Dockerfile)固定Node与Caddy版本，以冻结锁文件构建；API运行镜像只部署生产依赖，以非root用户运行。Web镜像包含构建后的静态目录和[Caddy配置](../../deploy/Caddyfile)。API制品含 `dist/index.js`、`dist/migrate.js`、`dist/seed.js` 及 `dist/migrations/`。
+
+API与数据库统一UTC；客户端显示时区不改变原时间点。API使用节点10，迁移和seed分别使用节点1、2；部署多个发号进程必须分配不同节点，禁止复制水位或绕过占用检查。
+
+## 首次安装
+
+按[配置示例](../../deploy/production.env.example)创建未跟踪的 `.env.production`，设置新数据库名、强密码、公开HTTPS origin、域名和首个管理员密码。新项目名默认 `halfacre-production-v2`，与旧开发项目隔离。本次不提供旧UUID库升级。
 
 ```bash
-pnpm build
-pnpm --filter @halfacre/api start
+docker compose --env-file .env.production -f compose.production.yaml build
+docker compose --env-file .env.production -f compose.production.yaml up -d --wait postgres
+docker compose --env-file .env.production -f compose.production.yaml run --rm --no-deps api node dist/migrate.js
+docker compose --env-file .env.production -f compose.production.yaml run --rm --no-deps api node dist/seed.js
+docker compose --env-file .env.production -f compose.production.yaml up -d --wait
 ```
 
-以上第二条需要先提供真实运行配置。Web 静态目录是 `apps/web/dist`；API 入口是 `apps/api/dist/index.js`。生产设置 `NODE_ENV=production`、HTTPS 的 `APP_ORIGIN` 和独立 `DATABASE_URL`。
+这些命令会写入明确配置的新生产库，应先核对 `.env.production`。启动API不自动迁移或seed；迁移拒绝非空且不属于新基线的schema，不会自动清理旧数据库。
 
-- Web 和 `/api` 对外保持同源；`/api` 转发到 API，页面路由回退到 `index.html`。
-- Cookie 在生产带 `Secure`，写请求同时校验 `Origin` 与 `X-Requested-With`，代理需要保持这些语义。
-- `APP_ORIGIN` 使用浏览器访问的真实 origin，包含需要的端口；Vite 本地代理不参与生产部署。
-- `pnpm build` 和 API `start` 均不自动迁移或 seed 数据库。发布时先明确迁移窗口，再运行数据库命令。
+Caddy公开域名需要解析到服务器、80/443可达且可签发证书。`TLS_CONFIG=tls internal`仅供独立本机验收；真实生产保留为空使用正常受信任证书，或自行配置正式证书管理。
 
-## 数据与升级
+## 持久化与停止
 
-发布前备份数据库并验证可恢复性。迁移由 [migrateDatabase](../../apps/api/src/db/migrate.ts) 在事务中执行并记录 checksum；仓库没有自动 down migration。涉及不可逆数据变化时，应在发布方案中写明恢复方式，而不是修改已应用 SQL。
+PostgreSQL、Caddy证书与配置分别使用项目所属卷。普通停止保留卷：
 
-[种子入口](../../apps/api/scripts/seed.ts)用于初始化，不是改密或恢复权限的通用工具。首次初始化管理员需要明确的强密码。运行中的真实密码和连接串不写入 Git，配置项与默认本地示例放在 [.env.example](../../.env.example)。
+```bash
+docker compose --env-file .env.production -f compose.production.yaml stop
+```
 
-停止 API 会关闭连接池；开发进程停止策略见[命令目录](../development/commands.md)。清理数据卷、删除记录或恢复备份都有独立数据影响，不能混入普通服务重启操作。
+API收到SIGTERM后停止服务并关闭数据库与发号占用连接。不要在普通停止、部署或修复过程中执行 `down --volumes`，也不要通过删除发号水位解决节点占用。
 
-## 变更检查
+## 验收边界
 
-部署变更需核对：同源访问、登录 Cookie、写请求来源校验、已授权/未授权接口、静态路由刷新、数据库迁移版本、备份和停止流程。不要把本地浏览器通过等同于生产 TLS、代理或恢复能力已验收。
-
-迁移 CLI 源码见 [migrate.ts](../../apps/api/scripts/migrate.ts)，API 构建与 Web 构建分别见 [tsup.config.ts](../../apps/api/tsup.config.ts)和 [vite.config.ts](../../apps/web/vite.config.ts)。
+`pnpm test:release`创建自己唯一的Compose项目与卷，使用相同生产制品完成HTTPS、安装、备份恢复和重启后发号，最终只清理本次项目。入口见[发布演练脚本](../../scripts/test-release.mjs)。通过本机内部CA验证不能替代真实域名证书和公网入口验收；线上配置及每次发布证据按[发布手册](release.md)记录。

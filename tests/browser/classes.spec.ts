@@ -1,7 +1,12 @@
+// Existing end-to-end business flows use the primary language.
 import { test, expect, type Page } from '@playwright/test';
+test.use({ locale: 'zh-CN' });
 import { readFile } from 'node:fs/promises';
 import type { Classroom, Student } from '../../packages/contracts/src/index';
-import { readStudentWorkbook, writeStudentWorkbook } from '../../apps/web/src/students/workbook';
+import {
+  readStudentWorkbook,
+  writeStudentWorkbook,
+} from '../../apps/web/src/pages/classes/transfer/workbook';
 
 const writeHeaders = {
   Origin: process.env.APP_ORIGIN ?? 'http://localhost:5173',
@@ -220,10 +225,10 @@ test('切换班级丢弃迟到的学生响应，读取失败可以重试', async
     await page.unrouteAll({ behavior: 'wait' });
   }
   await page.route(`**/api/classes/${second.id}/students`, async (route) => {
-    await route.fulfill({ status: 503, json: { code: 'UNAVAILABLE', message: '测试读取失败' } });
+    await route.fulfill({ status: 503, json: { code: 'INTERNAL_ERROR', traceId: 'browser-test' } });
   });
   await page.reload();
-  await expect(page.getByRole('alert')).toContainText('测试读取失败');
+  await expect(page.getByRole('alert')).toContainText('服务暂时未能完成操作，请稍后重试。');
   await page.unroute(`**/api/classes/${second.id}/students`);
   await page.getByRole('button', { name: '重试', exact: true }).click();
   await expect(page.getByRole('table').getByText('乙班的学生', { exact: true })).toBeVisible();
@@ -314,7 +319,7 @@ test('Excel 模板下载、文件校验、预览导入与手机端可用', async
     new Uint8Array(await readFile((await template.path())!)).buffer,
   );
   expect(empty.students).toEqual([]);
-  expect(empty.errors).toEqual(['没有可导入的学生，请填写姓名。']);
+  expect(empty.errors).toEqual([{ code: 'IMPORT_EMPTY' }]);
 
   const input = dialog(page).getByLabel('Excel 文件', { exact: true });
   await input.setInputFiles({
@@ -322,7 +327,7 @@ test('Excel 模板下载、文件校验、预览导入与手机端可用', async
     mimeType: 'application/octet-stream',
     buffer: Buffer.from('伪装的文本文件'),
   });
-  await expect(dialog(page).getByRole('alert')).toContainText('不是有效的 Excel');
+  await expect(dialog(page).getByRole('alert')).toContainText('请选择有效的 .xlsx 或 .xls 文件。');
   await expect(dialog(page).getByRole('button', { name: /确认导入/ })).toBeDisabled();
   const invalid = writeStudentWorkbook([
     { name: '', studentNumber: '001', notes: '' },

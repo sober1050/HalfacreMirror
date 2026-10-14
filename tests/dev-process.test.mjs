@@ -2,6 +2,9 @@ import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { createServer } from 'node:net';
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 import { stripVTControlCharacters } from 'node:util';
@@ -18,15 +21,43 @@ async function reservePort() {
   return { port, close: () => new Promise((resolve) => server.close(resolve)) };
 }
 
-function startDev(t, args, env) {
-  const child = spawn('pnpm', args, {
+async function startDev(t, names, env) {
+  const directory = await mkdtemp(join(tmpdir(), 'halfacre-dev-process-'));
+  const apiFixture = join(directory, 'api.ts');
+  const launcher = join(directory, 'launcher.mjs');
+  await writeFile(
+    apiFixture,
+    `
+import { createServer } from 'node:http';
+const server = createServer((_request, response) => {
+  response.writeHead(200, { 'Content-Type': 'application/json' });
+  response.end(JSON.stringify({ fixture: true }));
+});
+for (const signal of ['SIGINT', 'SIGTERM']) {
+  process.once(signal, () => server.close(() => console.log('Fixture API closed')));
+}
+server.listen(Number(process.env.PORT), '127.0.0.1', () => console.log('Fixture API listening'));
+`,
+  );
+  await writeFile(
+    launcher,
+    `
+import { resolveDevelopmentCommands, runDevelopment } from ${JSON.stringify(new URL('../scripts/dev.mjs', import.meta.url).href)};
+const commands = resolveDevelopmentCommands(process.argv.slice(2));
+for (const command of commands) {
+  if (command.name === 'api') command.args[command.args.length - 1] = ${JSON.stringify(apiFixture)};
+}
+runDevelopment(commands);
+`,
+  );
+  const child = spawn('pnpm', ['exec', 'node', launcher, ...names], {
     cwd: root,
     detached: posix,
     stdio: ['ignore', 'pipe', 'pipe'],
     env: {
       ...process.env,
-      // No credentials or database connections are needed to exercise shutdown.
-      DATABASE_URL: 'postgresql://unused:unused@127.0.0.1:1/dev_process_test',
+      // Production API initialization is covered by integration/release checks.
+      // This suite exercises the actual tsx watcher, Vite, and shared supervisor.
       HOST: '127.0.0.1',
       WEB_HOST: '127.0.0.1',
       FORCE_COLOR: '1',
@@ -51,6 +82,7 @@ function startDev(t, args, env) {
     signal('SIGTERM');
     await Promise.race([closed, delay(8_000, undefined, { ref: false })]);
     signal('SIGKILL');
+    await rm(directory, { recursive: true, force: true });
   });
   return {
     child,
@@ -82,29 +114,29 @@ async function assertPortReleased(port) {
 
 for (const scenario of [
   {
-    name: 'pnpm dev: Ctrl+C',
-    args: ['dev'],
-    markers: ['Server listening', 'Local:'],
+    name: 'combined development: Ctrl+C',
+    args: [],
+    markers: ['Fixture API listening', 'Local:'],
     signal: 'SIGINT',
     group: true,
   },
   {
-    name: 'pnpm dev: parent SIGTERM',
-    args: ['dev'],
-    markers: ['Server listening', 'Local:'],
+    name: 'combined development: parent SIGTERM',
+    args: [],
+    markers: ['Fixture API listening', 'Local:'],
     signal: 'SIGTERM',
     group: false,
   },
   {
-    name: 'API workspace: Ctrl+C',
-    args: ['--filter', '@halfacre/api', 'dev'],
-    markers: ['Server listening'],
+    name: 'API watcher only: Ctrl+C',
+    args: ['api'],
+    markers: ['Fixture API listening'],
     signal: 'SIGINT',
     group: true,
   },
   {
-    name: 'Web workspace: Ctrl+C',
-    args: ['--filter', '@halfacre/web', 'dev'],
+    name: 'Web only: Ctrl+C',
+    args: ['web'],
     markers: ['Local:'],
     signal: 'SIGINT',
     group: true,
@@ -118,15 +150,15 @@ for (const scenario of [
       const web = await reservePort();
       await api.close();
       await web.close();
-      const running = startDev(t, scenario.args, {
+      const running = await startDev(t, scenario.args, {
         PORT: String(api.port),
         WEB_PORT: String(web.port),
       });
       await running.ready(scenario.markers);
-      if (scenario.markers.includes('Server listening')) {
-        const response = await fetch(`http://127.0.0.1:${api.port}/api/auth/me`);
-        assert.equal(response.status, 401);
-        await response.text();
+      if (scenario.markers.includes('Fixture API listening')) {
+        const response = await fetch(`http://127.0.0.1:${api.port}/probe`);
+        assert.equal(response.status, 200);
+        assert.deepEqual(await response.json(), { fixture: true });
       }
       running.signal(scenario.signal, scenario.group);
       const result = await running.closed();
@@ -150,7 +182,7 @@ test(
     t.after(occupied.close);
     const api = await reservePort();
     await api.close();
-    const running = startDev(t, ['dev'], {
+    const running = await startDev(t, [], {
       PORT: String(api.port),
       WEB_PORT: String(occupied.port),
     });

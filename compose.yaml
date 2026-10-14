@@ -1,21 +1,23 @@
-name: halfacre-mirror
+name: halfacre-modernized-development
 
 services:
   postgres:
-    image: postgres:17-alpine
+    image: postgres:17-alpine@sha256:b0f9560a2de083e2cc7382e75f808c7381a32852a7ec49117deedb300e552b24
     environment:
       POSTGRES_USER: halfacre
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-halfacre_local}
-      POSTGRES_DB: halfacre_mirror
+      POSTGRES_DB: halfacre_modernized
+      TZ: UTC
+    command: ['postgres', '-c', 'timezone=UTC']
     ports:
-      - '127.0.0.1:${POSTGRES_PORT:-55436}:5432'
+      - '127.0.0.1:${POSTGRES_PORT:-55437}:5432'
     volumes:
-      - postgres_data:/var/lib/postgresql/data
+      - modernized_postgres_data:/var/lib/postgresql/data
     healthcheck:
-      test: ['CMD-SHELL', 'pg_isready -U halfacre -d halfacre_mirror']
+      test: ['CMD-SHELL', 'pg_isready -U halfacre -d halfacre_modernized']
       interval: 3s
       timeout: 3s
       retries: 20
 
 volumes:
-  postgres_data:
+  modernized_postgres_data:

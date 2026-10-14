@@ -7,15 +7,17 @@
     "dev": "node ../../scripts/dev.mjs web",
     "build": "tsc --noEmit && vite build",
     "typecheck": "tsc --noEmit",
-    "test": "node --test test/*.test.ts",
+    "test": "node ../../scripts/run-ts-tests.mjs test/*.test.ts",
     "preview": "vite preview"
   },
   "dependencies": {
     "@halfacre/contracts": "workspace:*",
     "antd": "6.6.6",
+    "i18next": "26.4.4",
     "lucide-react": "1.49.0",
     "react": "^19.2.0",
     "react-dom": "^19.2.0",
+    "react-i18next": "17.0.16",
     "react-router-dom": "^7.13.0",
     "xlsx": "https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz"
   },

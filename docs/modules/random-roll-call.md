@@ -10,15 +10,17 @@
 
 ## 代码入口
 
-| 职责           | 真实入口                                                                                                                                                      | 使用者与责任                                                           |
-| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
-| 页面和本地会话 | [RandomRollCallPage.tsx](../../apps/web/src/pages/RandomRollCallPage.tsx)                                                                                     | 班级选择、名册请求、模式与主题设置、本地恢复、并发提交、重开确认和全屏 |
-| 页面布局       | [random-roll-call.css](../../apps/web/src/pages/random-roll-call.css)                                                                                         | 设置区、舞台框架、桌面与移动布局、窗口全屏降级                         |
-| 状态与抽取     | [state.ts](../../apps/web/src/random-roll-call/state.ts)                                                                                                      | 本地状态格式、读写校验、候选集、随机选择和历史快照；由页面调用         |
-| 主题舞台       | [DrawStage.tsx](../../apps/web/src/random-roll-call/DrawStage.tsx)、[stage.css](../../apps/web/src/random-roll-call/stage.css)                                | 根据页面已经确定的结果呈现主题动画，不自行决定抽中谁                   |
-| 契约和访问入口 | [共享契约](../../packages/contracts/src/index.ts)、[Application.tsx](../../apps/web/src/Application.tsx)                                                      | `RandomRollCallStudent`、菜单与权限，及按账户重新挂载的受保护路由      |
-| 名册 API       | [app.ts](../../apps/api/src/app.ts)、[classes.ts](../../apps/api/src/classes.ts)                                                                              | 每次请求校验权限，复用班级和学生的账户归属查询，显式投影名册响应       |
-| 菜单升级       | [schema.ts](../../apps/api/src/db/schema.ts)、[seed.ts](../../apps/api/src/db/seed.ts)、[0005 迁移](../../apps/api/migrations/0005_random_roll_call_menu.sql) | 菜单 CHECK、首次默认授权及既有数据库升级，不新增随机记录表             |
+| 职责           | 真实入口                                                                                                                                                                    | 使用者与责任                                                           |
+| -------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
+| 页面和本地会话 | [RandomRollCallPage.tsx](../../apps/web/src/pages/random-roll-call/RandomRollCallPage.tsx)                                                                                  | 班级选择、名册请求、模式与主题设置、本地恢复、并发提交、重开确认和全屏 |
+| 页面布局       | [random-roll-call.css](../../apps/web/src/pages/random-roll-call/random-roll-call.css)                                                                                      | 设置区、舞台框架、桌面与移动布局、窗口全屏降级                         |
+| 状态与抽取     | [state.ts](../../apps/web/src/pages/random-roll-call/state.ts)                                                                                                              | 本地状态格式、读写校验、候选集、随机选择和历史快照；由页面调用         |
+| 主题舞台       | [DrawStage.tsx](../../apps/web/src/pages/random-roll-call/components/DrawStage.tsx)、[stage.css](../../apps/web/src/pages/random-roll-call/components/stage.css)            | 根据页面已经确定的结果呈现主题动画，不自行决定抽中谁                   |
+| 契约和访问入口 | [共享契约](../../packages/contracts/src/index.ts)、[Application.tsx](../../apps/web/src/App.tsx)                                                                            | `RandomRollCallStudent`、菜单与权限，及按账户重新挂载的受保护路由      |
+| 名册 API       | [路由入口](../../apps/api/src/modules/random-roll-call/module.ts)、[班级仓储](../../apps/api/src/modules/classes/repositories/repository.ts)                                | 每次请求校验权限，复用班级和学生的账户归属查询，显式投影名册响应       |
+| 菜单升级       | [schema.ts](../../apps/api/src/modules/identity/models/schema.ts)、[seed.ts](../../apps/api/src/bootstrap/seed.ts)、[业务基线](../../apps/api/migrations/0002_business.sql) | 菜单 CHECK、新基线与首次默认授权，不新增随机记录表                     |
+
+[精简响应公开类型](../../apps/api/src/modules/random-roll-call/public.ts) 来自共享契约；Web 使用[随机点名 API](../../apps/web/src/api/random-roll-call.ts)，完整候选不受列表分页影响。
 
 ## 业务规则与流程
 
@@ -70,17 +72,17 @@
 
 ### 本地状态
 
-存储键由 `randomRollCallStorageKey(accountId, classId)` 生成：`halfacre:random-roll-call:v1:<编码后的账户 ID>:<编码后的班级 ID>`。两个 ID 分别经过 `encodeURIComponent`，避免分隔符造成键冲突。
+存储键由 `randomRollCallStorageKey(accountId, classId)` 生成：`halfacre:random-roll-call:v2:<编码后的账户 ID>:<编码后的班级 ID>`。实体 ID 先按雪花契约验证，再分别经过 `encodeURIComponent`，避免分隔符造成键冲突。旧 v1 命名空间不读取、不迁移、不自动删除。
 
-| 字段                           | 内容与约束                                                                |
-| ------------------------------ | ------------------------------------------------------------------------- |
-| `version`                      | 固定为 `1`；未知版本不能静默当作空记录                                    |
-| `mode`                         | `unique` 或 `random`，默认 `unique`                                       |
-| `theme`                        | `default`、`cosmos` 或 `apple`，默认 `default`                            |
-| `history`                      | 按抽取顺序追加的数组，不自动过期或截断                                    |
-| 历史项 `id/name/studentNumber` | 抽取时学生的 ID、姓名和学号快照；学号允许空字符串                         |
-| 历史项 `drawId`                | 每次抽取独立的 `crypto.randomUUID()`；同份历史不能重复                    |
-| 历史项 `drawnAt`               | 浏览器当前时间的 ISO 字符串，显示时按中文本地时间呈现；不是服务端校准时间 |
+| 字段                           | 内容与约束                                                                        |
+| ------------------------------ | --------------------------------------------------------------------------------- |
+| `version`                      | 固定为 `2`；未知版本不能静默当作空记录                                            |
+| `mode`                         | `unique` 或 `random`，默认 `unique`                                               |
+| `theme`                        | `default`、`cosmos` 或 `apple`，默认 `default`                                    |
+| `history`                      | 按抽取顺序追加的数组，不自动过期或截断                                            |
+| 历史项 `id/name/studentNumber` | 抽取时学生的 ID、姓名和学号快照；学号允许空字符串                                 |
+| 历史项 `drawId`                | 每次抽取独立的 `crypto.randomUUID()`；同份历史不能重复                            |
+| 历史项 `drawnAt`               | 浏览器当前时间的 ISO 字符串，显示时按当前语言和客户端时区呈现；不是服务端校准时间 |
 
 解析器检查对象的精确字段集合、枚举、非空标识/姓名、合法 ISO 时间及抽取 ID 唯一性。损坏 JSON、不支持的版本或额外字段会被拒绝，不会覆盖原始内容。历史表按最新在前显示，每页 10 条，超过一页才出现公共分页；动画进行中暂不在历史表揭示正在展示的这一条，但它已经保存在本地。
 
@@ -89,11 +91,11 @@
 | 方法与路径                                            | 权限                   | 请求及校验                                                     | 成功响应                      |
 | ----------------------------------------------------- | ---------------------- | -------------------------------------------------------------- | ----------------------------- |
 | `GET /api/random-roll-call/classes`                   | `random-roll-call.use` | 可选 `search`，复用 `listClassesQuerySchema`，拒绝其他查询参数 | `200 Classroom[]`             |
-| `GET /api/random-roll-call/classes/:classId/students` | `random-roll-call.use` | `classId` 必须为 UUID；query 必须为空                          | `200 RandomRollCallStudent[]` |
+| `GET /api/random-roll-call/classes/:classId/students` | `random-roll-call.use` | `classId` 必须为雪花 ID 字符串；query 必须为空                 | `200 RandomRollCallStudent[]` |
 
 `Classroom` 沿用班级的 `id/name/studentCount/createdAt`。`RandomRollCallStudent` 仅有 `id/name/studentNumber`，不返回备注、创建时间或 owner。接口返回完整数组，无服务器分页；班级按创建时间和 ID 排序，学生沿用名册创建时间和导入行序。学生端点不支持筛选，避免把部分名册误当成全班候选。
 
-没有保存、删除或查询随机历史的 HTTP API，也没有随机记录数据库表。[0005 迁移](../../apps/api/migrations/0005_random_roll_call_menu.sql)仅扩展 `role_menus` 的菜单 CHECK，并向既有内建 admin/teacher 一次性授予 `random-roll-call`。新建 teacher 的 seed 默认包含该菜单；之后撤权，再运行 seed 或已应用的迁移不会重新授予。部署前仍须执行 `pnpm db:migrate`，详见[数据库](../backend/database.md)。
+没有保存、删除或查询随机历史的 HTTP API，也没有随机记录数据库表。[业务基线](../../apps/api/migrations/0002_business.sql)建立菜单 CHECK。首次 seed 创建 teacher 时默认授予 `random-roll-call`；之后撤权，重复 seed 不恢复已撤销权限。本次不升级旧开发数据库。部署前仍须执行 `pnpm db:migrate`，详见[数据库](../backend/database.md)。
 
 ## 权限与异常
 
@@ -101,16 +103,16 @@
 
 前端路由按账户 ID 重新挂载，切班按班级 ID 重新挂载名册会话；`useRemoteList` 和公共请求层负责取消旧读取与身份隔离。浏览器中的账户/班级键是应用状态分区，不是服务端授权机制：已经下载并保存在本机的历史不会因后台撤权被远程删除，单次本地抽取也不重新请求服务器。重新读取名册时会应用最新权限，公共会话刷新后会更新页面入口。
 
-| 场景                               | 错误或反馈             | 状态影响与恢复                                               |
-| ---------------------------------- | ---------------------- | ------------------------------------------------------------ |
-| 未登录、会话失效                   | `401 UNAUTHENTICATED`  | 公共会话逻辑处理失效，旧身份不能继续读取名册                 |
-| 没有菜单权限或权限已撤销           | `403 FORBIDDEN`        | 读取失败；管理员重新授权后可重试                             |
-| 他人班级或班级已删除               | `404 NOT_FOUND`        | 不泄漏目标名册；刷新班级列表并重新选择                       |
-| 非法 UUID 或查询参数               | `400 INVALID_INPUT`    | 不读取或保存随机结果                                         |
-| 空班级、唯一候选耗尽               | 空状态或已全部点过提示 | 不生成结果，可更新名册、重开或切换模式                       |
-| 本地记录损坏或版本不支持           | 明确提示，暂停抽取     | 保留原存储，允许重试读取或确认手动重开                       |
-| 存储读取被禁用、写入失败或配额耗尽 | 提示操作未完成         | 不开始新结果动画，不把未保存结果当成成功；恢复存储可用后重试 |
-| 原生全屏不支持或进入失败           | 窗口全屏提示           | 降级到窗口舞台，不影响已保存历史                             |
+| 场景                               | 错误或反馈              | 状态影响与恢复                                               |
+| ---------------------------------- | ----------------------- | ------------------------------------------------------------ |
+| 未登录、会话失效                   | `401 UNAUTHENTICATED`   | 公共会话逻辑处理失效，旧身份不能继续读取名册                 |
+| 没有菜单权限或权限已撤销           | `403 FORBIDDEN`         | 读取失败；管理员重新授权后可重试                             |
+| 他人班级或班级已删除               | `404 NOT_FOUND`         | 不泄漏目标名册；刷新班级列表并重新选择                       |
+| 非法实体 ID 或查询参数             | `400 VALIDATION_FAILED` | 不读取或保存随机结果                                         |
+| 空班级、唯一候选耗尽               | 空状态或已全部点过提示  | 不生成结果，可更新名册、重开或切换模式                       |
+| 本地记录损坏或版本不支持           | 明确提示，暂停抽取      | 保留原存储，允许重试读取或确认手动重开                       |
+| 存储读取被禁用、写入失败或配额耗尽 | 提示操作未完成          | 不开始新结果动画，不把未保存结果当成成功；恢复存储可用后重试 |
+| 原生全屏不支持或进入失败           | 窗口全屏提示            | 降级到窗口舞台，不影响已保存历史                             |
 
 ## 使用与扩展
 

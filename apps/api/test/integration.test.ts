@@ -1,7 +1,9 @@
 import { after, afterEach, before, beforeEach, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
+import { mkdtemp, readFile, writeFile, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { randomUUID } from 'node:crypto';
-import { readFile } from 'node:fs/promises';
 import pg from 'pg';
 import type { FastifyInstance } from 'fastify';
 import type {
@@ -15,10 +17,11 @@ import type {
   Student,
   StudentInput,
 } from '@halfacre/contracts';
-import '../src/config.js';
 import { buildApp } from '../src/app.js';
-import { migrateDatabase } from '../src/db/migrate.js';
-import { seedDatabase } from '../src/db/seed.js';
+import { routeContracts } from '../src/platform/http/contracts.js';
+import { DatabaseIdGenerator } from '../src/platform/identifiers/index.js';
+import { migrateDatabase } from '../src/platform/database/migrate.js';
+import { seedDatabase } from '../src/bootstrap/seed.js';
 
 const databaseUrl = process.env.TEST_DATABASE_URL;
 const origin = 'http://localhost:5173';
@@ -134,9 +137,11 @@ describe(
       pool = new pg.Pool({ connectionString: databaseUrl });
     });
     beforeEach(async () => {
-      await pool.query('TRUNCATE sessions, account_roles, role_menus, accounts, roles CASCADE');
+      await pool.query(
+        'TRUNCATE audit_events, attendance_start_requests, attendance_entries, attendance_sessions, students, classes, sessions, account_roles, role_menus, accounts, roles',
+      );
       await seedDatabase(databaseUrl!, 'admin', password);
-      app = buildApp({
+      app = await buildApp({
         databaseUrl: databaseUrl!,
         appOrigin: origin,
         production: false,
@@ -201,7 +206,10 @@ describe(
       assert.deepEqual(await ids({ search: "' OR 1=1 --" }), []);
       const [matched] = await search({ search: 'search-first' });
       assert.deepEqual(matched?.roleIds, [teacherRole.id]);
-      assert.deepEqual(matched?.roleNames, [teacherRole.name]);
+      assert.deepEqual(
+        matched?.roles.map((role) => role.name),
+        [teacherRole.name],
+      );
     });
 
     it('searches role names, codes and descriptions while preserving role metadata', async () => {
@@ -252,7 +260,7 @@ describe(
             headers: { cookie: adminCookie },
           });
           assert.equal(response.statusCode, 400, `${path}?${query}: ${response.body}`);
-          assert.equal(response.json<{ code: string }>().code, 'INVALID_INPUT');
+          assert.equal(response.json<{ code: string }>().code, 'VALIDATION_FAILED');
         }
         assert.equal((await app.inject({ url: `${path}?search=admin` })).statusCode, 401);
       }
@@ -669,7 +677,7 @@ describe(
       );
     });
 
-    it('supports class/student CRUD, optional fields, literal search, counts and cascading deletion', async () => {
+    it('supports class/student CRUD, optional fields, literal search, counts and transactional deletion', async () => {
       const cookie = adminCookie;
       const headers = { ...writeHeaders, cookie };
       const classroom = await makeClass(cookie, '  Class 100%_!\\  ');
@@ -897,7 +905,10 @@ describe(
         },
       });
       assert.equal(invalid.statusCode, 400);
-      assert.match(invalid.json<{ message: string }>().message, /第 2 条/);
+      assert.equal(
+        invalid.json<{ issues: { path: (string | number)[] }[] }>().issues[0]?.path[1],
+        1,
+      );
       const before = await app.inject({ url, headers });
       assert.deepEqual(
         before.json<Student[]>().map((student) => student.name),
@@ -1004,66 +1015,17 @@ describe(
       assert.equal(tooLarge.statusCode, 413);
     });
 
-    it('upgrades existing menu constraints without changing class or attendance data', async () => {
-      const customRole = await makeRole('existing-custom', ['classes']);
-      const classroom = await makeClass(adminCookie);
-      const student = await makeStudent(adminCookie, classroom.id);
-      const attendance = await startAttendance(adminCookie, classroom.id);
-      const migration = await readFile(
-        new URL('../migrations/0005_random_roll_call_menu.sql', import.meta.url),
-        'utf8',
+    it('keeps a repeatable all-snowflake baseline without database foreign keys', async () => {
+      await migrateDatabase(databaseUrl!);
+      const foreignKeys = await pool.query(
+        "SELECT 1 FROM pg_constraint WHERE contype='f' AND connamespace='public'::regnamespace",
       );
-      const connection = await pool.connect();
-      try {
-        await connection.query('BEGIN');
-        // Model the pre-upgrade CHECK while keeping existing roles and business data.
-        await connection.query("DELETE FROM role_menus WHERE menu_id = 'random-roll-call'");
-        await connection.query('ALTER TABLE role_menus DROP CONSTRAINT role_menus_menu_id_check');
-        await connection.query(`ALTER TABLE role_menus ADD CONSTRAINT role_menus_menu_id_check
-          CHECK (menu_id IN ('workspace', 'classes', 'attendance', 'accounts', 'roles', 'authorization'))`);
-        await connection.query(migration);
-        const grants = await connection.query<{ code: string }>(
-          `SELECT roles.code FROM roles JOIN role_menus ON role_menus.role_id = roles.id
-           WHERE menu_id = 'random-roll-call' ORDER BY roles.code`,
-        );
-        assert.deepEqual(
-          grants.rows.map(({ code }) => code),
-          ['admin', 'teacher'],
-        );
-        assert.equal(
-          (
-            await connection.query(
-              "SELECT 1 FROM role_menus WHERE role_id = $1 AND menu_id = 'classes'",
-              [customRole.id],
-            )
-          ).rowCount,
-          1,
-        );
-        assert.equal(
-          (await connection.query('SELECT 1 FROM students WHERE id = $1', [student.id])).rowCount,
-          1,
-        );
-        assert.equal(
-          (
-            await connection.query('SELECT 1 FROM attendance_sessions WHERE id = $1', [
-              attendance.id,
-            ])
-          ).rowCount,
-          1,
-        );
-        assert.equal(
-          (
-            await connection.query(
-              'SELECT 1 FROM attendance_entries WHERE session_id = $1 AND student_id = $2',
-              [attendance.id, student.id],
-            )
-          ).rowCount,
-          1,
-        );
-      } finally {
-        await connection.query('ROLLBACK');
-        connection.release();
-      }
+      assert.equal(foreignKeys.rows.length, 0);
+      const primaryKeys = await pool.query<{ data_type: string }>(
+        "SELECT c.data_type FROM information_schema.table_constraints t JOIN information_schema.key_column_usage k USING(constraint_catalog,constraint_schema,constraint_name) JOIN information_schema.columns c ON c.table_schema=k.table_schema AND c.table_name=k.table_name AND c.column_name=k.column_name WHERE t.constraint_type='PRIMARY KEY' AND t.table_schema='public'",
+      );
+      assert.equal(primaryKeys.rows.length, 13);
+      assert.ok(primaryKeys.rows.every((row) => row.data_type === 'bigint'));
     });
 
     it('reads only the authenticated account random roll-call roster without creating attendance records', async () => {
@@ -1656,6 +1618,272 @@ describe(
         ).statusCode,
         403,
       );
+    });
+
+    it('audits organization writes atomically and permits only the built-in administrator to query', async () => {
+      const role = await makeRole('audit-target', ['classes']);
+      const target = await makeAccount('audit-account', [role.id]);
+      const query = await app.inject({
+        url: `/api/audit/events?targetId=${target.id}&page=1&pageSize=1`,
+        headers: { cookie: adminCookie },
+      });
+      assert.equal(query.statusCode, 200, query.body);
+      const result = query.json<{
+        total: number;
+        items: { action: string; traceId: string; changes: Record<string, unknown> }[];
+      }>();
+      assert.equal(result.total, 1);
+      assert.equal(result.items[0]?.action, 'account.created');
+      assert.ok(result.items[0]?.traceId);
+      assert.ok(!query.body.includes(password));
+      assert.ok(!query.body.includes('passwordHash'));
+      const teacher = await login('audit-account');
+      assert.equal(
+        (await app.inject({ url: '/api/audit/events', headers: { cookie: teacher.cookie } }))
+          .statusCode,
+        403,
+      );
+      const invalidGrant = await app.inject({
+        method: 'PUT',
+        url: `/api/roles/${role.id}/menus`,
+        headers: { ...writeHeaders, cookie: adminCookie },
+        payload: { menuIds: ['audit'] },
+      });
+      assert.equal(invalidGrant.statusCode, 400);
+      await pool.query(
+        "ALTER TABLE audit_events ADD CONSTRAINT test_audit_failure CHECK (action <> 'role.created') NOT VALID",
+      );
+      try {
+        const failed = await app.inject({
+          method: 'POST',
+          url: '/api/roles',
+          headers: { ...writeHeaders, cookie: adminCookie },
+          payload: { code: 'rollback-audit', name: 'rollback', description: '' },
+        });
+        assert.equal(failed.statusCode, 500);
+        assert.equal(
+          (await pool.query("SELECT id FROM roles WHERE code='rollback-audit'")).rowCount,
+          0,
+        );
+        assert.equal(failed.json<{ message?: string }>().message, undefined);
+        assert.ok(failed.json<{ traceId: string }>().traceId);
+      } finally {
+        await pool.query('ALTER TABLE audit_events DROP CONSTRAINT test_audit_failure');
+      }
+    });
+
+    it('serializes class deletion against student creation without database cascading', async () => {
+      const classroom = await makeClass(adminCookie);
+      const existing = await makeStudent(adminCookie, classroom.id);
+      const attendance = await startAttendance(adminCookie, classroom.id);
+      const headers = { ...writeHeaders, cookie: adminCookie };
+      const [removed, created] = await Promise.all([
+        app.inject({ method: 'DELETE', url: `/api/classes/${classroom.id}`, headers }),
+        app.inject({
+          method: 'POST',
+          url: `/api/classes/${classroom.id}/students`,
+          headers,
+          payload: { name: 'concurrent' },
+        }),
+      ]);
+      assert.equal(removed.statusCode, 200);
+      assert.ok([201, 404].includes(created.statusCode));
+      assert.equal(
+        (await pool.query('SELECT id FROM students WHERE class_id=$1', [classroom.id])).rowCount,
+        0,
+      );
+      const history = (
+        await app.inject({ url: `/api/attendance/${attendance.id}`, headers })
+      ).json<AttendanceDetail>();
+      assert.equal(history.classId, null);
+      assert.equal(history.entries[0]?.studentId, null);
+      assert.equal(history.entries[0]?.name, existing.name);
+    });
+
+    it('rechecks permission after a waiting writer obtains the global security lock', async () => {
+      const role = await makeRole('waiting-writer', ['classes']);
+      await makeAccount('waiting-account', [role.id]);
+      const teacher = await login('waiting-account');
+      const connection = await pool.connect();
+      let pending: Promise<{ statusCode: number }> | undefined;
+      try {
+        await connection.query('BEGIN');
+        await connection.query('SELECT pg_advisory_xact_lock(184371, 1)');
+        pending = app.inject({
+          method: 'POST',
+          url: '/api/classes',
+          headers: { ...writeHeaders, cookie: teacher.cookie },
+          payload: { name: 'must-not-exist' },
+        });
+        // inject starts when observed; retain the eventual result while PostgreSQL reports waiting.
+        const result = pending;
+        let waiting = false;
+        for (let attempt = 0; attempt < 100; attempt++) {
+          const locks = await connection.query(
+            "SELECT 1 FROM pg_locks WHERE locktype='advisory' AND classid=184371 AND objid=1 AND NOT granted",
+          );
+          if (locks.rowCount) {
+            waiting = true;
+            break;
+          }
+          await new Promise((resolve) => setTimeout(resolve, 10));
+        }
+        assert.equal(waiting, true);
+        await connection.query("DELETE FROM role_menus WHERE role_id=$1 AND menu_id='classes'", [
+          role.id,
+        ]);
+        await connection.query('COMMIT');
+        assert.equal((await result).statusCode, 403);
+        assert.equal(
+          (await pool.query("SELECT id FROM classes WHERE name='must-not-exist'")).rowCount,
+          0,
+        );
+      } finally {
+        await connection.query('ROLLBACK');
+        connection.release();
+        await pending;
+      }
+    });
+
+    it('rejects duplicate active nodes and never reuses a reserved range after restart', async () => {
+      const first = await DatabaseIdGenerator.open(databaseUrl!, 21);
+      let last = '';
+      try {
+        const values = await Promise.all(Array.from({ length: 100 }, () => first.next()));
+        assert.equal(new Set(values).size, 100);
+        last = values.at(-1)!;
+        await assert.rejects(DatabaseIdGenerator.open(databaseUrl!, 21), /ID_NODE_OCCUPIED/);
+      } finally {
+        await first.close();
+      }
+      const restarted = await DatabaseIdGenerator.open(databaseUrl!, 21);
+      try {
+        assert.ok(BigInt(await restarted.next()) > BigInt(last));
+      } finally {
+        await restarted.close();
+      }
+      const lost = await DatabaseIdGenerator.open(databaseUrl!, 22);
+      try {
+        await lost.next();
+        const owner = await pool.query<{ pid: number }>(
+          "SELECT pid FROM pg_locks WHERE locktype='advisory' AND classid=184372 AND objid=22 AND granted",
+        );
+        await pool.query('SELECT pg_terminate_backend($1)', [owner.rows[0]!.pid]);
+        for (let count = 0; count < 100 && lost.ready; count++)
+          await new Promise((resolve) => setTimeout(resolve, 5));
+        await assert.rejects(lost.next(), /ID_NODE_UNAVAILABLE/);
+      } finally {
+        await lost.close();
+      }
+    });
+
+    it('rejects unknown nonempty databases and rolls back bootstrap failures without touching their objects', async () => {
+      const name = `hm_fixture_${randomUUID().replaceAll('-', '')}_test`;
+      const url = new URL(databaseUrl!);
+      url.pathname = `/${name}`;
+      await pool.query(`CREATE DATABASE "${name}"`);
+      const fixture = new pg.Client({ connectionString: url.href });
+      const directory = await mkdtemp(join(tmpdir(), 'hm-baseline-'));
+      try {
+        await fixture.connect();
+        await fixture.query('CREATE VIEW preserved_view AS SELECT 42 AS value');
+        await assert.rejects(migrateDatabase(url.href), /OLD_DATABASE_REQUIRES_NEW_DATABASE/);
+        assert.equal((await fixture.query('SELECT value FROM preserved_view')).rows[0]?.value, 42);
+        await fixture.query('DROP VIEW preserved_view');
+        await fixture.query('CREATE TABLE accounts(id uuid PRIMARY KEY)');
+        await assert.rejects(migrateDatabase(url.href), /OLD_DATABASE_REQUIRES_NEW_DATABASE/);
+        await assert.rejects(
+          seedDatabase(url.href, 'admin', password),
+          /DATABASE_BASELINE_REQUIRED/,
+        );
+        await assert.rejects(
+          buildApp({
+            databaseUrl: url.href,
+            appOrigin: origin,
+            production: false,
+            port: 3001,
+            host: '127.0.0.1',
+          }),
+          /DATABASE_BASELINE_REQUIRED/,
+        );
+        assert.equal(
+          (
+            await fixture.query(
+              "SELECT data_type FROM information_schema.columns WHERE table_name='accounts' AND column_name='id'",
+            )
+          ).rows[0]?.data_type,
+          'uuid',
+        );
+        await fixture.query('DROP TABLE accounts');
+        const first = await readFile(
+          new URL('../migrations/0001_platform.sql', import.meta.url),
+          'utf8',
+        );
+        await writeFile(join(directory, '0001_platform.sql'), `${first}\nSELECT 1/0;`);
+        await assert.rejects(migrateDatabase(url.href, directory));
+        assert.equal(
+          (
+            await fixture.query(
+              "SELECT 1 FROM information_schema.tables WHERE table_schema='public'",
+            )
+          ).rowCount,
+          0,
+        );
+        await migrateDatabase(url.href);
+        await migrateDatabase(url.href);
+        await fixture.query(
+          "UPDATE schema_migrations SET checksum='wrong-lineage' WHERE name='0001_platform.sql'",
+        );
+        await assert.rejects(
+          seedDatabase(url.href, 'admin', password),
+          /DATABASE_BASELINE_MISMATCH/,
+        );
+        await assert.rejects(
+          buildApp({
+            databaseUrl: url.href,
+            appOrigin: origin,
+            production: false,
+            port: 3001,
+            host: '127.0.0.1',
+          }),
+          /DATABASE_BASELINE_MISMATCH/,
+        );
+      } finally {
+        await fixture.end();
+        await pool.query(`DROP DATABASE "${name}"`);
+        await rm(directory, { recursive: true, force: true });
+      }
+    });
+
+    it('releases startup resources when asynchronous route registration fails', async () => {
+      const count = async () =>
+        Number(
+          (
+            await pool.query(
+              'SELECT count(*) AS count FROM pg_stat_activity WHERE datname=current_database()',
+            )
+          ).rows[0]?.count,
+        );
+      const before = await count();
+      const removed = routeContracts.pop();
+      try {
+        await assert.rejects(
+          buildApp({
+            databaseUrl: databaseUrl!,
+            appOrigin: origin,
+            production: false,
+            port: 3001,
+            host: '127.0.0.1',
+            nodeId: 31,
+          }),
+          /UNKNOWN_ROUTE_CONTRACT/,
+        );
+      } finally {
+        if (removed) routeContracts.push(removed);
+      }
+      const reclaimed = await DatabaseIdGenerator.open(databaseUrl!, 31);
+      await reclaimed.close();
+      assert.equal(await count(), before);
     });
 
     it('rate-limits password guessing', async () => {

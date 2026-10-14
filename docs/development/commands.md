@@ -2,51 +2,58 @@
 
 [文档导航](../README.md) · [启动指南](getting-started.md) · [测试指南](testing.md)
 
-命令从仓库根目录运行，定义以 [package.json](../../package.json) 和各工作区清单为准。
+从仓库根目录运行，版本及脚本以 [package.json](../../package.json) 为准。依赖使用 `pnpm install --frozen-lockfile`；修改依赖时另行更新锁文件。
 
-## 常用命令
+## 质量门禁
 
-| 命令                | 作用                                    | 前置条件与副作用                                               |
-| ------------------- | --------------------------------------- | -------------------------------------------------------------- |
-| `pnpm install`      | 安装全部工作区依赖                      | 使用仓库声明的 pnpm 版本；依赖变更需同步锁文件                 |
-| `pnpm dev`          | 同时启动 API 与 Web 开发进程            | PostgreSQL、迁移和配置已就绪；占用 3001、5173                  |
-| `pnpm typecheck`    | 检查 contracts、API、Web 类型           | 不证明数据库或浏览器行为                                       |
-| `pnpm build`        | 构建 API 与 Web                         | 输出各应用 `dist/`；不启动服务                                 |
-| `pnpm test`         | API、文件处理、开发进程和文档检查器测试 | 数据库用例依赖独立测试库，进程测试占用临时端口                 |
-| `pnpm test:dev`     | 验证开发进程退出和启动失败              | 无需真实数据库；当前信号用例限 macOS/Linux                     |
-| `pnpm test:docs`    | 验证文档检查器的通过与失败行为          | 使用临时目录，不操作业务数据库                                 |
-| `pnpm test:browser` | 运行 Playwright 验收                    | 需要运行中的应用、有效登录凭据和浏览器；创建并清理临时数据     |
-| `pnpm docs:check`   | 检查文档链接、必需章节、证据与源码覆盖  | 不访问外部网站，不执行任意 Markdown 代码块；内容需人工审查     |
-| `pnpm check`        | 类型检查、Node 测试、构建和文档检查     | 不包含浏览器验收；必须审阅是否存在跳过项                       |
-| `pnpm format:check` | 检查 Prettier 格式                      | 可能同时报告此前已有文件的问题，应区分任务范围                 |
-| `pnpm format`       | 格式化仓库文件                          | 会写入其他文件；小改动优先格式化明确路径                       |
-| `pnpm db:migrate`   | 执行尚未应用的版本化 SQL                | 使用 `DATABASE_URL`；会修改目标数据库结构和迁移记录            |
-| `pnpm db:seed`      | 初始化内建角色和首个管理员              | 使用 `DATABASE_URL`；首次需 `ADMIN_PASSWORD`，不会重置已有密码 |
+| 命令                             | 内容与限制                                                                                      |
+| -------------------------------- | ----------------------------------------------------------------------------------------------- |
+| `pnpm check` / `pnpm check:fast` | 格式、ESLint、模块边界、类型、纯测试、OpenAPI、文档、构建；不连接数据库，不替代浏览器与发布验收 |
+| `pnpm format:check`              | 检查 Prettier 格式；修改时仅格式化本次任务路径                                                  |
+| `pnpm lint`                      | Hooks规则与依赖、浮动Promise、异步回调误用；配置见[ESLint](../../eslint.config.mjs)             |
+| `pnpm boundaries:check`          | 真实路径、类型导入、装配边界、循环、公开类型依赖、表所有权及禁止数据库外键                      |
+| `pnpm typecheck`                 | 工作区以及 Web测试、Playwright配置和浏览器测试；见[测试配置](../../tsconfig.tests.json)         |
+| `pnpm test`                      | API纯测试、Web纯测试、contracts、开发进程、文档与工具测试                                       |
+| `pnpm test:contracts`            | 共享协议及输入输出验证                                                                          |
+| `pnpm test:tooling`              | 边界违规fixture、隔离库所有权与失败清理                                                         |
+| `pnpm test:dev`                  | 真实tsx/Vite与临时HTTP fixture验证进程信号、启动失败和端口释放；不连接数据库                    |
+| `pnpm test:docs`                 | 文档检查器与白名单中可执行示例                                                                  |
+| `pnpm docs:check`                | 链接、章节、导航和源码索引；不执行任意Markdown代码                                              |
+| `pnpm openapi:check`             | 根据真实路由定义验证生成协议与保存产物一致                                                      |
+| `pnpm openapi:generate`          | 显式更新OpenAPI产物；应审查并随代码交付                                                         |
 
-## 按工作区执行
+边界入口为[检查器](../../scripts/check-boundaries.mjs)、[表所有权](../../scripts/table-ownership.json)及[违规测试](../../tests/boundaries.test.mjs)。检查能识别静态SQL中的直接表引用；动态拼接SQL仍须代码评审，不可绕过模块公开能力访问别人的表。
+
+[开发进程入口](../../scripts/dev.mjs)导出 `resolveDevelopmentCommands(requested, env)` 解析真实tsx/Vite命令和 `runDevelopment(commands, env)` 管理同批子进程；CLI仍直接组合两者。[进程测试](../../tests/dev-process.test.mjs)只替换tsx的API入口为临时HTTP fixture，保留真实watcher、Vite、pnpm父进程及信号转发。它不验证生产API初始化或认证，这些由数据库及发布验收负责。
+
+## 独立环境验收
+
+| 命令                         | 环境与副作用                                                                                                      |
+| ---------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| `pnpm test:integration`      | 创建临时PostgreSQL容器和唯一 `_test` 数据库，执行严格API集成测试，finally清理本次资源；缺环境或Docker权限直接失败 |
+| `pnpm test:browser:isolated` | 构建后创建独立数据库、随机本地端口、管理员和服务，执行浏览器场景并清理；需要已安装Playwright浏览器                |
+| `pnpm test:release`          | 构建生产镜像，用唯一Compose项目和卷完成HTTPS、安装、备份恢复和发号验收，再删除该项目资源                          |
+| `pnpm test:browser`          | 对显式运行环境直接执行Playwright；真实业务场景会写数据，优先使用隔离入口                                          |
+
+集成或浏览器作业可显式提供 `TEST_DATABASE_ADMIN_URL`，复用具有创建数据库权限的**测试服务器**。运行器仅借用此连接创建唯一库，不清空或删除连接URL本身指向的数据库；不会读取 `DATABASE_URL` 作为测试库。不要输出实际连接串。
+
+限定浏览器场景，先构建后调用运行器：
 
 ```bash
-pnpm --filter @halfacre/api typecheck
-pnpm --filter @halfacre/api test
-pnpm --filter @halfacre/web test
-pnpm --filter @halfacre/web build
-pnpm exec prettier --write docs/README.md AGENTS.md
+pnpm build
+node scripts/test-isolated.mjs browser tests/browser/classes.spec.ts
 ```
 
-[API 清单](../../apps/api/package.json)还提供 `dev`、`build`、`start`、`db:migrate`、`db:seed`；`start` 运行构建后的 API，不自动迁移。[Web 清单](../../apps/web/package.json)提供 `dev`、`build`、`preview`；`preview` 是 Vite 本地预览，不能替代生产同源代理。[契约清单](../../packages/contracts/package.json)提供独立 `typecheck`。
+运行器每个测试文件重启自己创建的API进程，保持生产登录限流启用，并验证发号器重启水位。单文件仍须控制登录次数；不要修改生产限流掩盖测试失败。截图和trace写入 `test-results/<测试文件>/`，发布结果写入 `test-results/release/`。
 
-## 浏览器验收与限流
+## 开发与数据库
 
-指定测试文件可以缩小验证范围：
+| 命令                                | 内容                                                             |
+| ----------------------------------- | ---------------------------------------------------------------- |
+| `pnpm dev`                          | 启动API和Web；`Ctrl+C`统一停止，启动失败清理同批子进程           |
+| `pnpm build`                        | 构建Web以及API、迁移和seed制品                                   |
+| `pnpm --filter @halfacre/api start` | 启动构建后的API；不自动迁移或seed                                |
+| `pnpm db:migrate`                   | 对明确配置的新基线数据库执行迁移；不识别的旧库应拒绝，不自动清理 |
+| `pnpm db:seed`                      | 初始化角色和首个管理员；已有密码不重置                           |
 
-```bash
-PLAYWRIGHT_CHANNEL=chrome pnpm exec playwright test tests/browser/attendance.spec.ts
-```
-
-登录接口按 API 看到的请求 IP 限流，当前同一 IP 一分钟最多 10 次。API 当前未设置 `trustProxy`，部署代理后可能共用额度，应在部署方案中评估。浏览器测试每条用例可能登录；整套连续运行可能遇到 `429`。遇到限流应等待窗口恢复或分批运行，明确记录实际完成的批次；不要修改生产限流来让测试通过。浏览器测试本身不会自动启动服务。
-
-## 进程与环境
-
-[scripts/dev.mjs](../../scripts/dev.mjs)先解析可执行文件，再分别启动子进程；`SIGINT` / `SIGTERM` 只触发一次停止流程。正常停止返回 0，启动错误或超时强制清理返回失败。Web 的 `WEB_PORT` / `WEB_HOST` 由脚本传给 Vite，API 的 `PORT` / `HOST` 由服务端配置读取。
-
-进程测试见 [tests/dev-process.test.mjs](../../tests/dev-process.test.mjs)。文档检查器见 [scripts/check-docs.mjs](../../scripts/check-docs.mjs)，其行为测试见 [tests/docs-check.test.mjs](../../tests/docs-check.test.mjs)。数据库命令的具体事务、checksum 和 seed 行为见[数据库文档](../backend/database.md)。
+本轮全新迁移基线不升级旧UUID库。数据库操作前核对环境；不得为了让测试通过清空原开发库。开发端口、环境加载和新建库步骤见[启动指南](getting-started.md)。生产迁移命令使用构建后的 `dist/migrate.js` / `dist/seed.js`，见[发布手册](../operations/release.md)。

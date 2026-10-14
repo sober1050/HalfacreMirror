@@ -6,7 +6,7 @@
 
 列表页使用 `DataTable` + `ListToolbar` + `TablePagination` 组合。它们提供表面、间距、反馈位置、筛选区、操作区和分页控件；接口查询、草稿、行数据、页码、业务操作与权限都由调用页面持有。
 
-源码：[`framework/DataTable.tsx`](../../apps/web/src/framework/DataTable.tsx)。布局：[`framework.css`](../../apps/web/src/framework/framework.css)；表格、状态和行操作样式：[`styles.css`](../../apps/web/src/styles.css)。以下参数说明包含当前可选搜索与公共分页实现。
+源码：[`components/DataTable/index.tsx`](../../apps/web/src/components/DataTable/index.tsx)。布局：[`layout.css`](../../apps/web/src/layouts/AppLayout/layout.css)；表格、状态和行操作样式：[`base.css`](../../apps/web/src/styles/base.css)。以下参数说明包含当前可选搜索与公共分页实现。
 
 ## 公开接口
 
@@ -22,7 +22,7 @@
 | `rowSelection`     | 可选 `TableProps<T>['rowSelection']`   | 选择配置；选中值与业务行为由页面持有             |
 | `emptyDescription` | `ReactNode`，默认“暂无数据”            | 字符串由 `EmptyState` 呈现，其他节点直接展示     |
 | `loading`          | `boolean`，默认 `false`                | 显示局部加载状态；保留已有行                     |
-| `error`            | 可选 `string \| null`                  | 在表格上方显示 `ErrorNotice`                     |
+| `error`            | 可选 `AppError \| null`                | 在表格上方显示 `ErrorNotice`                     |
 | `onRetry`          | 可选 `() => void`                      | 交给 `ErrorNotice.retry`，调用者处理重新请求     |
 | `pagination`       | 可选 `ReactNode`                       | 值为真时显示公共分页区                           |
 | `footnote`         | 可选 `ReactNode`                       | 表格后的辅助说明                                 |
@@ -62,61 +62,7 @@
 
 ## 使用示例
 
-以下是说明性示例，未独立执行。假定文件位于 `apps/web/src/pages/`，并在应用 Provider 内；父组件提供已查询的学生列表。真实远程查询、草稿与写操作见 [`ClassStudents.tsx`](../../apps/web/src/pages/ClassStudents.tsx)，筛选和历史表见 [`AttendancePage.tsx`](../../apps/web/src/pages/AttendancePage.tsx)。
-
-```tsx
-import { useState } from 'react';
-import { Button } from 'antd';
-import type { Student } from '@halfacre/contracts';
-import { DataTable, ListToolbar, TablePagination } from '../framework/DataTable';
-
-export function StudentTableExample({
-  students,
-  onSelect,
-}: {
-  students: Student[];
-  onSelect: (student: Student) => void;
-}) {
-  const [page, setPage] = useState(1);
-  const pageSize = 10;
-  const totalPages = Math.max(1, Math.ceil(students.length / pageSize));
-  const currentPage = Math.min(page, totalPages);
-
-  return (
-    <DataTable<Student>
-      label="学生示例列表"
-      toolbar={<ListToolbar summary={<span>共 {students.length} 名学生</span>} />}
-      dataSource={students.slice((currentPage - 1) * pageSize, currentPage * pageSize)}
-      emptyDescription="当前没有可显示的学生"
-      columns={[
-        { title: '学号', dataIndex: 'studentNumber', render: (value: string) => value || '—' },
-        { title: '姓名', dataIndex: 'name' },
-        {
-          title: '操作',
-          key: 'actions',
-          render: (_, student) => (
-            <div className="row-actions">
-              <Button size="small" type="text" onClick={() => onSelect(student)}>
-                查看
-              </Button>
-            </div>
-          ),
-        },
-      ]}
-      pagination={
-        totalPages > 1 && (
-          <TablePagination
-            total={students.length}
-            page={currentPage}
-            pageSize={pageSize}
-            onPageChange={setPage}
-          />
-        )
-      }
-    />
-  );
-}
-```
+[ClassStudents](../../apps/web/src/pages/classes/components/ClassStudents.tsx)是完整接入：columns 与 dataSource 使用共享 Student 类型；ListToolbar 接受搜索草稿及 onSearch，提交后才重新请求；TablePagination 接受当前页、条数和总数，超过一页才显示。保存和删除归页面，DataTable 不持有业务状态。各标签由当前语言资源提供，错误传 AppError。该链接为真实源码消费者，未声明额外文档片段已执行。
 
 ## 状态与副作用
 
@@ -128,8 +74,8 @@ export function StudentTableExample({
 
 ## 真实消费者
 
-- `DataTable`：[`AccountsPage`](../../apps/web/src/pages/AccountsPage.tsx)、[`RolesPage`](../../apps/web/src/pages/RolesPage.tsx)、[`ClassStudents`](../../apps/web/src/pages/ClassStudents.tsx)、[`AttendancePage`](../../apps/web/src/pages/AttendancePage.tsx) 的历史表、[`AttendanceSession`](../../apps/web/src/pages/AttendanceSession.tsx) 的明细表、[`RandomRollCallPage`](../../apps/web/src/pages/RandomRollCallPage.tsx) 的本地抽取记录表。
-- `ListToolbar`：以上列表，以及 [`ClassesPage`](../../apps/web/src/pages/ClassesPage.tsx) 的班级选择器、[`AuthorizationPage`](../../apps/web/src/pages/AuthorizationPage.tsx) 的角色选择器。
+- `DataTable`：[`AccountsPage`](../../apps/web/src/pages/accounts/AccountsPage.tsx)、[`RolesPage`](../../apps/web/src/pages/roles/RolesPage.tsx)、[`ClassStudents`](../../apps/web/src/pages/classes/components/ClassStudents.tsx)、[`AttendancePage`](../../apps/web/src/pages/attendance/AttendancePage.tsx) 的历史表、[`AttendanceSession`](../../apps/web/src/pages/attendance/components/AttendanceSession.tsx) 的明细表、[`RandomRollCallPage`](../../apps/web/src/pages/random-roll-call/RandomRollCallPage.tsx) 的本地抽取记录表。
+- `ListToolbar`：以上列表，以及 [`ClassesPage`](../../apps/web/src/pages/classes/ClassesPage.tsx) 的班级选择器、[`AuthorizationPage`](../../apps/web/src/pages/authorization/AuthorizationPage.tsx) 的角色选择器。
 - `TablePagination`：由表格页面提供总数、有效页码和切片结果；调用位置与 `DataTable` 同文件。
 
 ## 验证方式

@@ -6,7 +6,7 @@
 
 ### 责任与数据归属
 
-[ClassesPage](../../apps/web/src/pages/ClassesPage.tsx) 管理班级选择、搜索、创建、改名和删除；[ClassStudents](../../apps/web/src/pages/ClassStudents.tsx) 管理选中班级的学生列表、编辑表单和文件功能入口。API 集中在 [app.ts](../../apps/api/src/app.ts)，数据库操作集中在 [classes.ts](../../apps/api/src/classes.ts)，输入和返回类型在 [共享契约](../../packages/contracts/src/index.ts)。
+[ClassesPage](../../apps/web/src/pages/classes/ClassesPage.tsx) 管理班级选择、搜索、创建、改名和删除；[ClassStudents](../../apps/web/src/pages/classes/components/ClassStudents.tsx) 管理选中班级的学生列表、编辑表单和文件功能入口。API 集中在 [路由入口](../../apps/api/src/modules/classes/routes.ts)，数据库操作集中在 [班级仓储](../../apps/api/src/modules/classes/repositories/repository.ts)，输入和返回类型在 [共享契约](../../packages/contracts/src/index.ts)。
 
 班级持有 `owner_id`，取自服务端认证结果 `user.id`；学生没有独立 owner 字段，只经由 `class_id` 继承归属。管理员也不能读取或修改其他账户的班级、学生。写请求不能通过 payload 选择 owner、创建时间或学生所属班级。
 
@@ -16,12 +16,14 @@
 
 班级选择、学生列表和编辑表单使用 Ant Design 与[公共组件](../components/README.md)；学生表格通过 `columns` / `dataSource` 描述，分页和请求状态仍归业务页面，公共样式统一清晰内容表面与功能强调色。
 
-| 入口                                                                                              | 当前消费者与责任                                             |
-| ------------------------------------------------------------------------------------------------- | ------------------------------------------------------------ |
-| [ClassesPage](../../apps/web/src/pages/ClassesPage.tsx)                                           | Application 的 classes 路由；拥有班级选择、班级查询和操作    |
-| [ClassStudents](../../apps/web/src/pages/ClassStudents.tsx)                                       | ClassesPage 按选中班级挂载；拥有学生表单、查询和导入导出入口 |
-| [classes.ts](../../apps/api/src/classes.ts)                                                       | app.ts 班级/学生路由调用；点名开始也读取班级和名册           |
-| [共享契约](../../packages/contracts/src/index.ts) 与 [schema.ts](../../apps/api/src/db/schema.ts) | 页面/路由的输入输出与数据库结构                              |
+| 入口                                                                                                                  | 当前消费者与责任                                             |
+| --------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------ |
+| [ClassesPage](../../apps/web/src/pages/classes/ClassesPage.tsx)                                                       | Application 的 classes 路由；拥有班级选择、班级查询和操作    |
+| [ClassStudents](../../apps/web/src/pages/classes/components/ClassStudents.tsx)                                        | ClassesPage 按选中班级挂载；拥有学生表单、查询和导入导出入口 |
+| [班级仓储](../../apps/api/src/modules/classes/repositories/repository.ts)                                             | 班级用例和公开能力调用；其他模块不能直接访问仓储             |
+| [共享契约](../../packages/contracts/src/index.ts) 与 [schema.ts](../../apps/api/src/modules/classes/models/schema.ts) | 页面/路由的输入输出与数据库结构                              |
+
+[ClassesService](../../apps/api/src/modules/classes/services/service.ts) 拥有创建、导入与显式删除影响；[模块装配](../../apps/api/src/modules/classes/module.ts) 注入点名来源清理端口。班级页面通过[集中 API](../../apps/web/src/api/classes.ts)调用，页面布局在[classes.css](../../apps/web/src/pages/classes/classes.css)。
 
 ## 业务规则与流程
 
@@ -29,7 +31,7 @@
 
 `ClassesPage` 用 `useRemoteList('/classes')` 读取左侧班级，用 URL `?class=<id>` 记录选择。查询只在提交时执行；创建或改名成功后清除班级搜索并重新查全部班级，让保存结果仍可见。删除后清空选择并重查最近提交条件。
 
-`ClassStudents` 使用 `key={selected.id}` 挂载，切班后旧实例卸载，搜索草稿、表单和在途操作不会转移到新班级。上层 [Application](../../apps/web/src/Application.tsx) 还用 `user.id` 为整个班级页设 key，切换账户重建页面状态。
+`ClassStudents` 使用 `key={selected.id}` 挂载，切班后旧实例卸载，搜索草稿、表单和在途操作不会转移到新班级。上层 [Application](../../apps/web/src/App.tsx) 还用 `user.id` 为整个班级页设 key，切换账户重建页面状态。
 
 ### 学生前端流程与导入出口
 
@@ -41,29 +43,29 @@
 
 ### 班级管理
 
-| 方法与路径                | 权限             | 输入                   | 成功响应           |
-| ------------------------- | ---------------- | ---------------------- | ------------------ |
-| `GET /api/classes`        | `classes.read`   | 可选 query `search`    | `200 Classroom[]`  |
-| `GET /api/classes/:id`    | `classes.read`   | 班级 UUID              | `200 Classroom`    |
-| `POST /api/classes`       | `classes.manage` | `{ name }`             | `201 Classroom`    |
-| `PATCH /api/classes/:id`  | `classes.manage` | `{ name }`             | `200 Classroom`    |
-| `DELETE /api/classes/:id` | `classes.manage` | 班级 UUID，无业务 body | `200 { ok: true }` |
+| 方法与路径                | 权限             | 输入                     | 成功响应           |
+| ------------------------- | ---------------- | ------------------------ | ------------------ |
+| `GET /api/classes`        | `classes.read`   | 可选 query `search`      | `200 Classroom[]`  |
+| `GET /api/classes/:id`    | `classes.read`   | 班级雪花 ID              | `200 Classroom`    |
+| `POST /api/classes`       | `classes.manage` | `{ name }`               | `201 Classroom`    |
+| `PATCH /api/classes/:id`  | `classes.manage` | `{ name }`               | `200 Classroom`    |
+| `DELETE /api/classes/:id` | `classes.manage` | 班级雪花 ID，无业务 body | `200 { ok: true }` |
 
 `Classroom` 为 `{ id, name, studentCount, createdAt }`。`studentCount` 由当前名册聚合，`createdAt` 为 ISO 字符串。名称先 trim，长度 1–60，拒绝 NUL。班名不要求唯一。
 
 `listClasses` 按当前账户筛选，左连接名册计算人数，按创建时间、ID 升序。`search` 仅匹配班名；为不区分大小写的字面子串搜索，不将 `%`、`_` 视为通配符。
 
-删除班级会由外键级联删除其学生。历史点名的 `class_id` 和被删除学生的 `student_id` 变为 null，班名、学生姓名与学号快照保留，详见 [出勤点名](attendance.md)。
+删除班级时，应用用例在同一事务内显式删除学生和班级，并通过点名能力将历史 `class_id` 和被删除学生的 `student_id` 置为 null；数据库不使用外键或级联。班名、学生姓名与学号快照保留，详见 [出勤点名](attendance.md)。
 
 ### 学生名册
 
 | 方法与路径                                    | 权限             | 输入                                      | 成功响应                |
 | --------------------------------------------- | ---------------- | ----------------------------------------- | ----------------------- |
-| `GET /api/classes/:id/students`               | `classes.read`   | 班级 UUID；可选 query `search`            | `200 Student[]`         |
-| `GET /api/classes/:id/students/:studentId`    | `classes.read`   | 两个 UUID                                 | `200 Student`           |
+| `GET /api/classes/:id/students`               | `classes.read`   | 班级雪花 ID；可选 query `search`          | `200 Student[]`         |
+| `GET /api/classes/:id/students/:studentId`    | `classes.read`   | 两个雪花 ID                               | `200 Student`           |
 | `POST /api/classes/:id/students`              | `classes.manage` | `{ name, studentNumber?, notes? }`        | `201 Student`           |
 | `PATCH /api/classes/:id/students/:studentId`  | `classes.manage` | `{ name, studentNumber?, notes? }`        | `200 Student`           |
-| `DELETE /api/classes/:id/students/:studentId` | `classes.manage` | 两个 UUID，无业务 body                    | `200 { ok: true }`      |
+| `DELETE /api/classes/:id/students/:studentId` | `classes.manage` | 两个雪花 ID，无业务 body                  | `200 { ok: true }`      |
 | `POST /api/classes/:id/students/import`       | `classes.manage` | `{ students: StudentInput[] }`，1–1000 条 | `201 { importedCount }` |
 
 `Student` 返回 `id, classId, studentNumber, name, notes, createdAt`；内部 `sortOrder` 不返回。`StudentInput` 的所有字符串先 trim、拒绝 NUL：姓名必填 1–60，学号最多 40，备注最多 500；省略学号或备注会解析为空字符串。
@@ -76,15 +78,15 @@
 
 ### 验证、错误与事务
 
-班级/学生 body、批量导入外层和元素均为 `z.strictObject`，拒绝未知字段。列表 query 只接受可选 `search`，trim 后最多 200，拒绝 NUL、未知键和重复成数组的值。路径 UUID 在入口校验。
+班级/学生 body、批量导入外层和元素均为 `z.strictObject`，拒绝未知字段。列表 query 只接受可选 `search`，trim 后最多 200，拒绝 NUL、未知键和重复成数组的值。路径雪花 ID 在入口校验。
 
-每个写接口通过 `mutate` 在一个事务中取得安全锁、重新认证权限，然后调用 `classStore`。这些函数本身接受 `Connection`，不会自行开始事务；内部调用者必须保留入口提供的事务边界。
+每个写接口通过 `mutate` 在一个事务中取得安全锁、重新认证权限，然后调用本模块用例与仓储。这些函数本身接受 `Connection`，不会自行开始事务；内部调用者必须保留入口提供的事务边界。
 
 `ownedClass` 将班级查询限定到 owner；`studentScope` 同时约束学生 ID、请求的班级 ID，以及该班级属于当前 owner 的子查询。不能只查学生 ID，或只在列表隐藏别人的数据。其他账户资源与不存在资源均返回 `404 NOT_FOUND`。
 
 批量导入路由允许最高 2 MiB body（普通接口为 16 KiB），逐行用相同学生 schema 校验；错误消息尽可能带第几条学生信息。整批校验通过后才单次插入，失败不保留部分学生。
 
-常见错误为 `400 INVALID_INPUT`、`404 NOT_FOUND`、`413 INVALID_REQUEST`（body 超限）、`401 UNAUTHENTICATED`、`403 FORBIDDEN`。数据库错误处理见 [后端运行时](../backend/runtime.md#错误与响应)。
+常见错误为 `400 VALIDATION_FAILED`、`404 NOT_FOUND`、`413 INVALID_REQUEST`（body 超限）、`401 UNAUTHENTICATED`、`403 FORBIDDEN`。数据库错误处理见 [后端运行时](../backend/runtime.md#错误与响应)。
 
 ## 使用与扩展
 
@@ -101,11 +103,11 @@
 | 场景                        | 真实调用与结果                                                                                                                                                                                                                                                  |
 | --------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 建班后添加学生              | 有 `classes.manage` 的账户向 `POST /api/classes` 提交 `{ name: '三年级一班' }`，用返回的班级 id 调用 `POST /api/classes/:id/students` 并提交 `{ name: '张三' }`。学生接口返回 `201 Student`，学号和备注为空字符串；`ClassStudents` 刷新名册并通知父页更新人数。 |
-| 学生 PATCH 不是任意部分更新 | 向 `PATCH /api/classes/:id/students/:studentId` 只提交 `{ studentNumber: '001' }` 会因缺少姓名返回 `400 INVALID_INPUT`。编辑器应像真实 `ClassStudents` 一样提交姓名、学号和备注；如果省略后两项，它们会按 schema 默认值清空，不能指望自动保留旧值。             |
+| 学生 PATCH 不是任意部分更新 | 向 `PATCH /api/classes/:id/students/:studentId` 只提交 `{ studentNumber: '001' }` 会因缺少姓名返回 `400 VALIDATION_FAILED`。编辑器应像真实 `ClassStudents` 一样提交姓名、学号和备注；如果省略后两项，它们会按 schema 默认值清空，不能指望自动保留旧值。         |
 
 ## 验证方式
 
-[integration.test.ts](../../apps/api/test/integration.test.ts) 检查所有班级/学生操作的账户隔离（含管理员）、CRUD、计数、可选字段、字面搜索、级联删除、伪造输入、即时撤权与 seed 保留撤销，以及批量原子性/顺序/大小限制。[classes.spec.ts](../../tests/browser/classes.spec.ts) 检查浏览器 CRUD、刷新、切班迟到响应、失败重试和文件流程。这里描述已读用例，运行及环境边界见 [测试指南](../development/testing.md)。
+[integration.test.ts](../../apps/api/test/integration.test.ts) 检查所有班级/学生操作的账户隔离（含管理员）、CRUD、计数、可选字段、字面搜索、显式关联清理、伪造输入、即时撤权与 seed 保留撤销，以及批量原子性/顺序/大小限制。[classes.spec.ts](../../tests/browser/classes.spec.ts) 检查浏览器 CRUD、刷新、切班迟到响应、失败重试和文件流程。这里描述已读用例，运行及环境边界见 [测试指南](../development/testing.md)。
 
 命令：`pnpm --filter @halfacre/api test`；`PLAYWRIGHT_CHANNEL=chrome pnpm exec playwright test tests/browser/classes.spec.ts`。运行数据库用例前，按[测试指南](../development/testing.md)设置名称以 `_test` 结尾的专用 `TEST_DATABASE_URL`；该组测试会清表，未配置会跳过。浏览器用例需要已启动服务和有效测试凭据。
 
@@ -114,7 +116,7 @@
 ## 维护清单
 
 - 班级/学生字段变化同步 schema、新迁移、共享契约、所有查询呈现、创建/修改/导入和前端表单。
-- 归属或删除规则变化同步 `ownedClass/studentScope`、外键行为与点名历史快照，不能只改列表过滤。
+- 归属或删除规则变化同步 `ownedClass/studentScope`、应用事务内的显式清理行为与点名历史快照，不能只改列表过滤。
 - 排序、查询、文件格式变化同步学生文件处理、点名开始名册读取和对应集成/浏览器用例，并更新本页接口表。
 
 [返回模块目录](README.md) · [返回文档首页](../README.md) · [出勤点名](attendance.md)

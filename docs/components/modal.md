@@ -6,7 +6,7 @@
 
 `AppModal` 通过 Ant Design `Modal` 统一弹窗标题、说明、内容、关闭入口与忙碌时的关闭限制。父组件持有开关、业务草稿、保存锁、请求及错误；复杂的导入流程和点名更正继续留在业务组件。
 
-源码：[`components.tsx`](../../apps/web/src/components.tsx)。实际消费者：[`AppShell`](../../apps/web/src/framework/AppShell.tsx) 的改密，Accounts/Roles/Authorization 的管理表单与确认框，[`ClassesPage`](../../apps/web/src/pages/ClassesPage.tsx)、[`ClassStudents`](../../apps/web/src/pages/ClassStudents.tsx)、[`StudentImportModal`](../../apps/web/src/pages/StudentImportModal.tsx)、[`AttendanceSession`](../../apps/web/src/pages/AttendanceSession.tsx)。
+源码：[`components.tsx`](../../apps/web/src/components/index.tsx)。实际消费者：[`AppShell`](../../apps/web/src/layouts/AppLayout/AppShell.tsx) 的改密，Accounts/Roles/Authorization 的管理表单与确认框，[`ClassesPage`](../../apps/web/src/pages/classes/ClassesPage.tsx)、[`ClassStudents`](../../apps/web/src/pages/classes/components/ClassStudents.tsx)、[`StudentImportModal`](../../apps/web/src/pages/classes/components/StudentImportModal.tsx)、[`AttendanceSession`](../../apps/web/src/pages/attendance/components/AttendanceSession.tsx)。
 
 ## 公开接口
 
@@ -24,83 +24,11 @@
 
 ## 使用示例
 
-以下为概念示例，未经独立执行，假定文件位于 `apps/web/src/pages/`。`save` 由上层注入持久化操作；实际请求型调用见 [`ClassStudents.tsx`](../../apps/web/src/pages/ClassStudents.tsx) 和 [`AttendanceSession.tsx`](../../apps/web/src/pages/AttendanceSession.tsx)。
-
-```tsx
-import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { Button, Input } from 'antd';
-import { AppModal, ErrorNotice } from '../components';
-import { errorMessage } from '../api';
-
-export function NoteDialogExample({
-  onClose,
-  save,
-}: {
-  onClose: () => void;
-  save: (note: string) => Promise<void>;
-}) {
-  const [note, setNote] = useState('');
-  const [pending, setPending] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const locked = useRef(false);
-  const active = useRef(false);
-
-  useEffect(() => {
-    active.current = true;
-    return () => {
-      active.current = false;
-    };
-  }, []);
-
-  async function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (locked.current) return;
-    locked.current = true;
-    setPending(true);
-    setError(null);
-    try {
-      await save(note.trim());
-      if (active.current) onClose();
-    } catch (cause) {
-      if (active.current) setError(errorMessage(cause));
-    } finally {
-      locked.current = false;
-      if (active.current) setPending(false);
-    }
-  }
-
-  return (
-    <AppModal open title="填写备注" busy={pending} onClose={onClose}>
-      <form className="form-grid" onSubmit={submit}>
-        {error && <ErrorNotice message={error} />}
-        <label htmlFor="note-example">备注</label>
-        <Input.TextArea
-          id="note-example"
-          value={note}
-          onChange={(event) => setNote(event.target.value)}
-          disabled={pending}
-          maxLength={500}
-          rows={4}
-        />
-        <div className="form-actions">
-          <Button disabled={pending} onClick={onClose}>
-            取消
-          </Button>
-          <Button type="primary" htmlType="submit" loading={pending}>
-            保存
-          </Button>
-        </div>
-      </form>
-    </AppModal>
-  );
-}
-```
-
-本例采用“打开时挂载，关闭时卸载”的调用方式，父组件例如 `{open && <NoteDialogExample ... />}`。需要保留弹窗组件实例时，由父组件或业务组件在开始编辑时初始化草稿和清除旧错误。
-
-全屏内的实际接入见 [`RandomRollCallPage.tsx`](../../apps/web/src/pages/RandomRollCallPage.tsx)：页面持有舞台元素 ref，原生全屏或窗口全屏开启时将该元素传给 `portalContainer`，普通页面传 `undefined`。这样重开确认框留在全屏容器内，继续使用公共弹窗的关闭与忙碌规则。
+实际接入见[学生表单](../../apps/web/src/pages/classes/components/ClassStudents.tsx)与[改密表单](../../apps/web/src/pages/login/ChangePassword.tsx)：父组件持有 open、草稿、AppError 和同步提交锁；提交时设置 busy 并禁用业务按钮，成功关闭，失败保存 normalizeError 的结果并保留草稿。onClose 只改变父状态；AppModal 不请求业务接口。随机舞台把 panel 元素传给 portalContainer，见[RandomRollCallPage](../../apps/web/src/pages/random-roll-call/RandomRollCallPage.tsx)。这些是真实消费者，不是独立执行的文档片段。
 
 ## 状态与副作用
+
+公共弹窗内提供 LanguageSelector，切换语言保留父组件草稿；语言下拉使用同一 portalContainer，原生全屏内仍可操作。
 
 - `busy=false` 时提供关闭图标，允许点击遮罩或按 Esc 关闭；`onCancel` 通知父组件 `onClose`。
 - `busy=true` 时禁止关闭图标、遮罩和 Esc 关闭，并在关闭回调中再次检查 busy。
@@ -112,11 +40,11 @@ export function NoteDialogExample({
 
 ## 真实消费者
 
-- [`AppShell.tsx`](../../apps/web/src/framework/AppShell.tsx) 的 `ChangePassword` 用 busy 保护改密提交。
-- [`ClassesPage.tsx`](../../apps/web/src/pages/ClassesPage.tsx) / [`ClassStudents.tsx`](../../apps/web/src/pages/ClassStudents.tsx) 管理班级和学生的编辑/删除弹窗。
-- [`StudentImportModal.tsx`](../../apps/web/src/pages/StudentImportModal.tsx) 组合导入流程；[`AttendanceSession.tsx`](../../apps/web/src/pages/AttendanceSession.tsx) 组合出勤更正。
-- [`AccountsPage.tsx`](../../apps/web/src/pages/AccountsPage.tsx)、[`RolesPage.tsx`](../../apps/web/src/pages/RolesPage.tsx)、[`AuthorizationPage.tsx`](../../apps/web/src/pages/AuthorizationPage.tsx) 管理各自的草稿与确认。
-- [`RandomRollCallPage.tsx`](../../apps/web/src/pages/RandomRollCallPage.tsx) 管理本班点名重开确认、保存锁和本地状态；全屏时提供 `portalContainer`，使确认框在全屏容器内展示。
+- [`AppShell.tsx`](../../apps/web/src/layouts/AppLayout/AppShell.tsx) 的 `ChangePassword` 用 busy 保护改密提交。
+- [`ClassesPage.tsx`](../../apps/web/src/pages/classes/ClassesPage.tsx) / [`ClassStudents.tsx`](../../apps/web/src/pages/classes/components/ClassStudents.tsx) 管理班级和学生的编辑/删除弹窗。
+- [`StudentImportModal.tsx`](../../apps/web/src/pages/classes/components/StudentImportModal.tsx) 组合导入流程；[`AttendanceSession.tsx`](../../apps/web/src/pages/attendance/components/AttendanceSession.tsx) 组合出勤更正。
+- [`AccountsPage.tsx`](../../apps/web/src/pages/accounts/AccountsPage.tsx)、[`RolesPage.tsx`](../../apps/web/src/pages/roles/RolesPage.tsx)、[`AuthorizationPage.tsx`](../../apps/web/src/pages/authorization/AuthorizationPage.tsx) 管理各自的草稿与确认。
+- [`RandomRollCallPage.tsx`](../../apps/web/src/pages/random-roll-call/RandomRollCallPage.tsx) 管理本班点名重开确认、保存锁和本地状态；全屏时提供 `portalContainer`，使确认框在全屏容器内展示。
 
 ## 验证方式
 

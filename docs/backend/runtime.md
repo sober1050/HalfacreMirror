@@ -1,112 +1,53 @@
 # API 运行时、配置与 HTTP 边界
 
-[文档首页](../README.md) · [后端目录](README.md) · [模块目录](../modules/README.md)
+[文档首页](../README.md) · [后端目录](README.md)
 
 ## 职责与边界
 
-[`config.ts`](../../apps/api/src/config.ts) 负责把环境转换为 AppConfig；[`app.ts`](../../apps/api/src/app.ts) 的 buildApp 装配 Fastify、数据库连接与 HTTP 公共边界；[`index.ts`](../../apps/api/src/index.ts) 拥有监听与进程退出。运行时不自动迁移、seed 或提供跨域开放策略，业务授权和资源归属见[授权能力](authorization.md)。
+[进程入口](../../apps/api/src/index.ts)加载环境、监听端口和响应关闭信号；[装配入口](../../apps/api/src/bootstrap/application.ts)创建数据库、发号器和业务模块。[app.ts](../../apps/api/src/app.ts)提供稳定的 `buildApp` 导出。启动不会自动迁移或 seed，旧库和错误基线直接拒绝。
 
 ## 公开接口
 
-| 导出                                | 参数 / 返回值                                                | 调用责任                                       |
-| ----------------------------------- | ------------------------------------------------------------ | ---------------------------------------------- |
-| `AppConfig`                         | `databaseUrl`、`appOrigin`、`production`、`port`、`host`     | 运行配置数据，不包含数据库连接                 |
-| `readConfig()`                      | 无参数，返回 `AppConfig`，非法配置时抛错                     | 在服务或数据库脚本入口调用                     |
-| `buildApp(config, options = {})`    | `AppConfig` 与可选 `{ logger?: boolean }`；返回 Fastify 实例 | 调用者负责 listen/ready/inject 与 close        |
-| `ApiFailure(status, code, message)` | Error 子类，保存 HTTP status 和业务 code                     | 交给公共 error handler 呈现                    |
-| `forbidden(message?)`               | 默认消息“你没有执行此操作的权限。”；返回 `never`             | 抛出 403 FORBIDDEN                             |
-| `notFound(entity)`                  | `entity: string`；返回 `never`                               | 抛出 404 NOT_FOUND，消息为 `${entity}不存在。` |
+| 符号                        | 参数与默认值                | 返回值及责任                                                                 |
+| --------------------------- | --------------------------- | ---------------------------------------------------------------------------- |
+| `readConfig(env)`           | 默认 `process.env`          | 纯解析 `AppConfig`，不加载文件或连接数据库                                   |
+| `loadEnvironment()`         | 无参数，仅供可执行入口      | 设置 UTC，再以 non-override 方式读取环境文件；显式 `--env-file` 优先         |
+| `buildApp(config, options)` | `options.logger` 默认 false | `Promise<FastifyInstance>`；调用者 await 后负责 ready/listen/inject 与 close |
 
-错误工具源码见 [`errors.ts`](../../apps/api/src/errors.ts)。
+[配置解析](../../apps/api/src/platform/config/index.ts)要求 `DATABASE_URL`；开发 origin 默认 `http://localhost:5173`，生产必须提供 HTTPS `APP_ORIGIN`。`PORT` 默认 3001，`HOST` 默认 `127.0.0.1`，`SNOWFLAKE_NODE_ID` 默认 10 且限 10–1023。`TRUSTED_PROXY_CIDRS` 为显式可信代理 IP/CIDR 列表，缺省不信任转发地址。单机代理下未配置此项时，客户端共享代理 IP 的登录限流计数。
 
-### 配置输入
-
-[config.ts](../../apps/api/src/config.ts) 导入时使用 dotenv 读取仓库根目录 `.env`；`readConfig()` 将环境转换为 `AppConfig`。它不会创建数据库、执行迁移或初始化账户。
-
-| 输入           | 规则                                                                                    | 输出字段      |
-| -------------- | --------------------------------------------------------------------------------------- | ------------- |
-| `DATABASE_URL` | 必填；此函数不验证数据库连接成功                                                        | `databaseUrl` |
-| `NODE_ENV`     | 仅值等于 `production` 时启用生产模式                                                    | `production`  |
-| `APP_ORIGIN`   | 开发默认 `http://localhost:5173`；经 `new URL(...).origin` 规范化；生产必填且必须 HTTPS | `appOrigin`   |
-| `PORT`         | 默认 3001；转数字后必须为 1–65535 的整数                                                | `port`        |
-| `HOST`         | 默认 `127.0.0.1`                                                                        | `host`        |
-
-种子脚本另读取 `ADMIN_USERNAME`（默认 admin）和 `ADMIN_PASSWORD`；数据库容器的端口/密码变量由 [compose.yaml](../../compose.yaml) 使用，不是 `readConfig()` 的配置字段。设置名和本地启动步骤见根 [README](../../README.md)，不要把真实凭据复制进文档。
+[环境入口](../../apps/api/src/platform/config/environment.ts)只在 API、迁移和 seed 可执行文件调用。配置和底层模块导入没有 dotenv 副作用。现有本地 `.env` 不会被重写；新基线请指向单独的新库。
 
 ## 使用示例
 
-以下为实际调用流程说明，未作为独立示例执行。
-
-[index.ts](../../apps/api/src/index.ts) 调用 `readConfig → buildApp({ logger: true }) → app.listen`。SIGINT/SIGTERM 各注册一次关闭回调，调用 `app.close()`；监听失败记录错误、关闭应用并将退出码设为 1。`buildApp` 返回 Fastify 实例，不自行监听，因而 [集成测试](../../apps/api/test/integration.test.ts) 可直接 `app.inject`。
-
-测试中的另一条实际流程是 [`integration.test.ts`](../../apps/api/test/integration.test.ts) 使用专用数据库 URL 和开发 origin 构造 AppConfig，调用 buildApp、await app.ready()，再通过 app.inject 发送 `/api/health`。输入为模拟 HTTP 请求，输出为包含 statusCode 和 JSON body 的响应；测试结束调用 app.close() 释放本实例资源。
+[集成测试](../../apps/api/test/integration.test.ts)构造测试 `AppConfig`，`await buildApp(config)` 后 `app.inject`，每例末尾关闭应用。这是实际消费者与测试路径，不是独立执行的文档示例。
 
 ## 状态与副作用
 
-### 应用与资源所有权
+应用持有普通连接池和发号专用连接；构造失败关闭已创建资源，关闭时释放二者。Node 和 PostgreSQL 会话使用 UTC。默认 body 上限 16 KiB，学生导入单路由 2 MiB；请求超时 15 秒不等于数据库事务截止时间。
 
-[buildApp](../../apps/api/src/app.ts) 调用 `createDatabase` 创建连接池；注册 `onClose` 在应用关闭时 `pool.end()`。构造参数默认关闭 logger，进程入口显式打开。此应用设置默认 body 上限为 16 KiB，学生批量导入路由单独覆盖为 2 MiB；`requestTimeout` 为 15 秒，该设置不应写成数据库事务的强制执行超时。
+普通连接池始终监听 idle client 的 `error` 事件，避免连接断开成为未捕获异常。失效连接由 pg 移除，应用通过可选诊断回调记录经过 `safeDiagnostics` 处理的信息，不传递原始 SQL、参数或连接对象；没有回调时也保留监听。连接池仍由原生命周期负责关闭，就绪探测继续实际检查数据库连接。
 
-Cookie 与 rate-limit 插件注册完成后，在 `app.after` 注册路由，让限流插件的 `onRoute` 看到路由配置。限流不是全局启用，当前仅登录、改密两条路由配置每分钟 10 次。
+所有响应带 `Cache-Control: no-store`、`X-Content-Type-Options: nosniff`、`X-Frame-Options: DENY` 与 `X-Trace-Id`。traceId 由服务端随机生成，不接受客户端请求头替代。写请求要求同源 Origin 与 `X-Requested-With: HalfacreMirror`，仍须独立鉴权。登录和改密保留每分钟 10 次限制。
 
-`GET /api/health` 无需认证，执行 `SELECT 1` 成功后返回 `{ ok: true }`。启动过程没有自动健康检查、自动迁移或 seed；[迁移和种子](database.md#版本化迁移) 使用各自脚本显式执行。
+`GET /api/health/live` 仅证明进程响应；`/api/health/ready` 检查数据库与发号占用连接，失败返回 503；`/api/health` 保留为 ready 别名。`/api/metrics` 提供总请求数、5xx 数、请求耗时累计和发号就绪状态，生产代理阻止公网访问，不使用账户或资源 ID 作为指标标签。
 
-### HTTP 写保护与公共响应
-
-`onRequest` 为所有响应设置：`Cache-Control: no-store`、`X-Content-Type-Options: nosniff`、`X-Frame-Options: DENY`。
-
-对 `POST/PATCH/PUT/DELETE`，无论目标是否要求登录，都要求：
-
-1. `X-Requested-With` 的值精确为 `HalfacreMirror`。
-2. `Origin` 精确等于配置解析后的 `appOrigin`。
-
-缺少或不匹配均 `403 FORBIDDEN`。来源检查不替代认证、权限或资源归属检查。浏览器的 [request](../../apps/web/src/api.ts) 自动设置写安全头、JSON body 和同源 credentials；浏览器提供 Origin。集成测试通过 `writeHeaders` 显式给出两者。
-
-应用没有注册跨域 CORS 开放逻辑；前端通过 `/api` 同源入口调用，开发代理配置见 [vite.config.ts](../../apps/web/vite.config.ts)。新增路由应保留公共保护，不为普通业务绕开写头检查。
+[诊断适配](../../apps/api/src/platform/observability/diagnostics.ts)仅输出受限错误类型、数据库错误码、traceId 和堆栈帧；不记录任意异常 message、SQL、绑定参数、Cookie 或密码。CLI 同样捕获异常，输出稳定诊断码。
 
 ### 错误与响应
 
-[errors.ts](../../apps/api/src/errors.ts) 定义 `ApiFailure(status, code, message)`、`forbidden`（403）和 `notFound`（404）。`app.setErrorHandler` 统一产生 `{ code, message }`：
-
-| 来源                                      | HTTP / code                  | 行为                                 |
-| ----------------------------------------- | ---------------------------- | ------------------------------------ |
-| `ApiFailure`                              | 保留指定状态与 code          | 业务可读消息                         |
-| `z.ZodError`                              | `400 INVALID_INPUT`          | 只返回首条 issue 消息                |
-| PostgreSQL `23505`，含包装在 cause 的情况 | `409 ALREADY_EXISTS`         | 当前统一消息为登录名或角色标识已存在 |
-| 状态码 429                                | `429 RATE_LIMITED`           | 当前消息指向登录尝试频繁             |
-| 其他带 4xx statusCode 的框架错误          | 原状态码 / `INVALID_REQUEST` | 通用请求格式错误；含 body 超限 413   |
-| 其他异常                                  | `500 INTERNAL_ERROR`         | 记录服务端日志，返回通用不可用消息   |
-| 无匹配路由                                | `404 NOT_FOUND`              | “接口不存在”                         |
-
-新加唯一约束如果需要不同用户提示，不能假设已有 `23505` 映射能区分领域；应在相关操作中明确处理。业务具体错误和状态看 [模块 API 表](../modules/README.md)。
-
-路径 schema 位于 `app.ts`，输入 body/query schema 位于共享契约。随机点名提供 `GET /api/random-roll-call/classes`（可选 `search`）与 `GET /api/random-roll-call/classes/:classId/students`（必须无 query，返回整个名册的 ID、姓名和学号）；两者逐请求校验 `random-roll-call.use` 和账户归属，不提供随机结果的写入端点。账户、角色、认证 body 的 `z.object` 会移除未知字段，班级/学生/点名 body 和列表 query 多用 `z.strictObject` 拒绝未知字段；新增接口需明确选择，不能在文档中一概写成严格拒绝。
-
-响应目前是返回对象后交给 Fastify JSON 序列化；共享 TypeScript 响应接口没有自动的运行时响应校验或生成 OpenAPI。日期由各查询呈现函数转 ISO 字符串。
+错误体统一为机器 code、可选参数/字段 issues 与必填 traceId，不返回 message；实现和扩展步骤见[错误协议](errors.md)。
 
 ## 真实消费者
 
-- [`index.ts`](../../apps/api/src/index.ts) 是监听型进程入口。
-- [`scripts/migrate.ts`](../../apps/api/scripts/migrate.ts) 与 [`scripts/seed.ts`](../../apps/api/scripts/seed.ts) 复用 readConfig，但分别调用数据库能力。
-- [`integration.test.ts`](../../apps/api/test/integration.test.ts) 通过 buildApp 创建可注入的应用实例。
-- [`Web api.ts`](../../apps/web/src/api.ts) 是 JSON 响应、401 事件及写安全头约定的直接消费者。
+[API 入口](../../apps/api/src/index.ts)、[迁移 CLI](../../apps/api/scripts/migrate.ts)、[seed CLI](../../apps/api/scripts/seed.ts)分别拥有自己的生命周期。HTTP 路由与 OpenAPI 共同使用[契约描述符](../../apps/api/src/platform/http/contracts.ts)，缺失注册或未声明路由使启动失败，metrics 和自动 HEAD 是显式例外。
 
 ## 验证方式
 
-[`integration.test.ts`](../../apps/api/test/integration.test.ts) 覆盖健康查询、来源头、认证/权限、业务输入和限流；[`dev-process.test.mjs`](../../tests/dev-process.test.mjs) 验证开发脚本中断、端口释放与启动失败，不能据此声称覆盖 readConfig 的全部分支。
-
-```bash
-pnpm --filter @halfacre/api typecheck
-pnpm --filter @halfacre/api test
-pnpm test:dev
-```
-
-运行 API 数据库测试前，须设置指向名称以 `_test` 结尾的独立测试库的 `TEST_DATABASE_URL`。测试会清空业务表；未设置连接时数据库套件跳过，退出成功不能证明这些数据库路径已执行。命令与环境边界见[测试指南](../development/testing.md)。测试文件说明覆盖范围，实际执行结果应在交付说明中记录。
+`pnpm --filter @halfacre/api test:unit` 覆盖配置、诊断与契约生成；`pnpm test:integration` 在独立库运行真实 HTTP/数据库验证。生产制品另由发布测试验证，普通构建不证明代理和 TLS。
 
 ## 维护清单
 
-1. 新路由在 app.after 内登记，读接口复用 readUser，需要事务的写操作复用 mutate，并核对[授权规则](authorization.md)。
-2. 输入/响应变化同步共享契约、Web 消费者和相应模块文档。
-3. 保留写来源保护与统一错误响应；新唯一约束不能依赖现有 23505 消息表达所有领域冲突。
-4. 配置变化同步 .env.example、启动/部署说明和失败路径；资源变化验证 app.close 后的连接释放。
-5. 构建、启动、迁移和 seed 保持明确边界，不把 requestTimeout 解释为数据库事务超时。
+- 配置新增项同步环境示例与部署说明；不要在模块导入时读秘密或创建连接。
+- 新增路由先登记共享契约描述符，再通过 `registerRoute` 注册，运行 OpenAPI 检查。
+- 资源创建、启动失败、信号关闭和发号失效都必须有明确退出路径。

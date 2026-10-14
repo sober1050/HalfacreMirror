@@ -4,7 +4,7 @@
 
 新增页面、列表、弹窗或异步请求时，先从下面的职责找到现有封装。这里的“公共”指仓库内多个功能可复用的接口；业务页面即使使用 `export`，仍由对应业务模块维护。
 
-组件基于 Ant Design，入口配置中文 locale、黑白主调、语义状态色和消息上下文；公共 CSS 提供清晰内容表面与通透玻璃导航，功能入口保留适量强调色。`DataTable<T>` 使用 `columns` / `dataSource`，`ListToolbar` 支持可选搜索，`TablePagination` 负责展示分页。文中代码块为概念说明，未经独立执行；实际消费者及现有测试是核验入口，不能据此声称文档示例已被测试。
+组件基于 Ant Design，入口配置当前语言 locale、黑白主调、语义状态色和消息上下文；公共 CSS 提供清晰内容表面与通透玻璃导航，功能入口保留适量强调色。`DataTable<T>` 使用 `columns` / `dataSource`，`ListToolbar` 支持可选搜索，`TablePagination` 负责展示分页。文中代码块为概念说明，未经独立执行；实际消费者及现有测试是核验入口，不能据此声称文档示例已被测试。
 
 ## 按任务查找
 
@@ -19,43 +19,49 @@
 | 加载数组接口、提交查询、处理迟到响应 | [远程列表 Hook](remote-list.md)    | Hook 管读取生命周期；页面管业务修改与资源身份    |
 | 读取登录态、登录/退出、调用 JSON API | [会话与 HTTP](session-http.md)     | 会话管理与请求响应保护分层，服务端负责最终授权   |
 
+新增能力：[三语与偏好](internationalization.md)、[时间格式化](date-time.md)。错误对象与动态反馈见[反馈状态](feedback.md)。
+
 ## 公共导出符号全量清单
 
-| 源码                                                                            | 导出符号                                                              | 使用文档                     |
-| ------------------------------------------------------------------------------- | --------------------------------------------------------------------- | ---------------------------- |
-| [`Application.tsx`](../../apps/web/src/Application.tsx)                         | `Application`                                                         | [应用入口](app-shell.md)     |
-| [`framework/AppShell.tsx`](../../apps/web/src/framework/AppShell.tsx)           | `AppShell`                                                            | [应用壳](app-shell.md)       |
-| [`framework/BusinessPage.tsx`](../../apps/web/src/framework/BusinessPage.tsx)   | `BusinessPage`                                                        | [业务页面](business-page.md) |
-| [`framework/Copyright.tsx`](../../apps/web/src/framework/Copyright.tsx)         | `Copyright`                                                           | [版权](business-page.md)     |
-| [`framework/SidebarFooter.tsx`](../../apps/web/src/framework/SidebarFooter.tsx) | `SidebarFooter`                                                       | [侧栏页脚](business-page.md) |
-| [`framework/DataTable.tsx`](../../apps/web/src/framework/DataTable.tsx)         | `DataTable`、`ListToolbar`、`TablePagination`                         | [表格组合](data-table.md)    |
-| [`components.tsx`](../../apps/web/src/components.tsx)                           | `Brand`、`menuIcons`                                                  | [品牌与图标](branding.md)    |
-| [`components.tsx`](../../apps/web/src/components.tsx)                           | `ErrorNotice`、`LoadingPage`、`EmptyState`                            | [反馈状态](feedback.md)      |
-| [`components.tsx`](../../apps/web/src/components.tsx)                           | `AppModal`                                                            | [应用弹窗](modal.md)         |
-| [`hooks/useRemoteList.ts`](../../apps/web/src/hooks/useRemoteList.ts)           | `useRemoteList`                                                       | [远程列表](remote-list.md)   |
-| [`session.tsx`](../../apps/web/src/session.tsx)                                 | `SessionProvider`、`useSession`                                       | [会话接口](session-http.md)  |
-| [`api.ts`](../../apps/web/src/api.ts)                                           | `request`、`RequestError`、`errorMessage`、`advanceSessionGeneration` | [HTTP 接口](session-http.md) |
+| 源码                                                                                            | 导出符号                                              | 使用文档                     |
+| ----------------------------------------------------------------------------------------------- | ----------------------------------------------------- | ---------------------------- |
+| [`App.tsx`](../../apps/web/src/App.tsx)                                                         | `Application`                                         | [应用入口](app-shell.md)     |
+| [`layouts/AppLayout/AppShell.tsx`](../../apps/web/src/layouts/AppLayout/AppShell.tsx)           | `AppShell`                                            | [应用壳](app-shell.md)       |
+| [`layouts/AppLayout/BusinessPage.tsx`](../../apps/web/src/layouts/AppLayout/BusinessPage.tsx)   | `BusinessPage`                                        | [业务页面](business-page.md) |
+| [`layouts/AppLayout/Copyright.tsx`](../../apps/web/src/layouts/AppLayout/Copyright.tsx)         | `Copyright`                                           | [版权](business-page.md)     |
+| [`layouts/AppLayout/SidebarFooter.tsx`](../../apps/web/src/layouts/AppLayout/SidebarFooter.tsx) | `SidebarFooter`                                       | [侧栏页脚](business-page.md) |
+| [`components/DataTable/index.tsx`](../../apps/web/src/components/DataTable/index.tsx)           | `DataTable`、`ListToolbar`、`TablePagination`         | [表格组合](data-table.md)    |
+| [`components.tsx`](../../apps/web/src/components/index.tsx)                                     | `Brand`、`menuIcons`                                  | [品牌与图标](branding.md)    |
+| [`components.tsx`](../../apps/web/src/components/index.tsx)                                     | `ErrorNotice`、`LoadingPage`、`EmptyState`            | [反馈状态](feedback.md)      |
+| [`components.tsx`](../../apps/web/src/components/index.tsx)                                     | `AppModal`                                            | [应用弹窗](modal.md)         |
+| [`hooks/useRemoteList.ts`](../../apps/web/src/hooks/useRemoteList.ts)                           | `useRemoteList`                                       | [远程列表](remote-list.md)   |
+| [`session.tsx`](../../apps/web/src/stores/session.tsx)                                          | `SessionProvider`、`useSession`                       | [会话接口](session-http.md)  |
+| [`api.ts`](../../apps/web/src/api/client.ts)                                                    | `request`、`RequestError`、`advanceSessionGeneration` | [HTTP 接口](session-http.md) |
 
-`ProtectedPage`、`PageResult`、`ChangePassword` 是文件内私有组合，见[应用壳](app-shell.md)。`ListToolbarProps`、`ListActions`、`SessionState` 是实现文件内类型，当前没有单独导出；调用组件或 Hook 时由 TypeScript 推断参数和返回值。
+`ProtectedRoute`、`PageResult` 位于 routes，`ChangePassword` 位于登录业务目录，属于应用内部组合，见[应用壳](app-shell.md)。`ListToolbarProps`、`ListActions`、`SessionState` 是实现文件内类型，当前没有单独导出；调用组件或 Hook 时由 TypeScript 推断参数和返回值。
+
+其他公共导出集中说明于[三语与偏好](internationalization.md)、[时间格式化](date-time.md)及[HTTP/机器错误](session-http.md)，包括 LanguageSelector、LocalizedText、角色显示、ApplicationError、normalizeError、validationError 与 withQuery。
+
+[路由注册](../../apps/web/src/routes/index.tsx)提供 ApplicationRoutes，[路由保护](../../apps/web/src/routes/ProtectedRoute.tsx)提供 ProtectedRoute/PageResult；[设计 token](../../apps/web/src/styles/tokens.ts)导出 designTokens、cssVariables、theme，提供统一数值与主题映射，详见[应用壳](app-shell.md)。
 
 ## 业务导出归属
 
 下列符号可以搜索和定位，但不作为跨业务的公共组件使用。
 
-| 源码与符号                                                                                                                                               | 业务文档                                            |
-| -------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------- |
-| [`LoginPage`](../../apps/web/src/LoginPage.tsx)                                                                                                          | [认证与会话](../modules/authentication.md)          |
-| [`WorkspacePage`](../../apps/web/src/pages/WorkspacePage.tsx)                                                                                            | [工作台](../modules/workspace.md)                   |
-| [`AccountsPage`](../../apps/web/src/pages/AccountsPage.tsx)                                                                                              | [账户管理](../modules/accounts.md)                  |
-| [`RolesPage`](../../apps/web/src/pages/RolesPage.tsx)、[`AuthorizationPage`](../../apps/web/src/pages/AuthorizationPage.tsx)                             | [角色与菜单授权](../modules/roles-authorization.md) |
-| [`ClassesPage`](../../apps/web/src/pages/ClassesPage.tsx)、[`ClassStudents`](../../apps/web/src/pages/ClassStudents.tsx)                                 | [班级与学生](../modules/classes-students.md)        |
-| [`AttendancePage`](../../apps/web/src/pages/AttendancePage.tsx)、[`AttendanceSession`、`attendanceTime`](../../apps/web/src/pages/AttendanceSession.tsx) | [出勤点名](../modules/attendance.md)                |
-| [`StudentImportModal`](../../apps/web/src/pages/StudentImportModal.tsx)                                                                                  | [学生导入导出](../modules/student-transfer.md)      |
-| [`MAX_WORKBOOK_BYTES`、`ImportRow`、`ImportPreview`、`previewRows`、`previewNames`、`rosterFilename`](../../apps/web/src/students/import-preview.ts)     | [学生导入导出](../modules/student-transfer.md)      |
-| [`readStudentWorkbook`、`writeStudentWorkbook`](../../apps/web/src/students/workbook.ts)                                                                 | [学生导入导出](../modules/student-transfer.md)      |
-| [`WorkbookJob`、`WorkbookReply`、`runWorkbookJob`、`downloadRoster`](../../apps/web/src/students/workbook-job.ts)                                        | [学生导入导出](../modules/student-transfer.md)      |
+| 源码与符号                                                                                                                                                                                | 业务文档                                            |
+| ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------- |
+| [`LoginPage`](../../apps/web/src/pages/login/LoginPage.tsx)                                                                                                                               | [认证与会话](../modules/authentication.md)          |
+| [`WorkspacePage`](../../apps/web/src/pages/workspace/WorkspacePage.tsx)                                                                                                                   | [工作台](../modules/workspace.md)                   |
+| [`AccountsPage`](../../apps/web/src/pages/accounts/AccountsPage.tsx)                                                                                                                      | [账户管理](../modules/accounts.md)                  |
+| [`RolesPage`](../../apps/web/src/pages/roles/RolesPage.tsx)、[`AuthorizationPage`](../../apps/web/src/pages/authorization/AuthorizationPage.tsx)                                          | [角色与菜单授权](../modules/roles-authorization.md) |
+| [`ClassesPage`](../../apps/web/src/pages/classes/ClassesPage.tsx)、[`ClassStudents`](../../apps/web/src/pages/classes/components/ClassStudents.tsx)                                       | [班级与学生](../modules/classes-students.md)        |
+| [`AttendancePage`](../../apps/web/src/pages/attendance/AttendancePage.tsx)、[`AttendanceSession`、`attendanceTime`](../../apps/web/src/pages/attendance/components/AttendanceSession.tsx) | [出勤点名](../modules/attendance.md)                |
+| [`StudentImportModal`](../../apps/web/src/pages/classes/components/StudentImportModal.tsx)                                                                                                | [学生导入导出](../modules/student-transfer.md)      |
+| [`MAX_WORKBOOK_BYTES`、`ImportRow`、`ImportPreview`、`previewRows`、`previewNames`、`rosterFilename`](../../apps/web/src/pages/classes/transfer/import-preview.ts)                        | [学生导入导出](../modules/student-transfer.md)      |
+| [`readStudentWorkbook`、`writeStudentWorkbook`](../../apps/web/src/pages/classes/transfer/workbook.ts)                                                                                    | [学生导入导出](../modules/student-transfer.md)      |
+| [`WorkbookJob`、`WorkbookReply`、`runWorkbookJob`、`downloadRoster`](../../apps/web/src/pages/classes/transfer/workbook-job.ts)                                                           | [学生导入导出](../modules/student-transfer.md)      |
 
-[`main.tsx`](../../apps/web/src/main.tsx) 和 [`workbook.worker.ts`](../../apps/web/src/students/workbook.worker.ts) 是执行入口，不提供组件导出。
+[`main.tsx`](../../apps/web/src/main.tsx) 和 [`workbook.worker.ts`](../../apps/web/src/pages/classes/transfer/workbook.worker.ts) 是执行入口，不提供组件导出。
 
 ## 修改公共封装的完成条件
 

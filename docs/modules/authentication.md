@@ -12,9 +12,13 @@
 
 ### 职责与真实入口
 
-服务端 [app.ts](../../apps/api/src/app.ts) 拥有登录、Cookie 和会话写入流程；[store.ts](../../apps/api/src/store.ts) 的 `authenticate` / `userForAccount` 从数据库确认会话、账户状态、角色与当前权限；[password.ts](../../apps/api/src/password.ts) 只负责密码和 token 摘要。
+服务端 [路由入口](../../apps/api/src/modules/identity/routes.ts) 拥有登录、Cookie 和会话写入流程；[身份仓储](../../apps/api/src/modules/identity/repositories/repository.ts) 的 `authenticate` / `userForAccount` 从数据库确认会话、账户状态、角色与当前权限；[password.ts](../../apps/api/src/platform/security/password.ts) 只负责密码和 token 摘要。
 
-Web 的 [LoginPage](../../apps/web/src/LoginPage.tsx) 提交凭据；[SessionProvider](../../apps/web/src/session.tsx) 拥有浏览器中的 `user/loading/error`；[AppShell](../../apps/web/src/framework/AppShell.tsx) 内的 `ChangePassword` 和 `logout` 消费改密/退出接口。没有自助注册或找回密码接口，忘记密码由有账户管理权限者重置。
+Web 的 [LoginPage](../../apps/web/src/pages/login/LoginPage.tsx) 提交凭据；[SessionProvider](../../apps/web/src/stores/session.tsx) 拥有浏览器中的 `user/loading/error`；[AppShell](../../apps/web/src/layouts/AppLayout/AppShell.tsx) 内的 `ChangePassword` 和 `logout` 消费改密/退出接口。没有自助注册或找回密码接口，忘记密码由有账户管理权限者重置。
+
+[认证 API](../../apps/web/src/api/authentication.ts) 与[改密组件](../../apps/web/src/pages/login/ChangePassword.tsx)分别负责协议调用与表单交互；[IdentityCapability](../../apps/api/src/modules/identity/capabilities/IdentityCapability.ts)提供逐请求身份查询和授权事务入口。
+
+[登录局部样式](../../apps/web/src/pages/login/login.css)维护登录卡片与装饰，不影响公共内容布局。
 
 ## 业务规则与流程
 
@@ -31,7 +35,7 @@ Web 的 [LoginPage](../../apps/web/src/LoginPage.tsx) 提交凭据；[SessionPro
 
 ### Web 请求与会话状态
 
-[request](../../apps/web/src/api.ts) 使用同源凭据、JSON body 和写请求安全头，网络异常包装为 `RequestError`。非登录接口收到属于当前 `sessionGeneration` 的 `401` 时触发 `session-expired`；旧代请求的 `401` 不清除新登录。
+[request](../../apps/web/src/api/client.ts) 使用同源凭据、JSON body 和写请求安全头，网络异常包装为 `RequestError`。非登录接口收到属于当前 `sessionGeneration` 的 `401` 时触发 `session-expired`；旧代请求的 `401` 不清除新登录。
 
 `SessionProvider` 的 `revision` 防止旧 `/auth/me` 响应覆盖新登录、退出或后发刷新；首次挂载及窗口 focus 都触发刷新。`authenticate` 和 `clear` 同时推进客户端会话代数。这个代数只约束失效事件，`request<T>` 不会自动屏蔽所有旧的成功响应；业务页面仍需自己的取消、代数或卸载保护。
 
@@ -63,13 +67,13 @@ Web 的 [LoginPage](../../apps/web/src/LoginPage.tsx) 提交凭据；[SessionPro
 
 改密先认证，再计算新密码摘要，随后通过 `mutate` 取得锁并重新认证，在事务中验证旧密码、更新摘要、删除所有会话。旧密码错误返回 `400 WRONG_PASSWORD`，事务不提交。锁和撤权竞态详见 [后端授权](../backend/authorization.md)。
 
-公共错误还包括 `400 INVALID_INPUT`、`403 FORBIDDEN`（来源检查）、`401 UNAUTHENTICATED`、`429 RATE_LIMITED`。退出不检查账户状态，因此即使 token 过期也可以清 Cookie；它直接删除会话，不使用 `mutate` 的全局锁。
+公共错误还包括 `400 VALIDATION_FAILED`、`403 FORBIDDEN`（来源检查）、`401 UNAUTHENTICATED`、`429 RATE_LIMITED`。退出不检查账户状态，因此即使 token 过期也可以清 Cookie；它直接删除会话，不使用 `mutate` 的全局锁。
 
 ## 使用与扩展
 
 ### 扩展与已有测试
 
-改变有效期、Cookie 或密码策略时，同时检查 `app.ts`、`password.ts`、共享 schema、`LoginPage`、`AppShell.ChangePassword`、账户重置密码和 seed；不要仅修改表单的输入限制。
+改变有效期、Cookie 或密码策略时，同时检查 identity 路由与用例、密码能力、共享 schema、`LoginPage`、`ChangePassword`、账户重置密码和 seed；不要仅修改表单的输入限制。
 
 页面通过 `useSession` 消费会话，通过 `request` 发起 JSON 请求；登录、改密和退出的完整实际调用分别见 `LoginPage` 与 `AppShell`。新业务读取的资源 key、AbortController 和写回调保护由调用页面承担，不能用 SessionProvider 的代数替代。
 
@@ -92,7 +96,7 @@ Web 的 [LoginPage](../../apps/web/src/LoginPage.tsx) 提交凭据；[SessionPro
 
 ## 维护清单
 
-- 会话规则变更同步 `app.ts`、`store.ts`、`password.ts`、SessionProvider、request 与受影响页面的失效/重试行为。
+- 会话规则变更同步 identity 路由与用例、身份仓储、密码能力、SessionProvider、request 与受影响页面的失效/重试行为。
 - 密码字段或策略变更同步共享 schema、登录/改密/重置表单、账户创建和 seed；保留密码不 trim 的既有语义。
 - Cookie、时间、错误码、撤销范围或权限刷新变化同步本页、[后端授权](../backend/authorization.md)及认证集成测试。
 

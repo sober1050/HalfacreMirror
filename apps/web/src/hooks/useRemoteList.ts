@@ -1,11 +1,12 @@
+import { type AppError } from '../common/errors';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { errorMessage, request } from '../api';
+import { normalizeError, request } from '../api/client';
 
 /** Loads once on mount. Draft fields stay outside this hook until search(path) is called. */
 export function useRemoteList<T>(initialPath: string) {
   const [items, setItems] = useState<T[]>([]);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<AppError | null>(null);
   const [hasLoaded, setHasLoaded] = useState(false);
   const [submittedPath, setSubmittedPath] = useState(initialPath);
   const committedPath = useRef(initialPath);
@@ -33,7 +34,7 @@ export function useRemoteList<T>(initialPath: string) {
       setItems(next);
       setHasLoaded(true);
     } catch (cause) {
-      if (isCurrent()) setError(errorMessage(cause));
+      if (isCurrent()) setError(normalizeError(cause));
     } finally {
       if (isCurrent()) setLoading(false);
     }

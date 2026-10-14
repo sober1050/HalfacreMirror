@@ -8,12 +8,12 @@ import {
   readRandomRollCallState,
   saveRandomRollCallState,
   type RandomRollCallState,
-} from '../src/random-roll-call/state.ts';
+} from '../src/pages/random-roll-call/state.ts';
 
 const roster = [
-  { id: 'student-a', name: '张三', studentNumber: '001' },
-  { id: 'student-b', name: '张三', studentNumber: '002' },
-  { id: 'student-c', name: '李四', studentNumber: '' },
+  { id: '910000000000000016', name: '张三', studentNumber: '001' },
+  { id: '910000000000000017', name: '张三', studentNumber: '002' },
+  { id: '910000000000000018', name: '李四', studentNumber: '' },
 ];
 const drawnAt = '2026-10-01T03:00:00.000Z';
 
@@ -35,23 +35,32 @@ function draw(state: RandomRollCallState, value = 0, drawId = `draw-${state.hist
 
 test('a new class defaults to unique mode and the default theme without writing storage', () => {
   const storage = memoryStorage();
-  const state = readRandomRollCallState(storage, 'account-a', 'class-a');
-  assert.deepEqual(state, { version: 1, mode: 'unique', theme: 'default', history: [] });
-  assert.equal(storage.getItem(randomRollCallStorageKey('account-a', 'class-a')), null);
+  const state = readRandomRollCallState(storage, '910000000000000000', '910000000000000014');
+  assert.deepEqual(state, { version: 2, mode: 'unique', theme: 'default', history: [] });
+  assert.equal(
+    storage.getItem(randomRollCallStorageKey('910000000000000000', '910000000000000014')),
+    null,
+  );
   assert.notEqual(createRandomRollCallState().history, createRandomRollCallState().history);
 });
 
 test('saved draws, mode and theme survive new reads and stay isolated by account and class', () => {
   const storage = memoryStorage();
   const state = { ...draw(createRandomRollCallState()), theme: 'cosmos' as const };
-  saveRandomRollCallState(storage, 'account-a', 'class-a', state);
-  const restored = readRandomRollCallState(storage, 'account-a', 'class-a');
+  saveRandomRollCallState(storage, '910000000000000000', '910000000000000014', state);
+  const restored = readRandomRollCallState(storage, '910000000000000000', '910000000000000014');
   assert.deepEqual(restored, state);
   assert.notEqual(restored, state);
-  assert.deepEqual(readRandomRollCallState(storage, 'account-b', 'class-a').history, []);
-  assert.deepEqual(readRandomRollCallState(storage, 'account-a', 'class-b').history, []);
-  assert.notEqual(randomRollCallStorageKey('a:b', 'c'), randomRollCallStorageKey('a', 'b:c'));
-  assert.throws(() => randomRollCallStorageKey('', 'class-a'), /账户和班级/);
+  assert.deepEqual(
+    readRandomRollCallState(storage, '910000000000000001', '910000000000000014').history,
+    [],
+  );
+  assert.deepEqual(
+    readRandomRollCallState(storage, '910000000000000000', '910000000000000015').history,
+    [],
+  );
+  assert.throws(() => randomRollCallStorageKey('a:b', 'c'), /RANDOM_INVALID_SCOPE/);
+  assert.throws(() => randomRollCallStorageKey('', '910000000000000014'), /RANDOM_INVALID_SCOPE/);
 });
 
 test('unique mode exhausts student identities while allowing students with the same name', () => {
@@ -83,7 +92,7 @@ test('random mode can repeat and switching back to unique retains every previous
   state = draw(state, 1);
   assert.deepEqual(
     state.history.map((item) => item.id),
-    ['student-a', 'student-a', 'student-b'],
+    ['910000000000000016', '910000000000000016', '910000000000000017'],
   );
   assert.deepEqual(getEligibleStudents(state, roster), roster);
   state = { ...state, mode: 'unique' };
@@ -107,7 +116,7 @@ test('draws are immutable snapshots; roster edits, removals and additions only a
   assert.deepEqual(original.history, []);
   assert.deepEqual(state.history[0], { ...roster[0], drawId: 'one', drawnAt });
   assert.deepEqual(getEligibleStudents(state, source), source.slice(1));
-  const newcomer = { id: 'student-new', name: '新同学', studentNumber: '004' };
+  const newcomer = { id: '910000000000000019', name: '新同学', studentNumber: '004' };
   assert.deepEqual(getEligibleStudents(state, [source[0], newcomer]), [newcomer]);
   assert.deepEqual(getEligibleStudents(state, []), []);
   assert.equal(state.history.length, 1);
@@ -125,7 +134,7 @@ test('rejection sampling discards the biased uint32 remainder before selecting a
     drawnAt,
   });
   assert.deepEqual(values, []);
-  assert.equal(state?.history[0].id, 'student-c');
+  assert.equal(state?.history[0].id, '910000000000000018');
 });
 
 test('the last uint32 value remains usable when the candidate count divides the uint32 range', () => {
@@ -134,19 +143,19 @@ test('the last uint32 value remains usable when the candidate count divides the 
     drawId: 'last-value',
     drawnAt,
   });
-  assert.equal(state?.history[0].id, 'student-b');
+  assert.equal(state?.history[0].id, '910000000000000017');
 });
 
 test('invalid randomness, metadata and duplicate draw IDs fail without changing state', () => {
   const state = draw(createRandomRollCallState());
   const before = structuredClone(state);
   for (const value of [-1, 2 ** 32, NaN, 0.25, Infinity]) {
-    assert.throws(() => draw(state, value), /随机数来源无效/);
+    assert.throws(() => draw(state, value), /RANDOM_INVALID_SOURCE/);
   }
-  assert.throws(() => draw(state, 0, state.history[0].drawId), /结果格式无效/);
+  assert.throws(() => draw(state, 0, state.history[0].drawId), /RANDOM_INVALID_RESULT/);
   assert.throws(
     () => drawRandomStudent(state, roster, { randomUint32: () => 0, drawnAt: 'yesterday' }),
-    /结果格式无效/,
+    /RANDOM_INVALID_RESULT/,
   );
   assert.deepEqual(state, before);
 });
@@ -157,19 +166,22 @@ test('the production entropy path creates a valid persistent snapshot', () => {
   assert.ok(state);
   assert.ok(roster.some((student) => student.id === state.history[0].id));
   assert.match(state.history[0].drawId, /^[0-9a-f-]{36}$/);
-  saveRandomRollCallState(storage, 'account-a', 'class-a', state);
-  assert.deepEqual(readRandomRollCallState(storage, 'account-a', 'class-a'), state);
+  saveRandomRollCallState(storage, '910000000000000000', '910000000000000014', state);
+  assert.deepEqual(
+    readRandomRollCallState(storage, '910000000000000000', '910000000000000014'),
+    state,
+  );
 });
 
 test('malformed or unsupported stored state throws and never clears the original content', () => {
   const storage = memoryStorage();
-  const key = randomRollCallStorageKey('account-a', 'class-a');
+  const key = randomRollCallStorageKey('910000000000000000', '910000000000000014');
   const good = draw(createRandomRollCallState());
   const invalidValues = [
     '{broken',
     'null',
     '[]',
-    JSON.stringify({ ...good, version: 2 }),
+    JSON.stringify({ ...good, version: 1 }),
     JSON.stringify({ ...good, mode: 'unknown' }),
     JSON.stringify({ ...good, theme: 'unknown' }),
     JSON.stringify({ ...good, history: {} }),
@@ -185,8 +197,8 @@ test('malformed or unsupported stored state throws and never clears the original
   for (const raw of invalidValues) {
     storage.setItem(key, raw);
     assert.throws(
-      () => readRandomRollCallState(storage, 'account-a', 'class-a'),
-      /损坏.*未自动清空/,
+      () => readRandomRollCallState(storage, '910000000000000000', '910000000000000014'),
+      /STORAGE_CORRUPTED|STORAGE_UNSUPPORTED/,
     );
     assert.equal(storage.getItem(key), raw);
   }
@@ -195,7 +207,7 @@ test('malformed or unsupported stored state throws and never clears the original
 test('storage denial and quota failures are visible and leave the last saved draw unchanged', () => {
   const storage = memoryStorage();
   const state = draw(createRandomRollCallState());
-  saveRandomRollCallState(storage, 'account-a', 'class-a', state);
+  saveRandomRollCallState(storage, '910000000000000000', '910000000000000014', state);
   const failure = new Error('quota');
   assert.throws(
     () =>
@@ -205,14 +217,19 @@ test('storage denial and quota failures are visible and leave the last saved dra
             throw failure;
           },
         },
-        'account-a',
-        'class-a',
+        '910000000000000000',
+        '910000000000000014',
         draw(state),
       ),
     (error: unknown) =>
-      error instanceof Error && /未能保存/.test(error.message) && error.cause === failure,
+      error instanceof Error &&
+      /STORAGE_WRITE_FAILED/.test(error.message) &&
+      error.cause === failure,
   );
-  assert.deepEqual(readRandomRollCallState(storage, 'account-a', 'class-a'), state);
+  assert.deepEqual(
+    readRandomRollCallState(storage, '910000000000000000', '910000000000000014'),
+    state,
+  );
   assert.throws(
     () =>
       readRandomRollCallState(
@@ -221,11 +238,13 @@ test('storage denial and quota failures are visible and leave the last saved dra
             throw failure;
           },
         },
-        'account-a',
-        'class-a',
+        '910000000000000000',
+        '910000000000000014',
       ),
     (error: unknown) =>
-      error instanceof Error && /无法读取/.test(error.message) && error.cause === failure,
+      error instanceof Error &&
+      /STORAGE_READ_FAILED/.test(error.message) &&
+      error.cause === failure,
   );
 });
 
@@ -241,11 +260,11 @@ test('history is neither expired nor silently truncated, even after many draws',
       drawnAt: '2001-01-01T00:00:00.000Z',
     })),
   };
-  saveRandomRollCallState(storage, 'account-a', 'class-a', state);
-  const restored = readRandomRollCallState(storage, 'account-a', 'class-a');
+  saveRandomRollCallState(storage, '910000000000000000', '910000000000000014', state);
+  const restored = readRandomRollCallState(storage, '910000000000000000', '910000000000000014');
   const next = draw(restored);
-  saveRandomRollCallState(storage, 'account-a', 'class-a', next);
-  const final = readRandomRollCallState(storage, 'account-a', 'class-a');
+  saveRandomRollCallState(storage, '910000000000000000', '910000000000000014', next);
+  const final = readRandomRollCallState(storage, '910000000000000000', '910000000000000014');
   assert.equal(final.history.length, 2001);
   assert.deepEqual(final.history[0], state.history[0]);
   assert.deepEqual(final.history.at(-1), { ...roster[0], drawId: 'draw-2000', drawnAt });
@@ -254,13 +273,27 @@ test('history is neither expired nor silently truncated, even after many draws',
 test('an explicit reset can replace damaged content and resets only the targeted class', () => {
   const storage = memoryStorage();
   const state = { ...draw(createRandomRollCallState()), theme: 'apple' as const };
-  saveRandomRollCallState(storage, 'account-a', 'class-b', state);
-  storage.setItem(randomRollCallStorageKey('account-a', 'class-a'), '{broken');
-  saveRandomRollCallState(storage, 'account-a', 'class-a', createRandomRollCallState());
-  assert.deepEqual(readRandomRollCallState(storage, 'account-a', 'class-a').history, []);
-  assert.deepEqual(readRandomRollCallState(storage, 'account-a', 'class-b'), state);
-  saveRandomRollCallState(storage, 'account-a', 'class-b', { ...state, history: [] });
-  assert.deepEqual(readRandomRollCallState(storage, 'account-a', 'class-b'), {
+  saveRandomRollCallState(storage, '910000000000000000', '910000000000000015', state);
+  storage.setItem(randomRollCallStorageKey('910000000000000000', '910000000000000014'), '{broken');
+  saveRandomRollCallState(
+    storage,
+    '910000000000000000',
+    '910000000000000014',
+    createRandomRollCallState(),
+  );
+  assert.deepEqual(
+    readRandomRollCallState(storage, '910000000000000000', '910000000000000014').history,
+    [],
+  );
+  assert.deepEqual(
+    readRandomRollCallState(storage, '910000000000000000', '910000000000000015'),
+    state,
+  );
+  saveRandomRollCallState(storage, '910000000000000000', '910000000000000015', {
+    ...state,
+    history: [],
+  });
+  assert.deepEqual(readRandomRollCallState(storage, '910000000000000000', '910000000000000015'), {
     ...state,
     history: [],
   });
