@@ -1,7 +1,7 @@
 .shortcut-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 18px;
+  gap: var(--section-gap);
 }
 .shortcut-card-link {
   display: block;
@@ -63,7 +63,7 @@
   letter-spacing: 1px;
 }
 .shortcut-card h3 {
-  margin-top: 22px;
+  margin-top: var(--section-gap);
   font-size: 17px;
   font-weight: 600;
 }
@@ -71,7 +71,7 @@
   display: flex;
   align-items: center;
   gap: var(--space-sm);
-  margin-top: 20px;
+  margin-top: var(--space-md);
   font-size: var(--font-size-small);
   color: var(--muted);
 }
@@ -82,14 +82,14 @@
 .workspace-bottom-grid {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 20px;
-  margin-top: var(--space-xl);
+  gap: var(--section-gap);
+  margin-top: var(--section-gap);
 }
 .profile-identity {
   display: flex;
   align-items: center;
   gap: var(--space-md);
-  margin-bottom: var(--space-xl);
+  margin-bottom: var(--section-gap);
 }
 .profile-identity h3 {
   font-size: var(--font-size-body);
@@ -160,16 +160,9 @@
   gap: 22px;
 }
 
-@media (max-width: 1180px) {
-  .shortcut-card .ant-card-body {
-    padding: 20px;
-  }
-}
-
 @media (max-width: 960px) {
   .shortcut-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 14px;
   }
   .workspace-bottom-grid {
     grid-template-columns: 1fr;
@@ -177,31 +170,8 @@
 }
 
 @media (max-width: 720px) {
-  .shortcut-grid {
-    gap: var(--space-md);
-  }
-  .shortcut-card .ant-card-body {
-    padding: 18px;
-  }
   .shortcut-card h3 {
-    margin-top: 18px;
     font-size: var(--font-size-body);
-  }
-  .shortcut-link {
-    margin-top: 14px;
-  }
-  .workspace-bottom-grid {
-    margin-top: 18px;
-    gap: var(--space-lg);
-  }
-  .profile-panel .ant-card-body {
-    padding: 22px;
-  }
-}
-
-@media (max-width: 390px) {
-  .shortcut-card .ant-card-body {
-    padding: var(--space-lg);
   }
 }
 

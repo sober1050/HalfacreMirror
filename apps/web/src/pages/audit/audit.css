@@ -2,14 +2,19 @@
   display: flex;
   flex-wrap: wrap;
   align-items: end;
-  gap: 16px;
-  padding: 20px;
+  gap: var(--section-gap);
+  padding: 0;
+  flex: 1;
 }
 .audit-filters label {
   display: grid;
   gap: 7px;
   min-width: 180px;
   flex: 1;
+}
+.audit-filters .ant-picker {
+  width: 100%;
+  min-width: 0;
 }
 .audit-filters > p {
   flex-basis: 100%;
@@ -29,20 +34,27 @@
 .audit-details pre {
   white-space: pre-wrap;
 }
-@media (max-width: 600px) {
-  .audit-filters label {
-    min-width: 100%;
-  }
-}
 .audit-toolbar .list-toolbar-filters {
   flex: 1;
   flex-wrap: wrap;
 }
-.audit-filters {
-  padding: 0;
-  flex: 1;
-}
 .audit-details section {
   border-top: 1px solid var(--border);
   padding-top: 12px;
+}
+
+@media (max-width: 720px) {
+  .audit-toolbar .list-toolbar-filters {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .audit-filters {
+    width: 100%;
+  }
+  .audit-filters label {
+    min-width: 100%;
+  }
+  .audit-toolbar .list-query-actions {
+    align-self: flex-end;
+  }
 }

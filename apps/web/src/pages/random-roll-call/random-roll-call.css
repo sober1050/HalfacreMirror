@@ -2,14 +2,14 @@
 .random-session {
   display: flex;
   flex-direction: column;
-  gap: 20px;
+  gap: var(--section-gap);
   min-width: 0;
 }
 .random-class-select {
   display: flex;
   align-items: center;
   gap: 14px;
-  padding: 18px 22px;
+  padding: var(--panel-padding);
 }
 .random-class-select > svg {
   color: var(--tint);
@@ -25,8 +25,8 @@
 .random-settings {
   display: flex;
   flex-wrap: wrap;
-  gap: 24px;
-  padding: 0 22px 20px;
+  gap: var(--section-gap);
+  padding: 0 var(--panel-padding) var(--panel-padding);
 }
 .random-field {
   width: 200px;
@@ -90,7 +90,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding: 20px 22px;
+  padding: var(--panel-padding);
   flex-wrap: wrap;
 }
 .random-panel-title {
@@ -222,7 +222,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 16px;
-  padding: 20px 24px;
+  padding: var(--panel-padding);
 }
 .random-draw-controls strong {
   font-size: 15px;
@@ -236,18 +236,18 @@
 }
 .random-end-note,
 .random-fullscreen-note {
-  padding: 0 22px 14px;
+  padding: 0 var(--panel-padding) var(--panel-padding);
   color: var(--muted);
   font-size: 12px;
 }
 .random-welcome {
-  padding: 60px 20px;
+  padding: calc(var(--panel-padding) * 2) var(--panel-padding);
 }
 .random-loading {
   display: flex;
   align-items: center;
   gap: 12px;
-  padding: 40px;
+  padding: calc(var(--panel-padding) * 2);
   justify-content: center;
   font-size: 13px;
 }
@@ -337,10 +337,6 @@
   }
 }
 @media (max-width: 720px) {
-  .random-settings {
-    padding: 0 16px 12px;
-    gap: 16px;
-  }
   .random-field,
   .random-theme-field {
     width: 100%;
@@ -359,7 +355,6 @@
     display: none;
   }
   .random-class-select {
-    padding: 12px;
     gap: 8px;
   }
   .random-class-select > span {
@@ -368,9 +363,6 @@
   .random-class-select .ant-select {
     flex: 1;
     width: auto;
-  }
-  .random-panel-header {
-    padding: 14px 16px;
   }
   .random-panel-title {
     width: 100%;
@@ -397,13 +389,11 @@
     height: 30px;
   }
   .random-panel:is(:fullscreen, .random-expanded) .random-draw-controls {
-    padding: 12px;
     gap: 8px;
   }
   .random-draw-controls {
     flex-direction: column;
     text-align: center;
-    padding: 18px 16px;
   }
   .random-draw-controls > .ant-btn {
     width: 100%;

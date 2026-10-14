@@ -28,6 +28,8 @@
 
 普通 `.surface` 内容层不使用背景模糊；不支持 `backdrop-filter` 时导航与浮层回退为白底。支持 `prefers-reduced-transparency: reduce` 的浏览器中，公共导航、内容表面与弹层使用实体白底并关闭背景模糊；动态偏好仍由入口 token 和公共 CSS 分别处理。
 
+内容页的四边留白、面板内距与区块间隔统一使用壳定义的布局变量，桌面 16px、手机 12px；完整边界见[业务页面与页脚](business-page.md)。页面不再单独增加宽屏边距或限制主栏内容宽度。
+
 添加菜单页时，在共享契约中登记菜单与权限，在 [`menuIcons`](branding.md) 中登记图标，再于 `ApplicationRoutes` 的 `AppShell` 子路由内使用 `ProtectedRoute`。例如当前 `attendance` 路由将 `AttendancePage` 包在 `menuId="attendance"` 的保护层内，并以 `user?.id` 作为页面 key。菜单标题须覆盖三语资源，功能与权限说明维护在模块文档，业务接口继续在服务端校验权限。
 
 `random-roll-call` 路由同样以账户 ID 作为页面 key，挂载 [RandomRollCallPage](../../apps/web/src/pages/random-roll-call/RandomRollCallPage.tsx)。切换账户销毁旧页面、定时器和名册请求；浏览器持久记录另按账户与班级分区，规则见[随机点名](../modules/random-roll-call.md)。

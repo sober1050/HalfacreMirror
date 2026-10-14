@@ -97,7 +97,7 @@
     "roles": "Roles",
     "notAssigned": "Not assigned",
     "status": "Status",
-    "createdOn": "Created on",
+    "createdOn": "Created at",
     "actions": "Actions",
     "edit": "Edit",
     "resetPassword": "Reset password",

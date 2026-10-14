@@ -151,6 +151,7 @@ async function expectPageFits(page: Page) {
 
 for (const viewport of [
   { width: 1440, height: 1000 },
+  { width: 2560, height: 1440 },
   { width: 390, height: 844 },
 ]) {
   test.describe(`${viewport.width}px 公共界面`, () => {
@@ -237,11 +238,22 @@ for (const viewport of [
           name: 'authorization',
           ready: () => page.getByRole('heading', { name: '班主任', exact: true }),
         },
+        {
+          path: '/audit',
+          name: 'audit',
+          ready: () => page.getByRole('table', { name: '审计日志', exact: true }),
+        },
       ];
       for (const route of routes) {
         await page.goto(route.path);
         await expect(route.ready()).toBeVisible();
         await expect(page.locator('[aria-busy="true"]')).toHaveCount(0);
+        if (route.name === 'accounts') {
+          await expect(page.getByRole('table')).toContainText('2026:10:01 08:00:00');
+        }
+        if (route.name === 'attendance') {
+          await expect(page.getByRole('table')).toContainText('2026:10:13 08:30:00');
+        }
         await expectPageFits(page);
         await page.screenshot({ path: testInfo.outputPath(`${route.name}.png`) });
       }

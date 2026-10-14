@@ -12,7 +12,7 @@
 
 ### 职责、入口与数据归属
 
-[AttendancePage](../../apps/web/src/pages/attendance/AttendancePage.tsx) 管理班级选择、开始请求和历史列表；[AttendanceSession](../../apps/web/src/pages/attendance/components/AttendanceSession.tsx) 管理本次点名、快捷键、原因编辑与完成操作。时间使用[公共 formatter](../components/date-time.md)按当前语言和浏览器时区展示，不改变数据库时间。
+[AttendancePage](../../apps/web/src/pages/attendance/AttendancePage.tsx) 管理班级选择、开始请求和历史列表；[AttendanceSession](../../apps/web/src/pages/attendance/components/AttendanceSession.tsx) 管理本次点名、快捷键、原因编辑与完成操作。时间使用[公共 formatter](../components/date-time.md)按浏览器时区展示，所有语言使用同一格式且不显示时区标签，不改变数据库时间。
 
 服务端路由位于 [路由入口](../../apps/api/src/modules/attendance/module.ts)，事务内业务操作位于 [点名仓储](../../apps/api/src/modules/attendance/repositories/repository.ts)，共享接口位于 [contracts](../../packages/contracts/src/index.ts)。`attendance_sessions.owner_id` 独立持有当前账户归属；删除原班级后仍能查询历史。管理员没有跨账户特例。
 

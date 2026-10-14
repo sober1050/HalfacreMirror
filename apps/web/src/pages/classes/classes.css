@@ -2,12 +2,12 @@
   display: grid;
   grid-template-columns: 260px minmax(0, 1fr);
   align-items: start;
-  gap: 24px;
+  gap: var(--section-gap);
 }
 
 .class-picker {
   min-width: 0;
-  padding: 20px 14px;
+  padding: var(--panel-padding);
 }
 
 .class-picker-heading,
@@ -19,7 +19,7 @@
 }
 
 .class-picker-heading {
-  padding: 0 4px 16px;
+  padding: 0 0 var(--section-gap);
 }
 
 .class-picker-heading h2,
@@ -59,7 +59,7 @@
   display: flex;
   flex-direction: column;
   gap: 8px;
-  margin-top: 18px;
+  margin-top: var(--section-gap);
 }
 
 .class-choice.ant-btn {
@@ -123,8 +123,8 @@
 
 .class-detail-heading {
   flex-wrap: wrap;
-  margin-bottom: 16px;
-  padding: 22px 24px;
+  margin-bottom: var(--section-gap);
+  padding: var(--panel-padding);
 }
 
 .class-detail-heading > div:first-child {
@@ -162,7 +162,7 @@
   align-items: center;
   justify-content: center;
   min-height: 340px;
-  padding: 32px;
+  padding: var(--panel-padding);
   text-align: center;
   color: var(--muted);
 }
@@ -273,7 +273,6 @@
 @media (max-width: 1100px) {
   .classes-layout {
     grid-template-columns: 210px minmax(0, 1fr);
-    gap: 14px;
   }
 }
 
@@ -285,9 +284,5 @@
   .class-picker-list {
     max-height: 240px;
     overflow-y: auto;
-  }
-
-  .class-detail-heading {
-    padding: 16px;
   }
 }

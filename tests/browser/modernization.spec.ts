@@ -201,11 +201,15 @@ test('random history and selected class survive a language change and use precis
   await expect(page.getByRole('table', { name: 'Random roll call history' })).toContainText(
     student.name,
   );
+  const timestamp = page.getByRole('table').getByText(/^\d{4}:\d{2}:\d{2} \d{2}:\d{2}:\d{2}$/);
+  await expect(timestamp).toHaveCount(1);
+  const displayedTime = await timestamp.innerText();
   const before = await page.evaluate(() =>
     Object.entries(localStorage).filter(([key]) => key.startsWith('halfacre:random-roll-call:v2:')),
   );
   await language(page, '日本語');
   await expect(page.getByRole('table', { name: 'ランダム指名履歴' })).toContainText(student.name);
+  await expect(timestamp).toHaveText(displayedTime);
   expect(new URL(page.url()).searchParams.get('class')).toBe(classId);
   expect(
     await page.evaluate(() =>
@@ -225,6 +229,8 @@ test('audit details translate system fields and statuses while retaining user co
   await page.addInitScript(() => localStorage.setItem('halfacre:preferences:language', 'en-US'));
   await page.goto('/audit');
   await expect(page.getByRole('table', { name: 'Audit log' })).toContainText('Account updated');
+  await expect(page.getByRole('table')).toContainText('2026:10:14 08:00:00');
+  await expect(page.getByRole('columnheader', { name: 'Occurred at', exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'View details', exact: true }).click();
   const dialog = page.getByRole('dialog');
   await expect(dialog).toContainText('Before');
@@ -236,6 +242,7 @@ test('audit details translate system fields and statuses while retaining user co
   await page.keyboard.press('Escape');
   await expect(dialog).not.toBeVisible();
   await language(page, '日本語');
+  await expect(page.getByRole('table')).toContainText('2026:10:14 08:00:00');
   await page.getByRole('button', { name: '詳細を表示', exact: true }).click();
   await expect(dialog).toContainText('変更前');
   await expect(dialog).toContainText('無効');

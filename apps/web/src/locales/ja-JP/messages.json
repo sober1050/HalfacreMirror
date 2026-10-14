@@ -97,7 +97,7 @@
     "roles": "ロール",
     "notAssigned": "未割り当て",
     "status": "状態",
-    "createdOn": "作成日",
+    "createdOn": "作成日時",
     "actions": "操作",
     "edit": "編集",
     "resetPassword": "パスワードをリセット",

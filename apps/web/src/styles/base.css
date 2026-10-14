@@ -222,7 +222,7 @@ a:focus-visible,
   align-items: center;
   justify-content: space-between;
   gap: var(--space-md);
-  margin-bottom: 20px;
+  margin-bottom: var(--section-gap);
 }
 .section-heading h2 {
   font-size: 26px;
@@ -234,7 +234,7 @@ a:focus-visible,
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  margin-bottom: 22px;
+  margin-bottom: var(--section-gap);
 }
 .panel-heading h2 {
   font-size: var(--font-size-body);
@@ -308,11 +308,11 @@ a:focus-visible,
   overflow: hidden;
 }
 .table-alert {
-  padding: 0 20px 20px;
+  padding: 0 var(--panel-padding) var(--panel-padding);
 }
 .table-scroll {
   width: 100%;
-  padding: 0 20px;
+  padding: 0 var(--panel-padding);
 }
 .table-loading {
   display: flex;
@@ -329,7 +329,7 @@ a:focus-visible,
   align-items: center;
   flex-wrap: wrap;
   gap: 14px;
-  padding: 20px;
+  padding: var(--panel-padding);
   color: var(--muted);
   font-size: var(--font-size-small);
 }
@@ -398,14 +398,14 @@ a:focus-visible,
   gap: var(--space-md);
 }
 .role-picker {
-  padding: 20px 14px;
+  padding: var(--panel-padding);
   min-height: 470px;
 }
 .role-picker-heading {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 0 6px 20px;
+  padding: 0 0 var(--section-gap);
 }
 .role-picker-heading h2 {
   font-size: var(--font-size-body);
@@ -422,7 +422,7 @@ a:focus-visible,
   display: flex;
   flex-direction: column;
   gap: var(--space-sm);
-  margin-top: 18px;
+  margin-top: var(--section-gap);
 }
 .role-choice-icon {
   display: inline-flex;

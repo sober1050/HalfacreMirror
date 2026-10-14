@@ -3,7 +3,7 @@
   align-items: center;
   justify-content: center;
   gap: var(--space-md);
-  padding: var(--space-xl);
+  padding: var(--panel-padding);
   color: var(--muted);
   font-size: var(--font-size-small);
 }
@@ -21,7 +21,7 @@
 .authorization-layout {
   display: grid;
   grid-template-columns: 260px minmax(0, 1fr);
-  gap: 20px;
+  gap: var(--section-gap);
   align-items: start;
 }
 .authorization-panel {
@@ -32,7 +32,7 @@
   display: flex;
   justify-content: space-between;
   gap: 15px;
-  padding: 25px;
+  padding: var(--panel-padding);
   border-bottom: 1px solid var(--border);
 }
 .authorization-role-title {
@@ -51,14 +51,14 @@
   line-height: 1.7;
 }
 .authorization-notice {
-  margin: 20px 25px 0;
+  margin: var(--section-gap) var(--panel-padding) 0;
 }
 .authorization-selection-bar {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  padding: 22px 25px 0;
-  gap: var(--space-lg);
+  padding: var(--panel-padding) var(--panel-padding) 0;
+  gap: var(--section-gap);
 }
 .authorization-selection-bar > span {
   color: var(--muted);
@@ -66,10 +66,10 @@
   white-space: nowrap;
 }
 .menu-groups {
-  padding: 3px 25px 25px;
+  padding: 0 var(--panel-padding) var(--panel-padding);
 }
 .menu-group {
-  margin-top: 23px;
+  margin-top: var(--section-gap);
 }
 .menu-group h3 {
   margin-bottom: var(--space-md);
@@ -84,7 +84,7 @@
   gap: 10px;
 }
 .menu-option {
-  padding: var(--space-lg);
+  padding: var(--panel-padding);
   border: 1px solid var(--border);
   border-radius: 11px;
   background: rgba(255, 255, 255, 0.5);
@@ -128,8 +128,7 @@
   justify-content: space-between;
   align-items: center;
   gap: 10px;
-  min-height: 72px;
-  padding: 18px 25px;
+  padding: var(--panel-padding);
   border-top: 1px solid var(--border);
   background: rgba(255, 255, 255, 0.3);
 }
@@ -141,7 +140,7 @@
   font-size: var(--font-size-small);
 }
 .authorization-panel > .empty-state {
-  padding: 100px 25px;
+  padding: calc(var(--panel-padding) * 2) var(--panel-padding);
 }
 
 .menu-option .ant-checkbox-wrapper {
@@ -157,7 +156,6 @@
 @media (max-width: 1180px) {
   .authorization-layout {
     grid-template-columns: 230px minmax(0, 1fr);
-    gap: var(--space-lg);
   }
 }
 
@@ -168,20 +166,6 @@
 }
 
 @media (max-width: 720px) {
-  .authorization-header,
-  .authorization-footer {
-    padding: 20px;
-  }
-  .authorization-selection-bar {
-    padding: 20px 20px 0;
-    gap: 10px;
-  }
-  .authorization-notice {
-    margin: 20px 20px 0;
-  }
-  .menu-groups {
-    padding-inline: 20px;
-  }
   .authorization-header > .ant-btn {
     flex-shrink: 0;
   }

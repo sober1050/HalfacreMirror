@@ -47,7 +47,7 @@
 | `POST /api/accounts/:id/reset-password` | `accounts.manage`，另检查目标            | `{ password }`                                 | `200 { ok: true }`                 |
 | `GET /api/roles`                        | `roles.read` **或** `accounts.manage`    | 可选 `search`                                  | `200 Role[]`，供账户角色选择器消费 |
 
-`Account` 包含 `id, username, displayName, status, roleIds, roles, createdAt`；`roles` 包含稳定的 `id/code/name/builtIn`；`createdAt` 为 UTC ISO 字符串，由公共 formatter 按当前语言与客户端时区展示。返回不包含 `passwordHash`。`Role` 结构见 [角色管理](roles-authorization.md#角色管理)。
+`Account` 包含 `id, username, displayName, status, roleIds, roles, createdAt`；`roles` 包含稳定的 `id/code/name/builtIn`；`createdAt` 为 UTC ISO 字符串，由[公共 formatter](../components/date-time.md)按客户端时区展示完整创建时间，所有语言使用同一格式且不显示时区标签。返回不包含 `passwordHash`。`Role` 结构见 [角色管理](roles-authorization.md#角色管理)。
 
 ### 输入与查询语义
 

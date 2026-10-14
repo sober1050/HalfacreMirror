@@ -37,7 +37,7 @@ const pageSize = 10;
 
 export function AccountsPage() {
   useTranslation();
-  const { date } = useFormatters();
+  const { dateTime } = useFormatters();
   const { message } = App.useApp();
   const active = useRef(false);
   const submitting = useRef(false);
@@ -303,7 +303,9 @@ export function AccountsPage() {
           {
             title: t('accounts:createdOn'),
             key: 'createdAt',
-            render: (_, account) => date(account.createdAt),
+            render: (_, account) => (
+              <time dateTime={account.createdAt}>{dateTime(account.createdAt)}</time>
+            ),
           },
           {
             title: t('accounts:actions'),

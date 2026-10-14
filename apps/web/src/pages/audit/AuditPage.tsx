@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
-import { Button, Input, Select, type InputRef } from 'antd';
+import { Button, DatePicker, Input, Select, type GetRef } from 'antd';
+import dayjs, { type Dayjs } from 'dayjs';
+import customParseFormat from 'dayjs/plugin/customParseFormat';
 import { useTranslation } from 'react-i18next';
 import {
   auditActions,
@@ -15,13 +17,21 @@ import { AppModal } from '../../components';
 import { useFormatters } from '../../hooks/useFormatters';
 import './audit.css';
 
-const emptyFilters = { actorId: '', action: '', targetId: '', from: '', to: '' };
+const emptyFilters: {
+  actorId: string;
+  action: string;
+  targetId: string;
+  from: Dayjs | null;
+  to: Dayjs | null;
+} = { actorId: '', action: '', targetId: '', from: null, to: null };
+const dateTimeFormat = 'YYYY:MM:DD HH:mm:ss';
+dayjs.extend(customParseFormat);
 /** Audit filters are drafts; page navigation reuses the last submitted query. */
 export function AuditPage() {
   const { t } = useTranslation('audit');
-  const { dateTime, timeZone } = useFormatters();
+  const { dateTime } = useFormatters();
   const [draft, setDraft] = useState(emptyFilters);
-  const dateInputs = useRef<Partial<Record<'from' | 'to', InputRef | null>>>({});
+  const dateInputs = useRef<Partial<Record<'from' | 'to', GetRef<typeof DatePicker> | null>>>({});
   const [dateKey, setDateKey] = useState(0);
   const [query, setQuery] = useState<ListAuditEventsQuery>({ page: 1, pageSize: 20 });
   const [revision, setRevision] = useState(0);
@@ -51,27 +61,26 @@ export function AuditPage() {
     return () => controller.abort();
   }, [query, revision]);
   function search() {
-    const invalidDate = (['from', 'to'] as const).find(
-      (field) => dateInputs.current[field]?.input?.validity.badInput,
-    );
-    if (invalidDate) {
-      setError({
-        code: 'VALIDATION_FAILED',
-        issues: [{ path: [invalidDate], code: 'INVALID_FORMAT' }],
-      });
-      return;
+    const dates: Partial<Record<'from' | 'to', string>> = {};
+    for (const field of ['from', 'to'] as const) {
+      // Read the visible draft too: the picker only emits onChange for valid dates.
+      const text = dateInputs.current[field]?.nativeElement.querySelector('input')?.value ?? '';
+      if (!text) continue;
+      const date = dayjs(text, dateTimeFormat, true);
+      if (!date.isValid()) {
+        setError({
+          code: 'VALIDATION_FAILED',
+          issues: [{ path: [field], code: 'INVALID_FORMAT' }],
+        });
+        return;
+      }
+      dates[field] = date.toISOString();
     }
-    const localInstant = (value: string) => {
-      if (!value) return undefined;
-      const date = new Date(value);
-      return Number.isFinite(date.getTime()) ? date.toISOString() : value;
-    };
     const parsed = listAuditEventsQuerySchema.safeParse({
       actorId: draft.actorId.trim() || undefined,
       targetId: draft.targetId.trim() || undefined,
       action: draft.action || undefined,
-      from: localInstant(draft.from),
-      to: localInstant(draft.to),
+      ...dates,
       page: 1,
       pageSize: 20,
     });
@@ -130,14 +139,21 @@ export function AuditPage() {
                 {(['from', 'to'] as const).map((field) => (
                   <label key={field}>
                     <span>{t(field)}</span>
-                    <Input
+                    <DatePicker
                       key={dateKey}
                       ref={(input) => {
                         dateInputs.current[field] = input;
                       }}
-                      type="datetime-local"
+                      aria-label={t(field)}
+                      placeholder={t(field)}
+                      format={dateTimeFormat}
+                      showTime
+                      needConfirm={false}
+                      preserveInvalidOnBlur
+                      previewValue={false}
+                      popupAlign={{ offset: [0, 0], overflow: { shiftX: true, shiftY: true } }}
                       value={draft[field]}
-                      onChange={(event) => setDraft({ ...draft, [field]: event.target.value })}
+                      onChange={(date) => setDraft((current) => ({ ...current, [field]: date }))}
                     />
                   </label>
                 ))}
@@ -159,7 +175,7 @@ export function AuditPage() {
         }
         columns={[
           {
-            title: `${t('occurredAt')} (${timeZone})`,
+            title: t('occurredAt'),
             key: 'occurredAt',
             render: (_, event) => (
               <time dateTime={event.occurredAt}>{dateTime(event.occurredAt)}</time>

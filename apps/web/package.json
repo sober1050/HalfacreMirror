@@ -13,6 +13,7 @@
   "dependencies": {
     "@halfacre/contracts": "workspace:*",
     "antd": "6.6.6",
+    "dayjs": "1.11.23",
     "i18next": "26.4.4",
     "lucide-react": "1.49.0",
     "react": "^19.2.0",

@@ -74,17 +74,21 @@ test('the real import and random draw messages use English singular and plural f
     'Each draw includes 2 students',
   );
 });
-test('formatter keeps the instant, locale and IANA time zone independent including DST and midnight', () => {
+test('formatter uses fixed local timestamps without time-zone labels, including DST and midnight', () => {
   const instant = '2026-10-14T00:00:00.000Z';
-  assert.match(formatDateTime(instant, 'en-US', 'UTC'), /00:00:00/);
-  assert.match(formatDateTime(instant, 'en-US', 'Asia/Shanghai'), /08:00:00/);
-  assert.match(formatDateTime(instant, 'ja-JP', 'Asia/Tokyo'), /09:00:00/);
-  assert.match(formatDateTime(instant, 'en-US', 'America/New_York'), /10\/13\/2026/);
-  assert.match(formatDateTime('2026-03-08T06:59:00Z', 'en-US', 'America/New_York'), /01:59:00/);
-  assert.match(formatDateTime('2026-03-08T07:00:00Z', 'en-US', 'America/New_York'), /03:00:00/);
-  assert.match(formatDateTime(instant, 'en-US', 'invalid'), /00:00:00/);
-  assert.equal(formatDateTime(null, 'en-US'), '—');
-  assert.equal(formatDateTime('invalid', 'en-US'), '—');
+  assert.equal(formatDateTime(instant, 'UTC'), '2026:10:14 00:00:00');
+  assert.equal(formatDateTime(instant, 'Asia/Shanghai'), '2026:10:14 08:00:00');
+  assert.equal(formatDateTime(instant, 'Asia/Tokyo'), '2026:10:14 09:00:00');
+  assert.equal(formatDateTime(instant, 'America/New_York'), '2026:10:13 20:00:00');
+  assert.equal(formatDateTime(instant, 'Asia/Kathmandu'), '2026:10:14 05:45:00');
+  assert.equal(formatDateTime('2026-03-08T06:59:59Z', 'America/New_York'), '2026:03:08 01:59:59');
+  assert.equal(formatDateTime('2026-03-08T07:00:00Z', 'America/New_York'), '2026:03:08 03:00:00');
+  assert.equal(formatDateTime('2026-12-31T16:00:00Z', 'Asia/Shanghai'), '2027:01:01 00:00:00');
+  assert.equal(formatDateTime(instant, 'invalid'), '2026:10:14 00:00:00');
+  assert.equal(formatDateTime(null), '—');
+  assert.equal(formatDateTime(undefined), '—');
+  assert.equal(formatDateTime(''), '—');
+  assert.equal(formatDateTime('invalid'), '—');
 });
 test('error objects are translated at rendering time, with unknown codes and fields kept safe', async () => {
   const error = {

@@ -97,7 +97,7 @@
     "roles": "角色",
     "notAssigned": "暂未分配",
     "status": "状态",
-    "createdOn": "创建日期",
+    "createdOn": "创建时间",
     "actions": "操作",
     "edit": "编辑",
     "resetPassword": "重置密码",

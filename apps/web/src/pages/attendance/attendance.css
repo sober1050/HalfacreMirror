@@ -1,7 +1,7 @@
 .attendance-detail {
   display: flex;
   flex-direction: column;
-  gap: 20px;
+  gap: var(--section-gap);
 }
 
 .attendance-all-records.ant-btn {
@@ -9,11 +9,11 @@
   justify-content: flex-start;
 }
 .attendance-start {
-  padding: 24px;
+  padding: var(--panel-padding);
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 16px;
+  gap: var(--section-gap);
 }
 .attendance-start-icon {
   display: grid;
@@ -52,7 +52,7 @@
   gap: 12px;
 }
 .attendance-summary {
-  padding: 22px 24px;
+  padding: var(--panel-padding);
 }
 .attendance-summary-heading > span {
   font-size: 12px;
@@ -70,7 +70,7 @@
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 12px;
-  margin-top: 22px;
+  margin-top: var(--section-gap);
 }
 .attendance-counts > span {
   display: flex;
@@ -78,7 +78,7 @@
   gap: 10px;
   font-size: 12px;
   color: var(--muted);
-  padding: 16px;
+  padding: var(--panel-padding);
   border: 1px solid var(--border);
   border-radius: 16px;
   background: #fff;
@@ -105,7 +105,7 @@
   color: var(--danger);
 }
 .attendance-rollcall {
-  padding: 22px 24px 0;
+  padding: var(--panel-padding) var(--panel-padding) 0;
   outline: none;
 }
 .attendance-rollcall:focus-visible {
@@ -137,7 +137,7 @@
 }
 .attendance-mark-actions {
   display: flex;
-  margin-bottom: 20px;
+  margin-bottom: var(--section-gap);
   justify-content: center;
   gap: 14px;
 }
@@ -180,7 +180,7 @@
   font-size: 11px;
   color: var(--muted);
   line-height: 1.8;
-  margin: 16px 0 21px;
+  margin: var(--section-gap) 0;
   min-height: 20px;
 }
 .attendance-complete {
@@ -189,7 +189,7 @@
   gap: 12px;
   justify-content: flex-end;
   align-items: center;
-  padding: 16px 0;
+  padding: var(--panel-padding) 0;
   border-top: 1px solid var(--border);
 }
 .attendance-all-marked {
@@ -225,10 +225,6 @@
 }
 
 @media (max-width: 720px) {
-  .attendance-start,
-  .attendance-summary {
-    padding: 18px;
-  }
   .attendance-start-icon {
     padding: 10px;
   }
@@ -238,14 +234,8 @@
   .attendance-start > .ant-btn {
     width: 100%;
   }
-  .attendance-counts > span {
-    padding: 12px 10px;
-  }
   .attendance-counts strong {
     font-size: 23px;
-  }
-  .attendance-rollcall {
-    padding: 18px 16px 0;
   }
   .attendance-mark-actions {
     gap: 10px;

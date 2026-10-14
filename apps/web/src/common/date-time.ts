@@ -7,9 +7,7 @@ export function clientTimeZone(): string {
 }
 export function formatDateTime(
   value: string | null | undefined,
-  locale: string,
   timeZone = clientTimeZone(),
-  dateOnly = false,
 ): string {
   if (!value) return '—';
   const date = new Date(value);
@@ -18,20 +16,20 @@ export function formatDateTime(
     year: 'numeric',
     month: '2-digit',
     day: '2-digit',
-    ...(!dateOnly
-      ? {
-          hour: '2-digit',
-          minute: '2-digit',
-          second: '2-digit',
-          hourCycle: 'h23' as const,
-          timeZoneName: 'short' as const,
-        }
-      : {}),
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+    hourCycle: 'h23',
     timeZone,
   };
+  let formatter: Intl.DateTimeFormat;
   try {
-    return new Intl.DateTimeFormat(locale, options).format(date);
+    formatter = new Intl.DateTimeFormat('en-GB', options);
   } catch {
-    return new Intl.DateTimeFormat(locale, { ...options, timeZone: 'UTC' }).format(date);
+    formatter = new Intl.DateTimeFormat('en-GB', { ...options, timeZone: 'UTC' });
   }
+  const parts = Object.fromEntries(
+    formatter.formatToParts(date).map(({ type, value }) => [type, value]),
+  );
+  return `${parts.year.padStart(4, '0')}:${parts.month}:${parts.day} ${parts.hour}:${parts.minute}:${parts.second}`;
 }

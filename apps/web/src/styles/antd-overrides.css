@@ -21,6 +21,10 @@
   border-color: var(--border);
 }
 
+.business-page .ant-card-body {
+  padding: var(--panel-padding);
+}
+
 .ant-btn {
   display: inline-flex;
   align-items: center;
@@ -60,6 +64,13 @@
 }
 
 .ant-select-dropdown {
+  backdrop-filter: var(--glass-blur);
+  -webkit-backdrop-filter: var(--glass-blur);
+}
+
+.ant-picker-dropdown .ant-picker-panel-container {
+  border: 1px solid var(--glass-border);
+  box-shadow: var(--shadow-glass);
   backdrop-filter: var(--glass-blur);
   -webkit-backdrop-filter: var(--glass-blur);
 }
@@ -220,18 +231,9 @@
   .section-heading h2 {
     font-size: 17px;
   }
-  .table-scroll {
-    padding-inline: var(--space-lg);
-  }
-  .table-pagination {
-    padding: var(--space-lg);
-  }
 }
 
 @media (max-width: 390px) {
-  .business-page {
-    padding-inline: var(--space-md);
-  }
   .role-choice.ant-btn {
     width: 100%;
   }
@@ -247,6 +249,7 @@
   .navigation-drawer.ant-drawer-section,
   .ant-dropdown .ant-dropdown-menu,
   .ant-select-dropdown,
+  .ant-picker-dropdown .ant-picker-panel-container,
   .ant-modal .ant-modal-container {
     background: #fff;
   }
@@ -263,6 +266,7 @@
   .navigation-drawer.ant-drawer-section,
   .ant-dropdown .ant-dropdown-menu,
   .ant-select-dropdown,
+  .ant-picker-dropdown .ant-picker-panel-container,
   .ant-modal .ant-modal-container {
     background: #fff;
     backdrop-filter: none;
@@ -348,9 +352,27 @@
 }
 
 @media (max-width: 720px) {
+  .ant-picker-dropdown .ant-picker-panel-container {
+    max-width: calc(100vw - 24px);
+    max-height: calc(100dvh - 24px);
+    overflow: auto;
+  }
+  .ant-picker-dropdown .ant-picker-datetime-panel {
+    flex-direction: column;
+  }
+  .ant-picker-dropdown .ant-picker-date-panel {
+    max-width: calc(100vw - 24px);
+  }
+  .ant-picker-dropdown .ant-picker-datetime-panel .ant-picker-time-panel {
+    border-inline-start: 0;
+    border-top: 1px solid var(--border);
+  }
+  .ant-picker-dropdown .ant-picker-time-panel .ant-picker-content {
+    height: 120px;
+  }
   .app-layout {
     --topbar-height: 60px;
-    padding: 10px var(--space-sm) 0;
+    padding: var(--space-sm);
     gap: 0;
     grid-template-columns: minmax(0, 1fr);
   }
@@ -375,19 +397,10 @@
     height: 40px;
     margin-left: -5px;
   }
-  .business-page {
-    padding: var(--space-xl) 6px 0;
-  }
-  .list-toolbar {
-    padding: var(--space-lg);
-  }
   .list-search {
     max-width: none;
   }
   .list-toolbar-actions {
     gap: 6px;
-  }
-  .page-footer {
-    margin-top: 20px;
   }
 }

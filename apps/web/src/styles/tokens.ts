@@ -108,7 +108,7 @@ export const theme: ThemeConfig = {
     Table: {
       headerBg: '#f4f7fb',
       rowHoverBg: '#f2f7ff',
-      cellPaddingBlock: 15,
+      cellPaddingBlock: designTokens.spacing.md,
     },
     Card: { paddingLG: designTokens.spacing.xl, borderRadiusLG: designTokens.radius.card },
     Modal: { borderRadiusLG: designTokens.radius.modal },

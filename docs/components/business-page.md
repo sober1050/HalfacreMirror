@@ -16,6 +16,16 @@
 
 黑白主调、浅色内容面板、蓝青环境背景与玻璃导航由公共样式统一维护；页面只增加业务所需布局。布局由 [`layout.css`](../../apps/web/src/layouts/AppLayout/layout.css) 和 [`base.css`](../../apps/web/src/styles/base.css) 共同提供。`BusinessPage` 使用 `useLocation`，必须位于 Router 内；另外两个组件不依赖会话或 Router。
 
+`.app-layout` 定义统一的内容密度变量，业务页继承使用：
+
+| 变量              | 用途                                       | 桌面（>720px） | 手机（≤720px） |
+| ----------------- | ------------------------------------------ | -------------- | -------------- |
+| `--page-padding`  | 业务容器四边留白                           | 16px           | 12px           |
+| `--panel-padding` | 工具栏、表格左右、分页、卡片及业务面板内距 | 16px           | 12px           |
+| `--section-gap`   | 页面分栏、上下业务区块与页脚间隔           | 16px           | 12px           |
+
+内容区铺满主栏可用宽度，不设置 1600px 上限或宽屏额外内距；外层框架留白为桌面 12px、手机 8px。页脚沿用区块间隔，顶内距为 12px，底部由页面四边留白负责。表格单元格上下内距为 12px。基础 `--space-*` token、按钮和输入高度保留，登录页与课堂舞台自身的展示尺寸独立维护。
+
 ## 使用示例
 
 以下为壳内布局的概念示例，未经独立执行。假定组件位于 `apps/web/src/layouts/AppLayout/`，且上层已有 Router；实际完整壳见 [`AppShell.tsx`](../../apps/web/src/layouts/AppLayout/AppShell.tsx)。
@@ -65,6 +75,8 @@ export function ShellLayoutExample() {
 ## 验证方式
 
 [`workspace.spec.ts`](../../tests/browser/workspace.spec.ts) 中“只滚动业务区域，顶栏与两处版权位置稳定”验证公共布局，覆盖桌面与移动视口；不是三个组件各自的独立单测。
+
+[`ui.spec.ts`](../../tests/browser/ui.spec.ts) 通过模拟 API 检查所有业务入口在 1440px 桌面、2560px 宽屏和 390px 手机上横向溢出、导航和表单，并保存截图供实际观察；不连接业务数据库。宽屏还应观察内容是否铺满主栏，不能只检查测试退出码。
 
 按受影响的消费者执行以下命令；浏览器用例验证实际消费流程，不是各组件的独立单元测试。
 
