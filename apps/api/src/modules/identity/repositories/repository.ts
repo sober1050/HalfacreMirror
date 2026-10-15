@@ -1,15 +1,30 @@
 import type { IdGenerator } from '../../../platform/identifiers/index.js';
-import { and, asc, eq, gt, inArray, sql } from 'drizzle-orm';
+import {
+  and,
+  asc,
+  count,
+  desc,
+  eq,
+  getTableColumns,
+  gt,
+  inArray,
+  sql,
+  type SQLWrapper,
+} from 'drizzle-orm';
 import {
   MENU_DEFINITIONS,
   menuIds,
+  parseSort,
   type Account,
+  type ListAccountsPageQuery,
   type ListAccountsQuery,
+  type ListRolesPageQuery,
   type ListRolesQuery,
   type MenuId,
   type Role,
   type SessionUser,
   type RoleSummary,
+  type PageResult,
 } from '@halfacre/contracts';
 import type { Connection } from '../../../platform/database/client.js';
 import { accounts, accountRoles, roleMenus, roles, sessions } from '../models/schema.js';
@@ -26,33 +41,31 @@ function literalSearchPattern(search: string): string {
   return `%${search.replace(/[!%_]/g, '!$&')}%`;
 }
 
-export async function listRoles(
+function roleFilters(query: ListRolesQuery, ids?: string[]) {
+  return and(
+    ids ? inArray(roles.id, ids) : undefined,
+    query.search
+      ? sql`concat_ws(' ', ${roles.name}, ${roles.code}, ${roles.description}) ILIKE ${literalSearchPattern(query.search)} ESCAPE '!'`
+      : undefined,
+  );
+}
+
+// Preserve the outer reference when Drizzle qualifies scalar SELECT expressions.
+const roleAccountCount =
+  sql<number>`(select count(*) from ${accountRoles} where ${accountRoles.roleId} = ${sql.identifier('roles')}.${sql.identifier('id')})`.mapWith(
+    Number,
+  );
+
+async function hydrateRoles(
   connection: Connection,
-  query: ListRolesQuery = {},
-  ids?: string[],
+  rows: (typeof roles.$inferSelect & { accountCount: number })[],
 ): Promise<Role[]> {
-  const rows = await connection
-    .select()
-    .from(roles)
-    .where(
-      and(
-        ids ? inArray(roles.id, ids) : undefined,
-        query.search
-          ? sql`concat_ws(' ', ${roles.name}, ${roles.code}, ${roles.description}) ILIKE ${literalSearchPattern(query.search)} ESCAPE '!'`
-          : undefined,
-      ),
-    )
-    .orderBy(asc(roles.code));
   const selectedIds = rows.map((row) => row.id);
   if (!selectedIds.length) return [];
   const menus = await connection
     .select()
     .from(roleMenus)
     .where(inArray(roleMenus.roleId, selectedIds));
-  const links = await connection
-    .select()
-    .from(accountRoles)
-    .where(inArray(accountRoles.roleId, selectedIds));
   return rows.map((row) => ({
     ...row,
     menuIds:
@@ -63,37 +76,75 @@ export async function listRoles(
               id === 'workspace' ||
               menus.some((menu) => menu.roleId === row.id && menu.menuId === id),
           ),
-    accountCount: links.filter((link) => link.roleId === row.id).length,
   }));
+}
+
+export async function listRoles(
+  connection: Connection,
+  query: ListRolesQuery = {},
+  ids?: string[],
+): Promise<Role[]> {
+  const rows = await connection
+    .select({ ...getTableColumns(roles), accountCount: roleAccountCount })
+    .from(roles)
+    .where(roleFilters(query, ids))
+    .orderBy(asc(roles.code), asc(roles.id));
+  return hydrateRoles(connection, rows);
+}
+
+export async function listRolesPage(
+  connection: Connection,
+  query: ListRolesPageQuery,
+): Promise<PageResult<Role>> {
+  const where = roleFilters(query);
+  const [result] = await connection.select({ total: count() }).from(roles).where(where);
+  const total = result?.total ?? 0;
+  const page = Math.min(query.page, Math.max(1, Math.ceil(total / query.pageSize)));
+  const fields: Record<string, SQLWrapper> = {
+    role: roles.name,
+    description: sql`case when ${roles.builtIn} then '' else ${roles.description} end`,
+    accounts: roleAccountCount,
+  };
+  const sorts = parseSort(query.sort);
+  const order = sorts.length
+    ? sorts.map(({ field, direction }) => (direction === 'asc' ? asc : desc)(fields[field]!))
+    : [asc(roles.code)];
+  const rows = await connection
+    .select({ ...getTableColumns(roles), accountCount: roleAccountCount })
+    .from(roles)
+    .where(where)
+    .orderBy(...order, asc(roles.id))
+    .limit(query.pageSize)
+    .offset((page - 1) * query.pageSize);
+  return { items: await hydrateRoles(connection, rows), total, page, pageSize: query.pageSize };
 }
 export async function findRole(connection: Connection, id: string): Promise<Role> {
   return (await listRoles(connection, {}, [id]))[0] ?? notFound('role');
 }
 
-export async function listAccounts(
+function accountFilters(query: ListAccountsQuery, id?: string) {
+  return and(
+    id ? eq(accounts.id, id) : undefined,
+    query.search
+      ? sql`concat_ws(' ', ${accounts.username}, ${accounts.displayName}) ILIKE ${literalSearchPattern(query.search)} ESCAPE '!'`
+      : undefined,
+    query.status ? eq(accounts.status, query.status) : undefined,
+  );
+}
+
+const accountSelection = {
+  id: accounts.id,
+  username: accounts.username,
+  displayName: accounts.displayName,
+  status: accounts.status,
+  createdAt: accounts.createdAt,
+};
+
+async function hydrateAccounts(
   connection: Connection,
-  query: ListAccountsQuery = {},
-  id?: string,
+  rows: Omit<typeof accounts.$inferSelect, 'passwordHash'>[],
 ): Promise<Account[]> {
-  const rows = await connection
-    .select({
-      id: accounts.id,
-      username: accounts.username,
-      displayName: accounts.displayName,
-      status: accounts.status,
-      createdAt: accounts.createdAt,
-    })
-    .from(accounts)
-    .where(
-      and(
-        id ? eq(accounts.id, id) : undefined,
-        query.search
-          ? sql`concat_ws(' ', ${accounts.username}, ${accounts.displayName}) ILIKE ${literalSearchPattern(query.search)} ESCAPE '!'`
-          : undefined,
-        query.status ? eq(accounts.status, query.status) : undefined,
-      ),
-    )
-    .orderBy(asc(accounts.createdAt));
+  if (!rows.length) return [];
   const links = await connection
     .select({
       accountId: accountRoles.accountId,
@@ -105,12 +156,10 @@ export async function listAccounts(
     .from(accountRoles)
     .innerJoin(roles, eq(roles.id, accountRoles.roleId))
     .where(
-      rows.length
-        ? inArray(
-            accountRoles.accountId,
-            rows.map((row) => row.id),
-          )
-        : sql`false`,
+      inArray(
+        accountRoles.accountId,
+        rows.map((row) => row.id),
+      ),
     )
     .orderBy(asc(roles.code));
   return rows.map((row) => ({
@@ -126,6 +175,47 @@ export async function listAccounts(
         builtIn: link.roleBuiltIn,
       })),
   }));
+}
+
+export async function listAccounts(
+  connection: Connection,
+  query: ListAccountsQuery = {},
+  id?: string,
+): Promise<Account[]> {
+  const rows = await connection
+    .select(accountSelection)
+    .from(accounts)
+    .where(accountFilters(query, id))
+    .orderBy(asc(accounts.createdAt), asc(accounts.id));
+  return hydrateAccounts(connection, rows);
+}
+
+export async function listAccountsPage(
+  connection: Connection,
+  query: ListAccountsPageQuery,
+): Promise<PageResult<Account>> {
+  const where = accountFilters(query);
+  const [result] = await connection.select({ total: count() }).from(accounts).where(where);
+  const total = result?.total ?? 0;
+  const page = Math.min(query.page, Math.max(1, Math.ceil(total / query.pageSize)));
+  const fields: Record<string, SQLWrapper> = {
+    teacher: accounts.displayName,
+    roles: sql`(select count(*) from ${accountRoles} inner join ${roles} on ${roles.id} = ${accountRoles.roleId} where ${accountRoles.accountId} = ${accounts.id})`,
+    status: accounts.status,
+    createdAt: accounts.createdAt,
+  };
+  const sorts = parseSort(query.sort);
+  const order = sorts.length
+    ? sorts.map(({ field, direction }) => (direction === 'asc' ? asc : desc)(fields[field]!))
+    : [asc(accounts.createdAt)];
+  const rows = await connection
+    .select(accountSelection)
+    .from(accounts)
+    .where(where)
+    .orderBy(...order, asc(accounts.id))
+    .limit(query.pageSize)
+    .offset((page - 1) * query.pageSize);
+  return { items: await hydrateAccounts(connection, rows), total, page, pageSize: query.pageSize };
 }
 export async function findAccount(connection: Connection, id: string): Promise<Account> {
   return (await listAccounts(connection, {}, id))[0] ?? notFound('account');

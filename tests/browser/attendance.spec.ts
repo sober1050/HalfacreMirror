@@ -264,6 +264,10 @@ test('保存失败不跳过学生，保存期间连按不重复提交，重复�
   let submissions = 0;
   const entryPattern = `**/api/attendance/${record.id}/entries/*`;
   await page.route(entryPattern, async (route) => {
+    if (route.request().method() !== 'PATCH') {
+      await route.continue();
+      return;
+    }
     submissions += 1;
     await gate;
     await route.continue();

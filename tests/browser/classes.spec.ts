@@ -199,7 +199,7 @@ test('切换班级丢弃迟到的学生响应，读取失败可以重试', async
   const finished = new Promise<void>((resolve) => {
     finish = resolve;
   });
-  await page.route(`**/api/classes/${first.id}/students`, async (route) => {
+  await page.route(`**/api/classes/${first.id}/students/page?**`, async (route) => {
     const response = await route.fetch();
     await gate;
     try {
@@ -209,7 +209,7 @@ test('切换班级丢弃迟到的学生响应，读取失败可以重试', async
     }
   });
   try {
-    const requested = page.waitForRequest(`**/api/classes/${first.id}/students`);
+    const requested = page.waitForRequest(`**/api/classes/${first.id}/students/page?**`);
     await page.goto(`/classes?class=${first.id}`);
     await requested;
     await classList(page)
@@ -224,12 +224,12 @@ test('切换班级丢弃迟到的学生响应，读取失败可以重试', async
     release();
     await page.unrouteAll({ behavior: 'wait' });
   }
-  await page.route(`**/api/classes/${second.id}/students`, async (route) => {
+  await page.route(`**/api/classes/${second.id}/students/page?**`, async (route) => {
     await route.fulfill({ status: 503, json: { code: 'INTERNAL_ERROR', traceId: 'browser-test' } });
   });
   await page.reload();
   await expect(page.getByRole('alert')).toContainText('服务暂时未能完成操作，请稍后重试。');
-  await page.unroute(`**/api/classes/${second.id}/students`);
+  await page.unroute(`**/api/classes/${second.id}/students/page?**`);
   await page.getByRole('button', { name: '重试', exact: true }).click();
   await expect(page.getByRole('table').getByText('乙班的学生', { exact: true })).toBeVisible();
 });

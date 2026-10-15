@@ -196,7 +196,12 @@
     "forExampleSickLeaveOrPersonalLeaveMayBe": "选填",
     "changingToPresentClearsThePreviousAbsenceReason": "改为「来了」后，原缺勤原因会清空。",
     "cancel": "取消",
-    "saveRecord": "保存记录"
+    "saveRecord": "保存记录",
+    "searchClassName": "搜索班级名称",
+    "findRecords": "查询点名记录",
+    "searchEntries": "搜索点名明细",
+    "searchStudentNumberNameOrReason": "搜索学号、姓名或缺勤原因",
+    "findEntries": "查询点名明细"
   },
   "authorization": {
     "menuAccessSavedPermissionsTakeEffectImmediatelyForLinked": "授权已保存",
@@ -377,7 +382,9 @@
     "studentNumber3": "，学号 {{v0}}",
     "selected": "本次点到：{{v0}}{{v1}}",
     "eachDrawIncludesStudents_one": "每次从 {{count}} 人中抽取",
-    "eachDrawIncludesStudents_other": "每次从 {{count}} 人中抽取"
+    "eachDrawIncludesStudents_other": "每次从 {{count}} 人中抽取",
+    "searchHistory": "搜索随机点名记录",
+    "searchNameOrStudentNumber": "搜索姓名或学号"
   },
   "roles": {
     "roleCreatedConfigureItsFeaturesInMenuAccess": "角色已创建",
@@ -562,5 +569,36 @@
       "active": "正常",
       "disabled": "已停用"
     }
+  },
+  "table": {
+    "columns": "列设置",
+    "moveUp": "上移：{{name}}",
+    "moveDown": "下移：{{name}}",
+    "fixed": "固定位置：{{name}}",
+    "width": "列宽：{{name}}",
+    "automatic": "自动",
+    "notFixed": "不固定",
+    "fixedLeft": "左侧固定",
+    "fixedRight": "右侧固定",
+    "resetColumns": "恢复默认",
+    "done": "完成",
+    "storageFailed": "列设置未保存",
+    "dragColumn": "拖动{{name}}排序",
+    "pinLeft": "将{{name}}固定到左侧",
+    "pinRight": "将{{name}}固定到右侧",
+    "resizeColumn": "调整列宽：{{name}}",
+    "closeColumns": "关闭列设置",
+    "sort": "排序",
+    "sortConditions": "设置排序条件",
+    "closeSorts": "关闭排序设置",
+    "dragSort": "调整{{name}}排序优先级",
+    "sortField": "排序字段：{{name}}",
+    "sortAscending": "升序：{{name}}",
+    "sortDescending": "降序：{{name}}",
+    "removeSort": "删除排序：{{name}}",
+    "addSort": "添加条件",
+    "pageOf": "第 {{current}} / {{pages}} 页",
+    "totalRows_one": "共 {{count}} 条",
+    "totalRows_other": "共 {{count}} 条"
   }
 }

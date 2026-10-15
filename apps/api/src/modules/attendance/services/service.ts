@@ -2,6 +2,8 @@ import type {
   StartAttendanceInput,
   UpdateAttendanceEntryInput,
   ListAttendanceQuery,
+  ListAttendancePageQuery,
+  ListAttendanceEntriesQuery,
 } from '@halfacre/contracts';
 import type { Runtime } from '../../../platform/database/runtime.js';
 import type { OperationContext } from '../../../platform/database/context.js';
@@ -15,6 +17,17 @@ export class AttendanceService {
   ) {}
   list(ownerId: string, query: ListAttendanceQuery) {
     return repository.listAttendance(this.runtime.transactions.connection(), ownerId, query);
+  }
+  listPage(ownerId: string, query: ListAttendancePageQuery) {
+    return repository.listAttendancePage(this.runtime.transactions.connection(), ownerId, query);
+  }
+  listEntries(ownerId: string, id: string, query: ListAttendanceEntriesQuery) {
+    return repository.listAttendanceEntries(
+      this.runtime.transactions.connection(),
+      ownerId,
+      id,
+      query,
+    );
   }
   find(ownerId: string, id: string) {
     return repository.findAttendance(this.runtime.transactions.connection(), ownerId, id);

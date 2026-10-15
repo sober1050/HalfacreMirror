@@ -29,7 +29,7 @@
 
 ### 角色页面状态
 
-前端以 `useRemoteList` 加载，查询草稿提交后才请求，列表每页 10 条。保存后刷新列表和当前会话；从角色跳转菜单授权可携带 `?role=<id>`。按钮的 `withinScope` 状态不能替代服务端检查。自定义角色描述属于业务数据，保留编辑和展示；不展示内建角色的功能说明、表尾教程或字段规则段落。
+角色表格通过 [usePagedList](../../apps/web/src/hooks/usePagedList.ts) 从分页接口读取并校验响应，查询草稿提交后才请求，默认每页 10 条；排序与翻页继续使用已提交条件，服务器完成过滤、多条件排序和分页，不对当前页再次本地处理。保存后刷新列表和当前会话；从角色跳转菜单授权可携带 `?role=<id>`。按钮的 `withinScope` 状态不能替代服务端检查。自定义角色描述属于业务数据，保留编辑和展示；不展示内建角色的功能说明、表尾教程或字段规则段落。
 
 创建和编辑使用 Ant Design `Form` / `Form.Item`，通过公共 `contractRule` 复用共享 schema，在字段下显示当前语言的错误；`noValidate` 禁用浏览器默认提示。页面保留初始化草稿、同步提交锁与服务端错误，提交前仍解析完整输入；关闭或切换编辑目标时重新建立表单，清除旧字段错误。角色名称与描述保留用户输入的原文。
 
@@ -45,18 +45,23 @@
 
 Web 页面为 [RolesPage](../../apps/web/src/pages/roles/RolesPage.tsx)，路径 `/roles`，菜单授予 `roles.read` / `roles.manage`。
 
-| 方法与路径              | 权限                                             | 输入                           | 成功响应           |
-| ----------------------- | ------------------------------------------------ | ------------------------------ | ------------------ |
-| `GET /api/roles`        | `roles.read` 或 `accounts.manage`                | 可选 `search`                  | `200 Role[]`       |
-| `POST /api/roles`       | `roles.manage`                                   | `{ code, name, description? }` | `201 Role`         |
-| `PATCH /api/roles/:id`  | `roles.manage`，目标必须可管理且非内建           | `{ name, description? }`       | `200 Role`         |
-| `DELETE /api/roles/:id` | `roles.manage`，目标必须可管理、非内建且无人关联 | 无业务请求体                   | `200 { ok: true }` |
+| 方法与路径              | 权限                                             | 输入                                 | 成功响应                                       |
+| ----------------------- | ------------------------------------------------ | ------------------------------------ | ---------------------------------------------- |
+| `GET /api/roles`        | `roles.read` 或 `accounts.manage`                | 可选 `search`                        | `200 Role[]`                                   |
+| `GET /api/roles/page`   | `roles.read` 或 `accounts.manage`                | `search`、`page`、`pageSize`、`sort` | `200 { items: Role[], total, page, pageSize }` |
+| `POST /api/roles`       | `roles.manage`                                   | `{ code, name, description? }`       | `201 Role`                                     |
+| `PATCH /api/roles/:id`  | `roles.manage`，目标必须可管理且非内建           | `{ name, description? }`             | `200 Role`                                     |
+| `DELETE /api/roles/:id` | `roles.manage`，目标必须可管理、非内建且无人关联 | 无业务请求体                         | `200 { ok: true }`                             |
 
 `Role` 返回 `id, code, name, description, builtIn, menuIds, accountCount`。`accountCount` 是角色关联账户数，不是启用账户数。`menuIds` 始终包含 `workspace`；`admin` 的响应始终包含代码中全部菜单。
 
 输入 `code` trim 后长度 2–40，匹配 `^[a-z][a-z0-9_-]*$`，创建后不可通过 PATCH 修改；`name` trim 后 1–40；`description` trim 后最多 200，省略时默认空字符串，因此更新时省略说明会清空它。body 为 `z.object`，未知键被移除。保留 code `admin` / `teacher` 不可由创建接口使用。
 
-列表 query 严格限制为 `search`：trim、最多 200、拒绝 NUL。服务器对名称、code、说明拼接文本做字面 `ILIKE` 搜索，结果按 code 升序。新角色默认只有 `workspace`；菜单配置通过下一节的独立接口完成。
+完整数组接口的 query 严格限制为 `search`：trim、最多 200、拒绝 NUL。服务器对名称、code、说明拼接文本做字面 `ILIKE` 搜索，转义 `%`、`_` 和 `!`；结果默认按 code、ID 升序。新角色默认只有 `workspace`；菜单配置通过下一节的独立接口完成。
+
+`/api/roles/page` 使用[身份契约](../../packages/contracts/src/identity.ts)的 `listRolesPageQuerySchema`，同样接收 `search`，另接收正整数 `page`（默认 1、最大 1000000）、`pageSize`（默认 10、最大 100），以及按优先级排列的 `sort`。例如 `accounts:desc,role:asc`，每项方向仅允许 `asc/desc`，最多 5 项且字段不得重复；未知字段、重复 query 参数和非法条件返回 `400 VALIDATION_FAILED`。
+
+排序白名单为 `role`（数据库原始角色名称）、`description`（内建角色按空字符串、自定义角色按描述）、`accounts`（关联账户数量，包含停用账户）。排序不依赖浏览器当前语言；内建角色名称的界面翻译不会改变数据库顺序。未指定条件时按 code 升序，所有顺序追加 ID 升序兜底。SQL 对同一过滤范围先计数，再排序和 `LIMIT/OFFSET`；角色关联账户数同样在 SQL 计算，只为当页角色读取菜单。页码超出末页时收敛，空结果返回 `items=[]/total=0/page=1`。原数组端点继续用于账户角色选择、授权角色选择与内部角色完整读取，不受分页限制。
 
 ### 菜单授权
 
@@ -88,6 +93,8 @@ Web 页面为 [AuthorizationPage](../../apps/web/src/pages/authorization/Authori
 
 ## 使用与扩展
 
+表格的外部边框由页面容器提供；列顺序、左右固定、宽度和显隐通过[公共列设置](../components/data-table.md)管理，按账户与表格用途保存到浏览器。表格查询、排序条件和分页交给 `/api/roles/page` 执行，服务端返回的角色总数显示在公共分页区；零条或单页仍保留统计与禁用的翻页按钮。授权页的独立角色选择器继续消费完整数组并保留自身计数，不添加表格分页；写入规则保持在业务页面与身份用例。
+
 ### 扩展入口
 
 新增菜单须同步：共享 `menuIds` / `MENU_DEFINITIONS` 和权限联合类型、[Application](../../apps/web/src/App.tsx) 路由与 `ProtectedRoute`、[menuIcons](../../apps/web/src/components/index.tsx)、三语菜单名称、后端接口权限校验、schema 的 `role_menus` CHECK、新版本迁移和 seed 的首次默认授权策略。
@@ -109,6 +116,8 @@ Web 页面为 [AuthorizationPage](../../apps/web/src/pages/authorization/Authori
 
 [integration.test.ts](../../apps/api/test/integration.test.ts) 检查角色搜索、菜单并集和即时撤销、委派防越权、保留/内建/被使用角色、并发最后管理员保护、seed 幂等，以及独立随机点名菜单的授权、撤权和重复 seed/迁移保留撤权。[workspace.spec.ts](../../tests/browser/workspace.spec.ts) 覆盖角色搜索、授权草稿、保存刷新、删除闭环及迟到响应保护。这里说明现有断言，不代表文档任务运行过测试；见 [测试指南](../development/testing.md)。
 
+[list-pagination.test.ts](../../apps/api/test/list-pagination.test.ts) 在独立数据库检查角色名称、有效说明与账户数在完整 SQL 结果上的排序和分页、响应中的账户计数、权限以及选择器完整数组兼容；[pagination.test.ts](../../packages/contracts/test/pagination.test.ts) 检查页码、页大小和排序字段白名单。
+
 命令：`pnpm --filter @halfacre/api test`；`PLAYWRIGHT_CHANNEL=chrome pnpm exec playwright test tests/browser/workspace.spec.ts`。运行数据库用例前，按[测试指南](../development/testing.md)设置名称以 `_test` 结尾的专用 `TEST_DATABASE_URL`；该组测试会清表，未配置会跳过。浏览器用例需要已启动服务和有效测试凭据。
 
 现有测试未穷举所有角色集合与未保存草稿离开页面的交互组合；变更这些分支需补充相应断言。
@@ -117,6 +126,7 @@ Web 页面为 [AuthorizationPage](../../apps/web/src/pages/authorization/Authori
 
 - 新菜单同步共享目录、接口权限、图标、路由、三语名称、数据库 CHECK、新迁移与首次 seed 策略。
 - 改角色/授权数据时保留内建角色规则、菜单全量替换与 workspace 强制存在，并同步账户角色选择器。
+- 改列表协议时同步完整数组与分页两类消费者、排序白名单及 SQL 表达式，不把账户/授权选择器或可分配角色校验截断成一页。
 - 草稿或请求生命周期变化同步真实消费者、授权浏览器测试和本页；权限模型变化同步[后端授权](../backend/authorization.md)。
 
 [返回模块目录](README.md) · [返回文档首页](../README.md) · [账户管理](accounts.md)

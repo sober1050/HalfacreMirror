@@ -1,5 +1,13 @@
 import { z } from 'zod';
-import { entityIdSchema, textSchema, utcInstantSchema } from './common.js';
+import {
+  entityIdSchema,
+  listSearchSchema,
+  pageResultSchema,
+  paginationQueryShape,
+  sortQuerySchema,
+  textSchema,
+  utcInstantSchema,
+} from './common.js';
 
 export const startAttendanceSchema = z.strictObject({
   classId: entityIdSchema,
@@ -8,6 +16,11 @@ export const startAttendanceSchema = z.strictObject({
 export const listAttendanceQuerySchema = z.strictObject({
   classId: entityIdSchema.optional(),
   status: z.enum(['in_progress', 'completed']).optional(),
+});
+export const listAttendancePageQuerySchema = listAttendanceQuerySchema.extend({
+  ...paginationQueryShape,
+  search: listSearchSchema,
+  sort: sortQuerySchema(['className', 'startedAt', 'status']),
 });
 export const updateAttendanceEntrySchema = z
   .strictObject({
@@ -18,6 +31,12 @@ export const updateAttendanceEntrySchema = z
     params: { rule: 'EMPTY_UPDATE' },
   });
 export const attendanceStatusSchema = z.enum(['pending', 'present', 'absent']);
+export const listAttendanceEntriesQuerySchema = z.strictObject({
+  ...paginationQueryShape,
+  search: listSearchSchema,
+  status: attendanceStatusSchema.optional(),
+  sort: sortQuerySchema(['studentNumber', 'name', 'status', 'absenceReason']),
+});
 export const attendanceEntrySchema = z.object({
   id: entityIdSchema,
   studentId: entityIdSchema.nullable(),
@@ -40,8 +59,12 @@ export const attendanceRecordSchema = z.object({
 export const attendanceDetailSchema = attendanceRecordSchema.extend({
   entries: z.array(attendanceEntrySchema),
 });
+export const attendancePageSchema = pageResultSchema(attendanceRecordSchema);
+export const attendanceEntriesPageSchema = pageResultSchema(attendanceEntrySchema);
 export type StartAttendanceInput = z.infer<typeof startAttendanceSchema>;
 export type ListAttendanceQuery = z.infer<typeof listAttendanceQuerySchema>;
+export type ListAttendancePageQuery = z.infer<typeof listAttendancePageQuerySchema>;
+export type ListAttendanceEntriesQuery = z.infer<typeof listAttendanceEntriesQuerySchema>;
 export type UpdateAttendanceEntryInput = z.infer<typeof updateAttendanceEntrySchema>;
 export type AttendanceStatus = z.infer<typeof attendanceStatusSchema>;
 export type AttendanceEntry = z.infer<typeof attendanceEntrySchema>;

@@ -1,5 +1,13 @@
 import { z } from 'zod';
-import { entityIdSchema, listSearchSchema, textSchema, utcInstantSchema } from './common.js';
+import {
+  entityIdSchema,
+  listSearchSchema,
+  pageResultSchema,
+  paginationQueryShape,
+  sortQuerySchema,
+  textSchema,
+  utcInstantSchema,
+} from './common.js';
 
 export const classSchema = z.strictObject({ name: textSchema.pipe(z.string().min(1).max(60)) });
 export const studentSchema = z.strictObject({
@@ -13,6 +21,10 @@ export const importStudentsSchema = z.strictObject({
 });
 export const listClassesQuerySchema = z.strictObject({ search: listSearchSchema });
 export const listStudentsQuerySchema = z.strictObject({ search: listSearchSchema });
+export const listStudentsPageQuerySchema = listStudentsQuerySchema.extend({
+  ...paginationQueryShape,
+  sort: sortQuerySchema(['studentNumber', 'name', 'notes']),
+});
 export const importStudentsResultSchema = z.object({
   importedCount: z.number().int().nonnegative(),
 });
@@ -35,12 +47,14 @@ export const randomRollCallStudentSchema = studentResponseSchema.pick({
   name: true,
   studentNumber: true,
 });
+export const studentsPageSchema = pageResultSchema(studentResponseSchema);
 export type ClassInput = z.infer<typeof classSchema>;
 export type StudentInput = z.infer<typeof studentSchema>;
 export type ImportStudentsInput = z.infer<typeof importStudentsSchema>;
 export type ImportStudentsResult = z.infer<typeof importStudentsResultSchema>;
 export type ListClassesQuery = z.infer<typeof listClassesQuerySchema>;
 export type ListStudentsQuery = z.infer<typeof listStudentsQuerySchema>;
+export type ListStudentsPageQuery = z.infer<typeof listStudentsPageQuerySchema>;
 export type Classroom = z.infer<typeof classroomSchema>;
 export type Student = z.infer<typeof studentResponseSchema>;
 export type RandomRollCallStudent = z.infer<typeof randomRollCallStudentSchema>;

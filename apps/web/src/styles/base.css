@@ -185,12 +185,14 @@ a:focus-visible,
   color: var(--muted);
 }
 
-/* Reading surfaces stay clear; glass belongs to navigation and floating layers. */
+/* The caller owns the glass surface; tables only render their internal layers. */
 .surface {
   border: 1px solid var(--border);
   border-radius: var(--radius-card);
   background: var(--surface);
-  box-shadow: var(--shadow-soft);
+  box-shadow: var(--shadow-glass);
+  backdrop-filter: var(--glass-blur);
+  -webkit-backdrop-filter: var(--glass-blur);
 }
 .orbit-two {
   width: 66%;
@@ -330,6 +332,8 @@ a:focus-visible,
   padding: var(--panel-padding);
   color: var(--muted);
   font-size: var(--font-size-small);
+  background: var(--glass-control);
+  border-top: 1px solid var(--glass-border);
 }
 .table-person {
   display: flex;
@@ -550,7 +554,7 @@ a:focus-visible,
 }
 
 @media (prefers-contrast: more) {
-  :root {
+  body {
     --muted: #354154;
     --border: #8896aa;
     --glass-border: #8896aa;

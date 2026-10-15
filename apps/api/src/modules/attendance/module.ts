@@ -6,6 +6,8 @@ import {
   listClassesQuerySchema,
   startAttendanceSchema,
   listAttendanceQuerySchema,
+  listAttendancePageQuerySchema,
+  listAttendanceEntriesQuerySchema,
   updateAttendanceEntrySchema,
 } from '@halfacre/contracts';
 import type { Runtime } from '../../platform/database/runtime.js';
@@ -34,6 +36,18 @@ export function createAttendanceModule(runtime: Runtime, classes: ClassesCapabil
       registerRoute(app, 'get__api_attendance', async (request) => {
         const user = await identity.read(requestToken(request), { anyOf: ['attendance.read'] });
         return service.list(user.id, listAttendanceQuerySchema.parse(request.query));
+      });
+      registerRoute(app, 'get__api_attendance_page', async (request) => {
+        const user = await identity.read(requestToken(request), { anyOf: ['attendance.read'] });
+        return service.listPage(user.id, listAttendancePageQuerySchema.parse(request.query));
+      });
+      registerRoute(app, 'get__api_attendance_id_entries_page', async (request) => {
+        const user = await identity.read(requestToken(request), { anyOf: ['attendance.read'] });
+        return service.listEntries(
+          user.id,
+          path.parse(request.params).id,
+          listAttendanceEntriesQuerySchema.parse(request.query),
+        );
       });
       registerRoute(app, 'get__api_attendance_id', async (request) => {
         const user = await identity.read(requestToken(request), { anyOf: ['attendance.read'] });

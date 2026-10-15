@@ -1,0 +1,122 @@
+.sort-settings-popover {
+  max-width: calc(100vw - 24px);
+}
+.sort-settings-panel {
+  position: relative;
+  width: min(420px, calc(100vw - 56px));
+  min-width: 0;
+}
+.sort-settings-header,
+.sort-settings-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.sort-settings-header {
+  padding-bottom: 8px;
+}
+.sort-settings-footer {
+  justify-content: flex-start;
+  padding-top: 8px;
+}
+.sort-settings {
+  display: grid;
+  gap: 4px;
+  max-height: min(380px, 55dvh);
+  overflow-y: auto;
+  padding: 2px;
+  margin: 0;
+  overscroll-behavior: contain;
+}
+.sort-settings:empty {
+  display: none;
+}
+.sort-setting {
+  position: relative;
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr) auto 28px;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 4px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-control, 12px);
+  transition:
+    background 100ms,
+    border-color 100ms;
+}
+.sort-setting:hover {
+  background: var(--glass-hover);
+}
+.sort-setting.is-dragging {
+  opacity: 0.65;
+  background: var(--glass-selected);
+  border-color: var(--glass-border);
+  box-shadow: var(--shadow-soft);
+}
+.sort-setting-insertion {
+  position: absolute;
+  inset-inline: 0;
+  height: 2px;
+  border: 0;
+  border-radius: 0;
+  background: var(--tint);
+  pointer-events: none;
+}
+.sort-setting-insertion[data-edge='before'] {
+  top: -2px;
+}
+.sort-setting-insertion[data-edge='after'] {
+  bottom: -2px;
+}
+.sort-setting-handle {
+  touch-action: none;
+  cursor: grab;
+}
+.sort-setting-handle:active {
+  cursor: grabbing;
+}
+.sort-setting-field {
+  min-width: 0;
+  width: 100%;
+}
+.sort-setting-direction {
+  display: flex;
+  gap: 2px;
+  padding: 2px;
+  border-radius: 8px;
+  background: var(--glass-inset);
+}
+.sort-setting-direction .ant-btn {
+  padding-inline: 7px;
+}
+.sort-setting-direction .ant-btn[aria-pressed='true'] {
+  color: var(--tint);
+  background: var(--glass-selected);
+  border-color: var(--glass-border);
+}
+@media (max-width: 480px) {
+  .sort-setting {
+    grid-template-columns: 28px minmax(0, 1fr) 28px;
+    gap: 6px;
+  }
+  .sort-setting-handle {
+    grid-row: 1 / span 2;
+    align-self: center;
+  }
+  .sort-setting-remove {
+    grid-column: 3;
+    grid-row: 1;
+  }
+  .sort-setting-direction {
+    grid-column: 2;
+    grid-row: 2;
+    justify-self: start;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sort-setting {
+    transition: none;
+  }
+}

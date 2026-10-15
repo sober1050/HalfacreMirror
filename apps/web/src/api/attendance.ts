@@ -6,6 +6,9 @@ import type {
 import { request } from './client';
 import { withQuery } from './paths';
 export const attendancePath = (query?: URLSearchParams) => withQuery('/attendance', query);
+export const attendancePagePath = '/attendance/page';
+export const attendanceEntriesPagePath = (id: string) =>
+  `/attendance/${encodeURIComponent(id)}/entries/page`;
 export const attendanceClassesPath = '/attendance/classes';
 export const attendanceApi = {
   start: (body: StartAttendanceInput) =>

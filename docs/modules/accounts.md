@@ -14,12 +14,12 @@
 
 账户列表通过公共 `DataTable` 的列配置与数据源呈现，筛选、表单和标签使用 Ant Design；清晰内容面板、弹窗与语义状态反馈沿用[公共组件](../components/README.md)，账户管理规则和权限边界不变。
 
-| 入口                                                                       | 当前消费者与责任                                           |
-| -------------------------------------------------------------------------- | ---------------------------------------------------------- |
-| [AccountsPage](../../apps/web/src/pages/accounts/AccountsPage.tsx)         | Application 的 accounts 路由；账户列表、角色选择与操作表单 |
-| [路由入口](../../apps/api/src/modules/identity/routes.ts)                  | Web 提交的账户 HTTP 路由、写入事务和密码派生顺序           |
-| [身份仓储](../../apps/api/src/modules/identity/repositories/repository.ts) | 路由消费的 listAccounts、角色可分配范围与最后管理员检查    |
-| [共享契约](../../packages/contracts/src/index.ts)                          | 前端表单和服务器共同消费输入 schema、Account/Role 类型     |
+| 入口                                                                       | 当前消费者与责任                                                        |
+| -------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
+| [AccountsPage](../../apps/web/src/pages/accounts/AccountsPage.tsx)         | Application 的 accounts 路由；账户列表、角色选择与操作表单              |
+| [路由入口](../../apps/api/src/modules/identity/routes.ts)                  | Web 提交的账户 HTTP 路由、写入事务和密码派生顺序                        |
+| [身份仓储](../../apps/api/src/modules/identity/repositories/repository.ts) | listAccountsPage 分页查询、完整账户读取、角色可分配范围与最后管理员检查 |
+| [共享契约](../../packages/contracts/src/index.ts)                          | 前端表单和服务器共同消费输入 schema、Account/Role 类型                  |
 
 [身份用例](../../apps/api/src/modules/identity/services/service.ts) 组合账户修改与审计，Web 使用[账户 API](../../apps/web/src/api/accounts.ts)；[角色显示适配](../../apps/web/src/common/roles.ts)区分内建 code 和用户自定义名称。
 
@@ -27,7 +27,7 @@
 
 ### 前端工作流与扩展点
 
-`AccountsPage` 分别用 `useRemoteList` 加载账户和角色；搜索/状态只更新草稿，提交查询或重置才请求。创建、修改和重置密码表单使用 Ant Design `Form` / `Form.Item`，通过公共 `contractRule` 复用共享 schema，在字段下展示随当前界面语言变化的校验错误；`noValidate` 禁用浏览器默认提示。保存前仍解析完整输入，服务端错误通过 `ErrorNotice` 保留。保存后重查最近提交条件，修改当前账户后刷新 SessionProvider。
+`AccountsPage` 通过 [usePagedList](../../apps/web/src/hooks/usePagedList.ts) 读取并校验账户分页结果，角色选择器仍读取完整角色列表；搜索/状态只更新草稿，提交查询或重置才请求。排序与翻页沿用最近提交的查询条件，由服务器返回当前页和匹配总数，不对当前页再次本地排序或切片。创建、修改和重置密码表单使用 Ant Design `Form` / `Form.Item`，通过公共 `contractRule` 复用共享 schema，在字段下展示随当前界面语言变化的校验错误；`noValidate` 禁用浏览器默认提示。保存前仍解析完整输入，服务端错误通过 `ErrorNotice` 保留。保存后重查最近提交条件，修改当前账户后刷新 SessionProvider。
 
 表单字段由 `Form` 管理，页面持有初始化草稿、编辑目标、错误和同步提交锁；关闭或切换目标时重新建立表单，避免沿用旧字段错误。角色选择提交完整数组，修改账户同时提交当前状态。
 
@@ -39,13 +39,14 @@
 
 ### API
 
-| 方法与路径                              | 权限                                     | 输入                                           | 成功响应                           |
-| --------------------------------------- | ---------------------------------------- | ---------------------------------------------- | ---------------------------------- |
-| `GET /api/accounts`                     | `accounts.read`                          | 可选 `search`、`status=active\|disabled`       | `200 Account[]`                    |
-| `POST /api/accounts`                    | `accounts.manage`                        | `{ username, displayName, password, roleIds }` | `201 Account`                      |
-| `PATCH /api/accounts/:id`               | `accounts.manage`，另检查目标/所分配角色 | `{ displayName, status, roleIds }`，三项均必填 | `200 Account`                      |
-| `POST /api/accounts/:id/reset-password` | `accounts.manage`，另检查目标            | `{ password }`                                 | `200 { ok: true }`                 |
-| `GET /api/roles`                        | `roles.read` **或** `accounts.manage`    | 可选 `search`                                  | `200 Role[]`，供账户角色选择器消费 |
+| 方法与路径                              | 权限                                     | 输入                                           | 成功响应                                          |
+| --------------------------------------- | ---------------------------------------- | ---------------------------------------------- | ------------------------------------------------- |
+| `GET /api/accounts`                     | `accounts.read`                          | 可选 `search`、`status=active\|disabled`       | `200 Account[]`                                   |
+| `GET /api/accounts/page`                | `accounts.read`                          | `search`、`status`、`page`、`pageSize`、`sort` | `200 { items: Account[], total, page, pageSize }` |
+| `POST /api/accounts`                    | `accounts.manage`                        | `{ username, displayName, password, roleIds }` | `201 Account`                                     |
+| `PATCH /api/accounts/:id`               | `accounts.manage`，另检查目标/所分配角色 | `{ displayName, status, roleIds }`，三项均必填 | `200 Account`                                     |
+| `POST /api/accounts/:id/reset-password` | `accounts.manage`，另检查目标            | `{ password }`                                 | `200 { ok: true }`                                |
+| `GET /api/roles`                        | `roles.read` **或** `accounts.manage`    | 可选 `search`                                  | `200 Role[]`，供账户角色选择器消费                |
 
 `Account` 包含 `id, username, displayName, status, roleIds, roles, createdAt`；`roles` 包含稳定的 `id/code/name/builtIn`；`createdAt` 为 UTC ISO 字符串，由[公共 formatter](../components/date-time.md)按客户端时区展示完整创建时间，所有语言使用同一格式且不显示时区标签。返回不包含 `passwordHash`。`Role` 结构见 [角色管理](roles-authorization.md#角色管理)。
 
@@ -54,9 +55,11 @@
 - `username` trim 后为 3–40 位，只允许英文字母、数字、点、下划线、短横线，保存前转小写；创建后无修改登录名接口。
 - `displayName` trim 后 1–60 位；新建/重置密码 12–128 位且不 trim；`roleIds` 是最多 30 个雪花 ID 字符串，可为空，持久化时去重。
 - 账户 body 使用 `z.object`，未知键在解析结果中被移除；PATCH 不是任意字段补丁，必须提交显示名、状态和完整角色数组。
-- 列表 query 使用严格 schema：拒绝未知键、重复成数组的键、非法 status。`search` trim、最多 200 位、拒绝 NUL；空字符串等同不筛选。
+- 列表 query 使用严格 schema：拒绝未知键、重复成数组的键、非法 status。`search` trim、最多 200 位、拒绝 NUL；空字符串等同不筛选。完整数组端点只接收 `search/status`，分页字段仅属于 `/api/accounts/page`。
 - 搜索在 PostgreSQL 对登录名和显示名的拼接文本执行不区分大小写的字面子串匹配，转义 `%`、`_`、`!`；`status` 与搜索取交集。
-- 账户按创建时间升序，关联角色按 code 升序；服务器返回整个结果数组，Web 每页显示 10 条。
+- 分页 query 使用[身份契约](../../packages/contracts/src/identity.ts)的 `listAccountsPageQuerySchema`；`page` 默认 1、上限 1000000，`pageSize` 默认 10、上限 100，均为正整数。`sort` 为按优先级排列的逗号分隔条件，例如 `status:asc,teacher:desc`，方向只能为 `asc/desc`，最多 5 个不重复字段；未知字段、非法方向及重复字段返回 `400 VALIDATION_FAILED`。
+- 可排序字段为 `teacher`（数据库显示名）、`roles`（关联的有效角色数量）、`status`（账户状态）和 `createdAt`（创建时间）。未传排序条件时按创建时间升序；所有排序末尾追加账户 ID 升序，避免相同字段值跨页时产生不稳定顺序。关联角色仍按 code 升序返回。
+- PostgreSQL 先按同一过滤条件计算总数，再执行排序、`LIMIT/OFFSET` 取得当页；只为当页账户装配角色数据。超出末页的请求收敛至最后一页，空结果为 `items=[]/total=0/page=1`；返回页码是实际页码。完整数组端点和内部 `findAccount` 不受分页截断。
 
 ## 权限与异常
 
@@ -81,7 +84,9 @@
 
 ## 使用与扩展
 
-增加账户字段时检查 schema、共享输入与响应、`listAccounts` 的 select、创建和更新路由，以及页面创建/修改/切换状态三条提交路径。若改变密码或会话行为，连同 [身份认证](authentication.md) 和数据库种子处理一起检查。
+表格的外部边框由页面容器提供；列顺序、左右固定、宽度和显隐通过[公共列设置](../components/data-table.md)管理，按账户与表格用途保存到浏览器。表格查询、排序条件和分页交给 `/api/accounts/page` 执行；账户状态仍在查询区提交，表头不额外过滤当前结果。服务端返回的账户总数显示在公共分页区，零条或单页仍保留统计与禁用的翻页按钮。写入规则保持在业务页面与身份用例。
+
+增加账户字段时检查 schema、共享输入与响应、`listAccounts/listAccountsPage` 共享的 select、排序白名单、创建和更新路由，以及页面创建/修改/切换状态三条提交路径。若改变密码或会话行为，连同 [身份认证](authentication.md) 和数据库种子处理一起检查。
 
 内部调用账户操作时复用路由持有的 tx 和防越权检查。账户 PATCH 提交完整 `displayName/status/roleIds`，不要把只改状态的界面动作实现成丢失角色的部分 payload；真实组装方式见 `AccountsPage.changeStatus`。
 
@@ -100,13 +105,15 @@
 
 [integration.test.ts](../../apps/api/test/integration.test.ts) 包含字面搜索与状态组合、输入验证、委派管理者防越权、并发降权保留管理员、最后管理员回滚、停用与重置密码的会话撤销。[workspace.spec.ts](../../tests/browser/workspace.spec.ts) 检查账户页面手动提交查询、清空/重置和迟到响应。运行要求见 [测试指南](../development/testing.md)。
 
+[list-pagination.test.ts](../../apps/api/test/list-pagination.test.ts) 在独立数据库验证账户全量 SQL 多条件排序后分页、同条件计数、页码收敛、权限与旧数组接口完整性；[pagination.test.ts](../../packages/contracts/test/pagination.test.ts) 检查分页和排序参数契约。[ui.spec.ts](../../tests/browser/ui.spec.ts) 使用分页响应检查查询参数延续、排序后回第一页、服务端返回顺序直接呈现及迟到排序响应保护。
+
 命令：`pnpm --filter @halfacre/api test`；`PLAYWRIGHT_CHANNEL=chrome pnpm exec playwright test tests/browser/workspace.spec.ts`。运行数据库用例前，按[测试指南](../development/testing.md)设置名称以 `_test` 结尾的专用 `TEST_DATABASE_URL`；该组测试会清表，未配置会跳过。浏览器用例需要已启动服务和有效测试凭据。
 
 当前没有独立的 AccountsPage 组件单元测试；浏览器用例也不等于穷举全部表单失败与权限组合。
 
 ## 维护清单
 
-- 字段变更同步账户 schema/迁移、共享创建与更新 schema、`listAccounts` 呈现和创建/编辑/状态切换三条提交路径。
+- 字段变更同步账户 schema/迁移、共享创建与更新 schema、完整/分页账户查询呈现和创建/编辑/状态切换三条提交路径。
 - 授权或停用行为变化同步角色可分配检查、最后管理员保护、会话撤销和[角色授权](roles-authorization.md)/[身份认证](authentication.md)文档。
 - 搜索、排序或返回结构变化同步列表消费者和对应服务端/浏览器测试，补齐本页接口表与错误说明。
 

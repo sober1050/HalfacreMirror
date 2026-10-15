@@ -19,3 +19,62 @@ export const textSchema = z
   .trim()
   .refine((value) => !value.includes('\0'), { params: { rule: 'INVALID_CHARACTERS' } });
 export const listSearchSchema = textSchema.pipe(z.string().max(200)).optional();
+
+export const paginationQueryShape = {
+  page: z.coerce.number().int().min(1).max(1_000_000).default(1),
+  pageSize: z.coerce.number().int().min(1).max(100).default(10),
+};
+
+/** Ordered, unique fields from a per-endpoint allowlist; never SQL identifiers from input. */
+export function sortQuerySchema(fields: readonly string[]) {
+  return z
+    .string()
+    .max(500)
+    .refine(
+      (value) => {
+        if (!value) return true;
+        const rules = value.split(',');
+        const seen = new Set<string>();
+        return (
+          rules.length <= 5 &&
+          rules.every((rule) => {
+            const [field, direction, extra] = rule.split(':');
+            if (
+              extra !== undefined ||
+              !fields.includes(field) ||
+              seen.has(field) ||
+              (direction !== 'asc' && direction !== 'desc')
+            )
+              return false;
+            seen.add(field);
+            return true;
+          })
+        );
+      },
+      { params: { rule: 'INVALID_SORT' } },
+    )
+    .optional()
+    .meta({
+      description: `Up to five unique field:asc or field:desc rules, comma-separated in priority order. Fields: ${fields.join(', ')}. Empty restores the endpoint default order.`,
+    });
+}
+
+/** Only call after the endpoint's sortQuerySchema has validated the query. */
+export function parseSort(sort?: string): { field: string; direction: 'asc' | 'desc' }[] {
+  return sort
+    ? sort.split(',').map((rule) => {
+        const [field, direction] = rule.split(':');
+        return { field, direction: direction as 'asc' | 'desc' };
+      })
+    : [];
+}
+
+export type PageResult<T> = { items: T[]; total: number; page: number; pageSize: number };
+export function pageResultSchema<T extends z.ZodType>(item: T) {
+  return z.object({
+    items: z.array(item),
+    total: z.number().int().nonnegative(),
+    page: z.number().int().positive(),
+    pageSize: z.number().int().min(1).max(100),
+  });
+}

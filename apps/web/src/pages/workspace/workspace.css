@@ -10,7 +10,7 @@
 }
 .shortcut-card-link:hover .shortcut-card {
   transform: translateY(-3px);
-  background: #fff;
+  background: var(--glass-control-hover);
   border-color: #b9cfea;
   box-shadow: 0 14px 32px #24447112;
 }
@@ -140,7 +140,7 @@
 .entry-count.ant-tag {
   padding: 3px 10px;
   color: var(--muted);
-  background: #fff;
+  background: var(--glass-control);
   border-color: var(--border);
   border-radius: 999px;
   font-size: var(--font-size-small);

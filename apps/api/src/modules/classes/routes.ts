@@ -7,6 +7,7 @@ import {
   importStudentsSchema,
   listClassesQuerySchema,
   listStudentsQuerySchema,
+  listStudentsPageQuerySchema,
   entityIdSchema,
 } from '@halfacre/contracts';
 import type { Runtime } from '../../platform/database/runtime.js';
@@ -72,6 +73,15 @@ export function registerRoutes(
       user.id,
       path.parse(request.params).id,
       listStudentsQuerySchema.parse(request.query),
+    );
+  });
+  registerRoute(app, 'get__api_classes_id_students_page', async (request) => {
+    const user = await identity.read(requestToken(request), { anyOf: ['classes.read'] });
+    return repository.listStudentsPage(
+      runtime.transactions.connection(),
+      user.id,
+      path.parse(request.params).id,
+      listStudentsPageQuerySchema.parse(request.query),
     );
   });
   registerRoute(app, 'get__api_classes_id_students_studentId', async (request) => {

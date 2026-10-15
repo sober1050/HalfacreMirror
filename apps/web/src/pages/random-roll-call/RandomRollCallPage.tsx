@@ -19,7 +19,7 @@ import type { Classroom, RandomRollCallStudent } from '@halfacre/contracts';
 import { useSearchParams } from 'react-router-dom';
 import { normalizeError } from '../../api/client';
 import { AppModal, EmptyState, ErrorNotice } from '../../components/index';
-import { DataTable, ListToolbar, TablePagination } from '../../components/DataTable/index';
+import { DataTable, ListToolbar } from '../../components/DataTable/index';
 import { useRemoteList } from '../../hooks/useRemoteList';
 import { useSession } from '../../stores/session';
 import { DrawStage } from './components/DrawStage';
@@ -91,6 +91,8 @@ function RandomSession({
   const [modeOpen, setModeOpen] = useState(false);
   const [showRoster, setShowRoster] = useState(false);
   const [page, setPage] = useState(1);
+  const [historySearch, setHistorySearch] = useState('');
+  const [submittedHistorySearch, setSubmittedHistorySearch] = useState('');
   const [fullscreen, setFullscreen] = useState(false);
   const [expanded, setExpanded] = useState(false);
   const [fullscreenNote, setFullscreenNote] = useState<string | null>(null);
@@ -278,10 +280,15 @@ function RandomSession({
 
   const eligible = getEligibleStudents(state, students);
   const latest = state.history.at(-1) ?? null;
-  const history = (drawing ? state.history.slice(0, -1) : [...state.history]).reverse();
-  const totalPages = Math.max(1, Math.ceil(history.length / 10));
-  const currentPage = Math.min(page, totalPages);
-  const uniqueCount = new Set(state.history.map((entry) => entry.id)).size;
+  const matchingHistory = state.history.filter((entry) =>
+    `${entry.name} ${entry.studentNumber}`.toLocaleLowerCase().includes(submittedHistorySearch),
+  );
+  const history = (
+    drawing
+      ? matchingHistory.filter((entry) => entry.drawId !== state.history.at(-1)?.drawId)
+      : [...matchingHistory]
+  ).reverse();
+  const uniqueCount = new Set(matchingHistory.map((entry) => entry.id)).size;
   const blocked = disabled || pending || Boolean(storageError);
   const isFullscreen = fullscreen || expanded;
   const calledStudents = new Map<
@@ -525,58 +532,75 @@ function RandomSession({
           </div>
         </AppModal>
       </section>
-      <DataTable
-        label={t('random-roll-call:randomRollCallHistory')}
-        toolbar={
-          <ListToolbar
-            summary={
-              <span>
-                {t('random-roll-call:drawsSelectedStudents', {
-                  v0: state.history.length,
-                  v1: uniqueCount,
-                })}
-              </span>
-            }
-          />
-        }
-        pagination={
-          totalPages > 1 && (
-            <TablePagination
-              total={history.length}
-              page={currentPage}
-              pageSize={10}
-              onPageChange={setPage}
+      <div className="surface management-surface">
+        <DataTable
+          cacheKey={`random-history:${accountId}`}
+          label={t('random-roll-call:randomRollCallHistory')}
+          toolbar={
+            <ListToolbar
+              search={{
+                label: t('random-roll-call:searchHistory'),
+                placeholder: t('random-roll-call:searchNameOrStudentNumber'),
+                value: historySearch,
+                onChange: setHistorySearch,
+              }}
+              onSearch={() => {
+                setSubmittedHistorySearch(historySearch.trim().toLocaleLowerCase());
+                setPage(1);
+              }}
+              onReset={() => {
+                setHistorySearch('');
+                setSubmittedHistorySearch('');
+                setPage(1);
+              }}
             />
-          )
-        }
-        rowKey="drawId"
-        dataSource={history.slice((currentPage - 1) * 10, currentPage * 10)}
-        emptyDescription={t('random-roll-call:noHistoryYetWhoWillBeNext')}
-        columns={[
-          {
-            title: t('random-roll-call:name'),
-            dataIndex: 'name',
-            rowScope: 'row',
-            render: (name: string) => <strong>{name}</strong>,
-          },
-          {
-            title: t('random-roll-call:studentNumber2'),
-            dataIndex: 'studentNumber',
-            render: (value: string) => value || '—',
-          },
-          {
-            title: t('random-roll-call:selectedAt'),
-            dataIndex: 'drawnAt',
-            render: (drawnAt: string) => <time dateTime={drawnAt}>{dateTime(drawnAt)}</time>,
-          },
-          {
-            title: t('random-roll-call:drawOrder'),
-            key: 'order',
-            render: (_, entry) =>
-              t('random-roll-call:draw', { v0: state.history.indexOf(entry) + 1 }),
-          },
-        ]}
-      />
+          }
+          pagination={{
+            page,
+            pageSize: 10,
+            onPageChange: setPage,
+            summary: () =>
+              t('random-roll-call:drawsSelectedStudents', {
+                v0: matchingHistory.length,
+                v1: uniqueCount,
+              }),
+          }}
+          rowKey="drawId"
+          dataSource={history}
+          emptyDescription={t('random-roll-call:noHistoryYetWhoWillBeNext')}
+          columns={[
+            {
+              title: t('random-roll-call:name'),
+              dataIndex: 'name',
+              key: 'name',
+              sorter: (a, b) => a.name.localeCompare(b.name),
+              rowScope: 'row',
+              render: (name: string) => <strong>{name}</strong>,
+            },
+            {
+              title: t('random-roll-call:studentNumber2'),
+              dataIndex: 'studentNumber',
+              key: 'studentNumber',
+              sorter: (a, b) =>
+                a.studentNumber.localeCompare(b.studentNumber, undefined, { numeric: true }),
+              render: (value: string) => value || '—',
+            },
+            {
+              title: t('random-roll-call:selectedAt'),
+              dataIndex: 'drawnAt',
+              key: 'drawnAt',
+              sorter: (a, b) => a.drawnAt.localeCompare(b.drawnAt),
+              render: (drawnAt: string) => <time dateTime={drawnAt}>{dateTime(drawnAt)}</time>,
+            },
+            {
+              title: t('random-roll-call:drawOrder'),
+              key: 'order',
+              render: (_, entry) =>
+                t('random-roll-call:draw', { v0: state.history.indexOf(entry) + 1 }),
+            },
+          ]}
+        />
+      </div>
     </>
   );
 }
@@ -634,7 +658,7 @@ export function RandomRollCallPage() {
   const selected = classes.items.find((item) => item.id === selectedId);
   return (
     <div className="random-page">
-      <div className="random-class-select surface">
+      <div className="random-class-select surface" aria-busy={classes.loading}>
         <GraduationCap size={22} aria-hidden="true" />
         <Select
           aria-label={t('random-roll-call:randomRollCallClass')}
@@ -652,14 +676,16 @@ export function RandomRollCallPage() {
           type="text"
           size="small"
           disabled={classes.loading}
+          loading={classes.loading ? { delay: 200 } : false}
+          icon={<RefreshCw size={15} />}
           aria-label={t('random-roll-call:refreshRandomRollCallClasses')}
           onClick={() => void classes.reload()}
-        >
-          <RefreshCw size={15} />
-        </Button>
+        />
       </div>
       {classes.error && <ErrorNotice message={classes.error} retry={() => void classes.reload()} />}
-      {classes.loading && <p role="status">{t('random-roll-call:loadingClasses')}</p>}
+      {classes.loading && !classes.hasLoaded && (
+        <p role="status">{t('random-roll-call:loadingClasses')}</p>
+      )}
       {!classes.error && selected && user ? (
         <ClassSession key={selected.id} accountId={user.id} classroom={selected} />
       ) : (

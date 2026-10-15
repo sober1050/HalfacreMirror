@@ -53,6 +53,12 @@ export const routeContracts: RouteContract[] = [
     response: z.array(c.accountSchema),
   },
   {
+    method: 'GET',
+    url: '/api/accounts/page',
+    query: c.listAccountsPageQuerySchema,
+    response: c.accountsPageSchema,
+  },
+  {
     method: 'POST',
     url: '/api/accounts',
     body: c.createAccountSchema,
@@ -78,6 +84,12 @@ export const routeContracts: RouteContract[] = [
     url: '/api/roles',
     query: c.listRolesQuerySchema,
     response: z.array(c.roleSchema),
+  },
+  {
+    method: 'GET',
+    url: '/api/roles/page',
+    query: c.listRolesPageQuerySchema,
+    response: c.rolesPageSchema,
   },
   {
     method: 'POST',
@@ -132,6 +144,13 @@ export const routeContracts: RouteContract[] = [
     response: z.array(c.studentResponseSchema),
   },
   {
+    method: 'GET',
+    url: '/api/classes/:id/students/page',
+    params: path,
+    query: c.listStudentsPageQuerySchema,
+    response: c.studentsPageSchema,
+  },
+  {
     method: 'POST',
     url: '/api/classes/:id/students',
     params: path,
@@ -177,6 +196,19 @@ export const routeContracts: RouteContract[] = [
     url: '/api/attendance',
     query: c.listAttendanceQuerySchema,
     response: z.array(c.attendanceRecordSchema),
+  },
+  {
+    method: 'GET',
+    url: '/api/attendance/page',
+    query: c.listAttendancePageQuerySchema,
+    response: c.attendancePageSchema,
+  },
+  {
+    method: 'GET',
+    url: '/api/attendance/:id/entries/page',
+    params: path,
+    query: c.listAttendanceEntriesQuerySchema,
+    response: c.attendanceEntriesPageSchema,
   },
   {
     method: 'POST',

@@ -1,17 +1,19 @@
+import { useSession } from '../../stores/session';
 import { useFormatters } from '../../hooks/useFormatters';
-import { attendanceApi, attendancePath, attendanceClassesPath } from '../../api/attendance';
+import { attendanceApi, attendancePagePath, attendanceClassesPath } from '../../api/attendance';
 import { t } from '../../locales';
 import { useTranslation } from 'react-i18next';
 import { type AppError } from '../../common/errors';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Button, Select, Spin } from 'antd';
+import { Button, Select, Spin, Tag } from 'antd';
 import { ClipboardCheck, GraduationCap, History, Play, RefreshCw } from 'lucide-react';
-import type { AttendanceRecord, Classroom } from '@halfacre/contracts';
+import { attendancePageSchema, type AttendanceRecord, type Classroom } from '@halfacre/contracts';
 import { useSearchParams } from 'react-router-dom';
 import { normalizeError } from '../../api/client';
 import { EmptyState, ErrorNotice } from '../../components/index';
-import { DataTable, ListToolbar, TablePagination } from '../../components/DataTable/index';
+import { DataTable, ListToolbar } from '../../components/DataTable/index';
 import { useRemoteList } from '../../hooks/useRemoteList';
+import { usePagedList } from '../../hooks/usePagedList';
 import { AttendanceSession } from './components/AttendanceSession';
 import '../classes/classes.css';
 import './attendance.css';
@@ -27,136 +29,146 @@ function AttendanceHistory({
 }) {
   useTranslation();
   const { dateTime: attendanceTime } = useFormatters();
+  const { user } = useSession();
+  const [search, setSearch] = useState('');
   const [status, setStatus] = useState('');
-  const [page, setPage] = useState(1);
-  const basePath = attendancePath(classId ? new URLSearchParams({ classId }) : undefined);
-  const records = useRemoteList<AttendanceRecord>(basePath);
-  const pageSize = 10;
-  const pages = Math.max(1, Math.ceil(records.items.length / pageSize));
-  const currentPage = Math.min(page, pages);
+  const records = usePagedList<AttendanceRecord>(
+    attendancePagePath,
+    attendancePageSchema,
+    classId ? { classId } : {},
+  );
 
-  function filter(value: string) {
-    setStatus(value);
-    setPage(1);
-    const query = new URLSearchParams();
-    if (classId) query.set('classId', classId);
-    if (value) query.set('status', value);
-    void records.search(attendancePath(query));
+  function searchRecords() {
+    const query: Record<string, string> = {};
+    if (classId) query.classId = classId;
+    if (status) query.status = status;
+    if (search.trim()) query.search = search.trim();
+    void records.search(query);
+  }
+  function resetSearch() {
+    setSearch('');
+    setStatus('');
+    void records.search(classId ? { classId } : {});
   }
 
   return (
-    <DataTable<AttendanceRecord>
-      label={t('attendance:attendanceRecords')}
-      loading={records.loading}
-      error={records.error}
-      onRetry={() => void records.reload()}
-      toolbar={
-        <ListToolbar
-          filters={
-            <Select
-              aria-label={t('attendance:recordStatus')}
-              value={status || 'all'}
-              onChange={(value) => filter(value === 'all' ? '' : String(value ?? ''))}
-              className="status-filter"
-              options={[
-                { value: 'all', label: t('attendance:allStatuses') },
-                { value: 'in_progress', label: t('attendance:inProgress') },
-                { value: 'completed', label: t('attendance:completed') },
-              ]}
-            />
-          }
-          actions={{
-            extra: (
-              <Button onClick={() => void records.reload()}>
-                <RefreshCw size={16} />
-                {t('attendance:refreshRecords')}
-              </Button>
-            ),
-          }}
-          summary={<span>{t('attendance:records', { v0: records.items.length })}</span>}
-          loading={records.loading}
-        />
-      }
-      pagination={
-        pages > 1 && (
-          <TablePagination
-            total={records.items.length}
-            page={currentPage}
-            pageSize={pageSize}
-            onPageChange={setPage}
+    <div className="surface management-surface">
+      <DataTable<AttendanceRecord>
+        cacheKey={`attendance-history:${user?.id}`}
+        label={t('attendance:attendanceRecords')}
+        loading={records.loading}
+        error={records.error}
+        onRetry={() => void records.reload()}
+        onChange={records.onChange}
+        toolbar={
+          <ListToolbar
+            search={{
+              label: t('attendance:searchClassName'),
+              placeholder: t('attendance:searchClassName'),
+              value: search,
+              onChange: setSearch,
+            }}
+            filters={
+              <Select
+                aria-label={t('attendance:recordStatus')}
+                value={status || 'all'}
+                onChange={(value) => setStatus(value === 'all' ? '' : value)}
+                className="status-filter"
+                options={[
+                  { value: 'all', label: t('attendance:allStatuses') },
+                  { value: 'in_progress', label: t('attendance:inProgress') },
+                  { value: 'completed', label: t('attendance:completed') },
+                ]}
+              />
+            }
+            actions={{
+              extra: (
+                <Button onClick={() => void records.reload()}>
+                  <RefreshCw size={16} />
+                  {t('attendance:refreshRecords')}
+                </Button>
+              ),
+            }}
+            onSearch={searchRecords}
+            searchLabel={t('attendance:findRecords')}
+            onReset={resetSearch}
+            loading={records.loading}
           />
-        )
-      }
-      dataSource={records.items.slice((currentPage - 1) * pageSize, currentPage * pageSize)}
-      emptyDescription={
-        records.loading
-          ? t('attendance:loadingAttendanceRecords')
-          : t('attendance:noAttendanceRecords')
-      }
-      columns={[
-        {
-          title: t('attendance:class'),
-          key: 'className',
-          rowScope: 'row',
-          render: (_, record) => (
-            <>
-              <strong className="student-name">{record.className}</strong>
-              {!record.classId && <span className="muted">{t('attendance:classDeleted')}</span>}
-            </>
-          ),
-        },
-        {
-          title: t('attendance:startedAt'),
-          key: 'startedAt',
-          render: (_, record) => (
-            <time dateTime={record.startedAt}>{attendanceTime(record.startedAt)}</time>
-          ),
-        },
-        {
-          title: t('attendance:attendance'),
-          key: 'counts',
-          render: (_, record) => (
-            <>
-              {t('attendance:presentAbsentPending', {
-                v0: record.presentCount,
-                v1: record.absentCount,
-                v2: record.pendingCount,
-              })}
-            </>
-          ),
-        },
-        {
-          title: t('attendance:status'),
-          key: 'status',
-          render: (_, record) => (
-            <span className={`status-label ${record.completedAt ? '' : 'is-disabled'}`}>
-              <i />
-              {record.completedAt ? t('attendance:completed') : t('attendance:inProgress')}
-            </span>
-          ),
-        },
-        {
-          title: t('attendance:actions'),
-          key: 'actions',
-          render: (_, record) => (
-            <div className="row-actions">
-              <Button
-                type="text"
-                size="small"
-                disabled={disabled}
-                aria-label={t('attendance:viewAttendanceForAt', {
-                  v0: record.className,
-                  v1: attendanceTime(record.startedAt),
+        }
+        pagination={{
+          ...records.pagination,
+          summary: (total) => t('attendance:records', { v0: total }),
+        }}
+        dataSource={records.items}
+        emptyDescription={t('attendance:noAttendanceRecords')}
+        columns={[
+          {
+            title: t('attendance:class'),
+            key: 'className',
+            sorter: true,
+            rowScope: 'row',
+            render: (_, record) => (
+              <>
+                <strong className="student-name">{record.className}</strong>
+                {!record.classId && <span className="muted">{t('attendance:classDeleted')}</span>}
+              </>
+            ),
+          },
+          {
+            title: t('attendance:startedAt'),
+            key: 'startedAt',
+            sorter: true,
+            render: (_, record) => (
+              <time dateTime={record.startedAt}>{attendanceTime(record.startedAt)}</time>
+            ),
+          },
+          {
+            title: t('attendance:attendance'),
+            key: 'counts',
+            render: (_, record) => (
+              <>
+                {t('attendance:presentAbsentPending', {
+                  v0: record.presentCount,
+                  v1: record.absentCount,
+                  v2: record.pendingCount,
                 })}
-                onClick={() => onOpen(record)}
-              >
-                {t('attendance:viewRecord')}
-              </Button>
-            </div>
-          ),
-        },
-      ]}
-    />
+              </>
+            ),
+          },
+          {
+            title: t('attendance:status'),
+            key: 'status',
+            sorter: true,
+            render: (_, record) => (
+              <Tag className={`status-tag ${record.completedAt ? '' : 'is-disabled'}`}>
+                <i />
+                {record.completedAt ? t('attendance:completed') : t('attendance:inProgress')}
+              </Tag>
+            ),
+          },
+          {
+            title: t('attendance:actions'),
+            key: 'actions',
+            render: (_, record) => (
+              <div className="row-actions">
+                <Button
+                  type="text"
+                  size="small"
+                  disabled={disabled}
+                  aria-label={t('attendance:viewAttendanceForAt', {
+                    v0: record.className,
+                    v1: attendanceTime(record.startedAt),
+                  })}
+                  onClick={() => onOpen(record)}
+                >
+                  {t('attendance:viewRecord')}
+                </Button>
+              </div>
+            ),
+          },
+        ]}
+      />
+    </div>
   );
 }
 
@@ -247,7 +259,7 @@ export function AttendancePage() {
         {classes.error && (
           <ErrorNotice message={classes.error} retry={() => void classes.reload()} />
         )}
-        {classes.loading && (
+        {classes.loading && !classes.hasLoaded && (
           <div className="class-picker-loading" role="status">
             <Spin size="small" />
             {t('attendance:loadingClasses')}

@@ -10,11 +10,11 @@
 
 班级持有 `owner_id`，取自服务端认证结果 `user.id`；学生没有独立 owner 字段，只经由 `class_id` 继承归属。管理员也不能读取或修改其他账户的班级、学生。写请求不能通过 payload 选择 owner、创建时间或学生所属班级。
 
-菜单 `classes` 的路径是 `/classes`，授予 `classes.read` 和 `classes.manage`。查询结果直接返回数组，服务器没有分页参数。
+菜单 `classes` 的路径是 `/classes`，授予 `classes.read` 和 `classes.manage`。班级选择器与完整名册接口返回数组；学生表格使用独立的服务端分页查询接口。
 
 ## 代码入口
 
-班级选择、学生列表和编辑表单使用 Ant Design 与[公共组件](../components/README.md)；学生表格通过 `columns` / `dataSource` 描述，分页和请求状态仍归业务页面，公共样式统一清晰内容表面与功能强调色。
+班级选择、学生列表和编辑表单使用 Ant Design 与[公共组件](../components/README.md)；学生表格通过 `columns` / `dataSource` 描述，页面持有查询、请求及受控页码，服务端先筛选和排序再分页，公共表格展示当前页并提供列设置，公共样式统一清晰内容表面与功能强调色。班级选择器的独立加载区域仅在首次请求显示，后续查询或更新人数时保留原列表与高度，通过查询按钮和忙碌状态反馈，避免推动手机上的学生表格。
 
 | 入口                                                                                                                  | 当前消费者与责任                                             |
 | --------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------ |
@@ -37,9 +37,9 @@
 
 ### 学生前端流程与导入出口
 
-`ClassStudents` 每页展示 10 条。班级与学生表单使用 Ant `Form` / `Form.Item`，通过[契约规则适配](../components/form-validation.md)逐字段校验，显式关闭浏览器校验气泡；字段错误随当前语言显示。提交前再次解析完整 `classSchema` / `studentSchema`，保存 trim 后的数据，用户内容不做翻译。保存或删除成功后重查当前学生查询，并通知父页重查班级人数；失败保留草稿和错误。
+`ClassStudents` 使用 [usePagedList](../../apps/web/src/hooks/usePagedList.ts) 保存已提交查询、多条件排序和服务端页码，每页展示 10 条；请求取消和迟到响应保护由该 Hook 负责。班级与学生表单使用 Ant `Form` / `Form.Item`，通过[契约规则适配](../components/form-validation.md)逐字段校验，显式关闭浏览器校验气泡；字段错误随当前语言显示。提交前再次解析完整 `classSchema` / `studentSchema`，保存 trim 后的数据，用户内容不做翻译。保存或删除成功后重查当前学生查询，并通知父页重查班级人数；失败保留草稿和错误。
 
-导入成功会清空学生搜索、返回第一页并重新读取全名册；完整名册导出会单独请求不带 search 的学生列表，不只导出当前页或筛选结果。Excel 解析、预览、取消、Worker 和文件格式边界见 [学生文件处理](student-transfer.md)，此处只维护服务端落库契约。
+导入成功会清空学生搜索、返回第一页并重新查询学生；完整名册导出仍单独请求不带 search 的完整学生列表，不只导出当前页或筛选结果。Excel 解析、预览、取消、Worker 和文件格式边界见 [学生文件处理](student-transfer.md)，此处只维护服务端落库契约。
 
 ## 数据与接口
 
@@ -61,14 +61,15 @@
 
 ### 学生名册
 
-| 方法与路径                                    | 权限             | 输入                                      | 成功响应                |
-| --------------------------------------------- | ---------------- | ----------------------------------------- | ----------------------- |
-| `GET /api/classes/:id/students`               | `classes.read`   | 班级雪花 ID；可选 query `search`          | `200 Student[]`         |
-| `GET /api/classes/:id/students/:studentId`    | `classes.read`   | 两个雪花 ID                               | `200 Student`           |
-| `POST /api/classes/:id/students`              | `classes.manage` | `{ name, studentNumber?, notes? }`        | `201 Student`           |
-| `PATCH /api/classes/:id/students/:studentId`  | `classes.manage` | `{ name, studentNumber?, notes? }`        | `200 Student`           |
-| `DELETE /api/classes/:id/students/:studentId` | `classes.manage` | 两个雪花 ID，无业务 body                  | `200 { ok: true }`      |
-| `POST /api/classes/:id/students/import`       | `classes.manage` | `{ students: StudentInput[] }`，1–1000 条 | `201 { importedCount }` |
+| 方法与路径                                    | 权限             | 输入                                                   | 成功响应                                          |
+| --------------------------------------------- | ---------------- | ------------------------------------------------------ | ------------------------------------------------- |
+| `GET /api/classes/:id/students`               | `classes.read`   | 班级雪花 ID；可选 query `search`                       | `200 Student[]`                                   |
+| `GET /api/classes/:id/students/page`          | `classes.read`   | 班级雪花 ID；可选 `search`、`sort`、`page`、`pageSize` | `200 { items: Student[], total, page, pageSize }` |
+| `GET /api/classes/:id/students/:studentId`    | `classes.read`   | 两个雪花 ID                                            | `200 Student`                                     |
+| `POST /api/classes/:id/students`              | `classes.manage` | `{ name, studentNumber?, notes? }`                     | `201 Student`                                     |
+| `PATCH /api/classes/:id/students/:studentId`  | `classes.manage` | `{ name, studentNumber?, notes? }`                     | `200 Student`                                     |
+| `DELETE /api/classes/:id/students/:studentId` | `classes.manage` | 两个雪花 ID，无业务 body                               | `200 { ok: true }`                                |
+| `POST /api/classes/:id/students/import`       | `classes.manage` | `{ students: StudentInput[] }`，1–1000 条              | `201 { importedCount }`                           |
 
 `Student` 返回 `id, classId, studentNumber, name, notes, createdAt`；内部 `sortOrder` 不返回。`StudentInput` 的所有字符串先 trim、拒绝 NUL：姓名必填 1–60，学号最多 40，备注最多 500；省略学号或备注会解析为空字符串。
 
@@ -76,11 +77,15 @@
 
 学生查询先确认班级属于当前账户，然后对学号、姓名、备注的拼接文本做字面 `ILIKE` 搜索。返回按 `createdAt`、内部 identity `sortOrder` 升序；同批导入创建时间相同，`sortOrder` 保证原始行序。编辑不修改排序序号。
 
+表格专用 `/students/page` 复用相同的归属与字面搜索规则。`page` 默认 1、最大 1000000，`pageSize` 默认 10、最大 100；均为正整数。`sort` 是按优先级排列的逗号分隔条件，例如 `name:asc,studentNumber:desc`，字段白名单为 `studentNumber / name / notes`，最多 5 条且不得重复，方向仅 `asc / desc`。文本按数据库排序规则比较，不按界面译文或浏览器自然数排序。未指定排序时保留创建时间和名册顺序；所有分页排序追加 ID 升序，保证相同字段值下的顺序稳定。
+
+数据库先应用筛选和全部排序条件，再执行 `LIMIT / OFFSET`；`total` 使用同一归属和筛选条件单独计数，返回页码收敛至有效范围，零条结果返回第 1 页。每个计数和取页语句均限定班级与当前账户，查询其他账户班级或不存在班级仍返回 404。完整 `/students` 接口和 `ClassesCapability.getOwnedRoster` 不分页，继续服务导出、随机点名完整候选名单及出勤创建快照。
+
 ## 权限与异常
 
 ### 验证、错误与事务
 
-班级/学生 body、批量导入外层和元素均为 `z.strictObject`，拒绝未知字段。列表 query 只接受可选 `search`，trim 后最多 200，拒绝 NUL、未知键和重复成数组的值。路径雪花 ID 在入口校验。
+班级/学生 body、批量导入外层和元素均为 `z.strictObject`，拒绝未知字段。完整列表 query 只接受可选 `search`，分页接口另外接受上述页码与排序参数；search trim 后最多 200，拒绝 NUL、未知键和重复成数组的值。路径雪花 ID 在入口校验。
 
 每个写接口通过 `mutate` 在一个事务中取得安全锁、重新认证权限，然后调用本模块用例与仓储。这些函数本身接受 `Connection`，不会自行开始事务；内部调用者必须保留入口提供的事务边界。
 
@@ -91,6 +96,8 @@
 常见错误为 `400 VALIDATION_FAILED`、`404 NOT_FOUND`、`413 INVALID_REQUEST`（body 超限）、`401 UNAUTHENTICATED`、`403 FORBIDDEN`。数据库错误处理见 [后端运行时](../backend/runtime.md#错误与响应)。
 
 ## 使用与扩展
+
+表格的外部边框由页面容器提供；列顺序、左右固定、宽度和显隐通过[公共列设置](../components/data-table.md)管理，按账户与表格用途保存到浏览器。学生表格通过 `/students/page` 提交搜索、多条件排序和页码，公共表格使用服务端分页模式，不在当前页重复排序或切片。学生总数使用响应的 `total` 显示在公共分页区，零条或单页仍保留统计与禁用的翻页按钮。独立班级选择器的班级数与班级人数不属于表格分页，继续原位显示；接口查询和写入规则保持在业务页面。
 
 ### 扩展入口与已有测试
 
@@ -110,6 +117,8 @@
 ## 验证方式
 
 [integration.test.ts](../../apps/api/test/integration.test.ts) 检查所有班级/学生操作的账户隔离（含管理员）、CRUD、计数、可选字段、字面搜索、显式关联清理、伪造输入、即时撤权与 seed 保留撤销，以及批量原子性/顺序/大小限制。[classes.spec.ts](../../tests/browser/classes.spec.ts) 检查浏览器 CRUD、刷新、切班迟到响应、失败重试和文件流程。这里描述已读用例，运行及环境边界见 [测试指南](../development/testing.md)。
+
+[分页契约测试](../../packages/contracts/test/pagination.test.ts) 检查分页输入边界、排序字段白名单和响应结构；[真实数据库分页测试](../../apps/api/test/list-pagination.test.ts) 检查学生多条件排序、总数、页码收敛、账户隔离，以及完整名册接口不被默认页大小截断。两者分别证明协议和数据库行为，不能用仅运行契约测试替代数据库验收。
 
 命令：`pnpm --filter @halfacre/api test`；`PLAYWRIGHT_CHANNEL=chrome pnpm exec playwright test tests/browser/classes.spec.ts`。运行数据库用例前，按[测试指南](../development/testing.md)设置名称以 `_test` 结尾的专用 `TEST_DATABASE_URL`；该组测试会清表，未配置会跳过。浏览器用例需要已启动服务和有效测试凭据。
 

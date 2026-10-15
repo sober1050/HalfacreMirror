@@ -1,13 +1,16 @@
 import type { IdGenerator } from '../../../platform/identifiers/index.js';
-import { and, asc, count, eq, inArray, sql } from 'drizzle-orm';
-import type {
-  ClassInput,
-  Classroom,
-  ListClassesQuery,
-  ListStudentsQuery,
-  Student,
-  StudentInput,
-  ImportStudentsResult,
+import { and, asc, count, desc, eq, inArray, sql } from 'drizzle-orm';
+import {
+  parseSort,
+  type ClassInput,
+  type Classroom,
+  type ListClassesQuery,
+  type ListStudentsQuery,
+  type ListStudentsPageQuery,
+  type PageResult,
+  type Student,
+  type StudentInput,
+  type ImportStudentsResult,
 } from '@halfacre/contracts';
 import type { Connection } from '../../../platform/database/client.js';
 import { classes, students } from '../models/schema.js';
@@ -141,6 +144,44 @@ export async function listStudents(
     )
     .orderBy(asc(students.createdAt), asc(students.sortOrder));
   return rows.map(presentStudent);
+}
+
+export async function listStudentsPage(
+  connection: Connection,
+  ownerId: string,
+  classId: string,
+  query: ListStudentsPageQuery,
+): Promise<PageResult<Student>> {
+  await findClass(connection, ownerId, classId);
+  const where = and(
+    studentScope(connection, ownerId, classId),
+    query.search
+      ? sql`concat_ws(' ', ${students.studentNumber}, ${students.name}, ${students.notes}) ILIKE ${literalPattern(query.search)} ESCAPE '!'`
+      : undefined,
+  );
+  const [rowCount] = await connection.select({ count: count() }).from(students).where(where);
+  const total = rowCount?.count ?? 0;
+  const page = Math.min(query.page, Math.max(1, Math.ceil(total / query.pageSize)));
+  const sortColumns = {
+    studentNumber: students.studentNumber,
+    name: students.name,
+    notes: students.notes,
+  };
+  const order = parseSort(query.sort).map(({ field, direction }) => {
+    const column = sortColumns[field as keyof typeof sortColumns];
+    return direction === 'desc' ? desc(column) : asc(column);
+  });
+  const rows = await connection
+    .select()
+    .from(students)
+    .where(where)
+    .orderBy(
+      ...(order.length ? order : [asc(students.createdAt), asc(students.sortOrder)]),
+      asc(students.id),
+    )
+    .limit(query.pageSize)
+    .offset((page - 1) * query.pageSize);
+  return { items: rows.map(presentStudent), total, page, pageSize: query.pageSize };
 }
 
 export async function findStudent(

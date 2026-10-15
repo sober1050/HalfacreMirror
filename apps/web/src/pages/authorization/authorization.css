@@ -87,7 +87,7 @@
   padding: var(--panel-padding);
   border: 1px solid var(--border);
   border-radius: 11px;
-  background: rgba(255, 255, 255, 0.5);
+  background: var(--glass-control);
   transition:
     background-color var(--motion-interaction),
     border-color var(--motion-interaction);
@@ -130,7 +130,7 @@
   gap: 10px;
   padding: var(--panel-padding);
   border-top: 1px solid var(--border);
-  background: rgba(255, 255, 255, 0.3);
+  background: var(--glass-control);
 }
 .authorization-footer > span {
   display: flex;

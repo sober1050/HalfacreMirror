@@ -196,7 +196,12 @@
     "forExampleSickLeaveOrPersonalLeaveMayBe": "Optional",
     "changingToPresentClearsThePreviousAbsenceReason": "Changing to Present clears the previous absence reason.",
     "cancel": "Cancel",
-    "saveRecord": "Save record"
+    "saveRecord": "Save record",
+    "searchClassName": "Search class name",
+    "findRecords": "Find attendance records",
+    "searchEntries": "Search attendance entries",
+    "searchStudentNumberNameOrReason": "Search student number, name or absence reason",
+    "findEntries": "Find attendance entries"
   },
   "authorization": {
     "menuAccessSavedPermissionsTakeEffectImmediatelyForLinked": "Access saved",
@@ -377,7 +382,9 @@
     "studentNumber3": ", student number {{v0}}",
     "selected": "Selected: {{v0}}{{v1}}",
     "eachDrawIncludesStudents_one": "Each draw includes {{count}} student",
-    "eachDrawIncludesStudents_other": "Each draw includes {{count}} students"
+    "eachDrawIncludesStudents_other": "Each draw includes {{count}} students",
+    "searchHistory": "Search roll call history",
+    "searchNameOrStudentNumber": "Search name or student number"
   },
   "roles": {
     "roleCreatedConfigureItsFeaturesInMenuAccess": "Role created",
@@ -562,5 +569,36 @@
       "active": "Active",
       "disabled": "Disabled"
     }
+  },
+  "table": {
+    "columns": "Columns",
+    "moveUp": "Move up: {{name}}",
+    "moveDown": "Move down: {{name}}",
+    "fixed": "Pin: {{name}}",
+    "width": "Width: {{name}}",
+    "automatic": "Auto",
+    "notFixed": "Unpinned",
+    "fixedLeft": "Pin left",
+    "fixedRight": "Pin right",
+    "resetColumns": "Reset columns",
+    "done": "Done",
+    "storageFailed": "Column settings not saved",
+    "dragColumn": "Reorder {{name}}",
+    "pinLeft": "Pin {{name}} left",
+    "pinRight": "Pin {{name}} right",
+    "resizeColumn": "Resize column: {{name}}",
+    "closeColumns": "Close column settings",
+    "sort": "Sort",
+    "sortConditions": "Sort conditions",
+    "closeSorts": "Close sort settings",
+    "dragSort": "Change sort priority: {{name}}",
+    "sortField": "Sort field: {{name}}",
+    "sortAscending": "Ascending: {{name}}",
+    "sortDescending": "Descending: {{name}}",
+    "removeSort": "Remove sort: {{name}}",
+    "addSort": "Add condition",
+    "totalRows_one": "{{count}} row",
+    "totalRows_other": "{{count}} rows",
+    "pageOf": "Page {{current}} / {{pages}}"
   }
 }

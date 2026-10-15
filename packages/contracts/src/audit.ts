@@ -1,5 +1,12 @@
 import { z } from 'zod';
-import { entityIdSchema, instantSchema, utcInstantSchema } from './common.js';
+import {
+  entityIdSchema,
+  instantSchema,
+  pageResultSchema,
+  paginationQueryShape,
+  sortQuerySchema,
+  utcInstantSchema,
+} from './common.js';
 
 export const auditActions = [
   'account.created',
@@ -12,16 +19,17 @@ export const auditActions = [
   'role.menus_changed',
 ] as const;
 export type AuditAction = (typeof auditActions)[number];
-const pageNumber = z.coerce.number().int().min(1);
+export const auditSortFields = ['occurredAt', 'actor', 'action', 'target'] as const;
 export const listAuditEventsQuerySchema = z
   .strictObject({
+    ...paginationQueryShape,
     actorId: entityIdSchema.optional(),
     action: z.enum(auditActions).optional(),
     targetId: entityIdSchema.optional(),
     from: instantSchema.optional(),
     to: instantSchema.optional(),
-    page: pageNumber.default(1),
-    pageSize: pageNumber.max(100).default(20),
+    pageSize: paginationQueryShape.pageSize.default(20),
+    sort: sortQuerySchema(auditSortFields),
   })
   .refine((value) => !value.from || !value.to || Date.parse(value.from) < Date.parse(value.to), {
     path: ['to'],
@@ -38,12 +46,7 @@ export const auditEventSchema = z.object({
   traceId: z.string(),
   changes: z.record(z.string(), z.unknown()),
 });
-export const auditEventsResultSchema = z.object({
-  items: z.array(auditEventSchema),
-  total: z.number().int().nonnegative(),
-  page: z.number().int().positive(),
-  pageSize: z.number().int().min(1).max(100),
-});
+export const auditEventsResultSchema = pageResultSchema(auditEventSchema);
 export type ListAuditEventsQuery = z.infer<typeof listAuditEventsQuerySchema>;
 export type AuditEvent = z.infer<typeof auditEventSchema>;
 export type AuditEventsResult = z.infer<typeof auditEventsResultSchema>;

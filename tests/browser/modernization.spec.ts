@@ -1,6 +1,7 @@
 import { resolve } from 'node:path';
 import { createRequire } from 'node:module';
 import { test, expect, type BrowserContext, type Locator, type Page } from '@playwright/test';
+import { accountsPageFixture, pageFixture } from './paged-fixtures';
 import {
   MENU_DEFINITIONS,
   type Account,
@@ -58,7 +59,8 @@ async function mock(context: BrowserContext, admin = true) {
   await context.route(
     (url) => url.pathname.startsWith('/api/'),
     async (route) => {
-      const path = new URL(route.request().url()).pathname;
+      const url = new URL(route.request().url());
+      const path = url.pathname;
       calls.push(path);
       if (path === '/api/auth/me')
         return route.fulfill({
@@ -103,14 +105,48 @@ async function mock(context: BrowserContext, admin = true) {
         });
       const responses: Record<string, unknown> = {
         '/api/accounts': [account],
+        '/api/accounts/page': () => accountsPageFixture([account], url),
         '/api/roles': [role],
+        '/api/roles/page': () =>
+          pageFixture(
+            [role].filter((row) =>
+              `${row.name} ${row.code} ${row.description}`
+                .toLowerCase()
+                .includes((url.searchParams.get('search') || '').trim().toLowerCase()),
+            ),
+            url,
+            {
+              role: (row) => row.name,
+              description: (row) => (row.builtIn ? '' : row.description),
+              accounts: (row) => row.accountCount,
+              code: (row) => row.code,
+            },
+            'code:asc',
+          ),
         '/api/menus': MENU_DEFINITIONS,
         '/api/classes': [classroom],
         [`/api/classes/${classId}/students`]: [student],
+        [`/api/classes/${classId}/students/page`]: () =>
+          pageFixture(
+            [student].filter((row) =>
+              `${row.studentNumber} ${row.name} ${row.notes}`
+                .toLowerCase()
+                .includes((url.searchParams.get('search') || '').trim().toLowerCase()),
+            ),
+            url,
+            {
+              studentNumber: (row) => row.studentNumber,
+              name: (row) => row.name,
+              notes: (row) => row.notes,
+            },
+          ),
         '/api/random-roll-call/classes': [classroom],
         [`/api/random-roll-call/classes/${classId}/students`]: [student],
       };
-      if (path in responses) return route.fulfill({ json: responses[path] });
+      if (path in responses)
+        return route.fulfill({
+          json: typeof responses[path] === 'function' ? responses[path]() : responses[path],
+        });
       return route.fulfill({ status: 404, json: { code: 'NOT_FOUND', traceId: 'browser' } });
     },
   );
@@ -530,10 +566,22 @@ for (const { locale, width } of [
     context,
   }, testInfo) => {
     const writes = await prepareFormValidation(page, context, locale, width);
-    await page.route('**/api/roles', (route) =>
-      route.fulfill({
-        json: [{ ...role, code: 'custom_teacher', name: '用户角色原文', builtIn: false }],
-      }),
+    await page.route(
+      (url) => url.pathname === '/api/roles/page',
+      (route) =>
+        route.fulfill({
+          json: pageFixture(
+            [{ ...role, code: 'custom_teacher', name: '用户角色原文', builtIn: false }],
+            new URL(route.request().url()),
+            {
+              role: (row) => row.name,
+              description: (row) => row.description,
+              accounts: (row) => row.accountCount,
+              code: (row) => row.code,
+            },
+            'code:asc',
+          ),
+        }),
     );
     await page.goto('/roles');
     expect(await page.evaluate(() => navigator.language)).toBe('zh-CN');

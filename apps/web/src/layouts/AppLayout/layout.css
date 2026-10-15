@@ -21,7 +21,7 @@
   padding: 28px 14px 18px;
   border: 1px solid var(--glass-border);
   border-radius: var(--radius-modal);
-  background: linear-gradient(145deg, #ffffffab, #ffffff66);
+  background: var(--glass-surface);
   box-shadow: var(--shadow-glass);
   backdrop-filter: var(--glass-blur);
   -webkit-backdrop-filter: var(--glass-blur);
@@ -135,6 +135,21 @@
 .list-toolbar-filters {
   flex: 1 1 360px;
 }
+.list-filter-fields {
+  display: flex;
+  flex-wrap: wrap;
+  flex: 1 1 600px;
+  gap: var(--space-sm);
+  min-width: 0;
+}
+.list-filter-field {
+  flex: 1 1 160px;
+  min-width: 0;
+}
+.list-filter-field > .ant-select,
+.list-filter-field > .ant-picker {
+  width: 100%;
+}
 .list-query-actions {
   flex-wrap: nowrap;
 }
@@ -183,5 +198,9 @@
     --page-padding: var(--space-md);
     --panel-padding: var(--space-md);
     --section-gap: var(--space-md);
+  }
+  .list-filter-fields,
+  .list-filter-field {
+    flex-basis: 100%;
   }
 }

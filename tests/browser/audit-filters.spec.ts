@@ -107,7 +107,7 @@ for (const width of [1440, 390, 320]) {
     if (width === 390) {
       await start.fill('2026:10:14 09:30:05');
       await submit();
-      const dateInput = page.locator('.audit-filters .ant-picker-input input').first();
+      const dateInput = page.getByRole('search').locator('.ant-picker-input input').first();
       for (const [language, now] of [
         ['English', 'Now'],
         ['日本語', '現在時刻'],

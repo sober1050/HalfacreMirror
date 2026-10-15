@@ -1,5 +1,12 @@
 import { z } from 'zod';
-import { entityIdSchema, listSearchSchema, utcInstantSchema } from './common.js';
+import {
+  entityIdSchema,
+  listSearchSchema,
+  pageResultSchema,
+  paginationQueryShape,
+  sortQuerySchema,
+  utcInstantSchema,
+} from './common.js';
 import { menuIds, permissionIds } from './access.js';
 
 export const passwordSchema = z.string().min(12).max(128);
@@ -17,6 +24,14 @@ export const loginSchema = z.object({
 export const listRolesQuerySchema = z.strictObject({ search: listSearchSchema });
 export const listAccountsQuerySchema = listRolesQuerySchema.extend({
   status: z.enum(['active', 'disabled']).optional(),
+});
+export const listAccountsPageQuerySchema = listAccountsQuerySchema.extend({
+  ...paginationQueryShape,
+  sort: sortQuerySchema(['teacher', 'roles', 'status', 'createdAt']),
+});
+export const listRolesPageQuerySchema = listRolesQuerySchema.extend({
+  ...paginationQueryShape,
+  sort: sortQuerySchema(['role', 'description', 'accounts']),
 });
 export const createAccountSchema = z.object({
   username: usernameSchema,
@@ -65,6 +80,8 @@ export const accountSchema = z.object({
   roles: z.array(roleSummarySchema),
   createdAt: utcInstantSchema,
 });
+export const accountsPageSchema = pageResultSchema(accountSchema);
+export const rolesPageSchema = pageResultSchema(roleSchema);
 export const sessionUserSchema = z.object({
   id: entityIdSchema,
   username: z.string(),
@@ -78,6 +95,8 @@ export type CreateAccountInput = z.infer<typeof createAccountSchema>;
 export type UpdateAccountInput = z.infer<typeof updateAccountSchema>;
 export type ListAccountsQuery = z.infer<typeof listAccountsQuerySchema>;
 export type ListRolesQuery = z.infer<typeof listRolesQuerySchema>;
+export type ListAccountsPageQuery = z.infer<typeof listAccountsPageQuerySchema>;
+export type ListRolesPageQuery = z.infer<typeof listRolesPageQuerySchema>;
 export type CreateRoleInput = z.infer<typeof createRoleSchema>;
 export type UpdateRoleInput = z.infer<typeof updateRoleSchema>;
 export type RoleSummary = z.infer<typeof roleSummarySchema>;

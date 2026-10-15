@@ -13,13 +13,21 @@ import {
   grantMenusSchema,
   listAccountsQuerySchema,
   listRolesQuerySchema,
+  listAccountsPageQuerySchema,
+  listRolesPageQuerySchema,
   entityIdSchema,
 } from '@halfacre/contracts';
 import type { Runtime } from '../../platform/database/runtime.js';
 import type { IdentityCapability } from './public.js';
 import { requestToken, clearSession, COOKIE_NAME } from '../../platform/http/session.js';
 import { IdentityService, hashPassword } from './services/service.js';
-import { listAccounts, listRoles, deleteSession } from './repositories/repository.js';
+import {
+  listAccounts,
+  listAccountsPage,
+  listRoles,
+  listRolesPage,
+  deleteSession,
+} from './repositories/repository.js';
 const path = z.object({ id: entityIdSchema });
 export function registerRoutes(
   app: FastifyInstance,
@@ -73,6 +81,13 @@ export function registerRoutes(
       listAccountsQuerySchema.parse(request.query),
     );
   });
+  registerRoute(app, 'get__api_accounts_page', async (request) => {
+    await identity.read(requestToken(request), { anyOf: ['accounts.read'] });
+    return listAccountsPage(
+      runtime.transactions.connection(),
+      listAccountsPageQuerySchema.parse(request.query),
+    );
+  });
   registerRoute(app, 'post__api_accounts', async (request, reply) => {
     const input = createAccountSchema.parse(request.body);
     await identity.read(requestToken(request), { anyOf: ['accounts.manage'] });
@@ -117,6 +132,13 @@ export function registerRoutes(
   registerRoute(app, 'get__api_roles', async (request) => {
     await identity.read(requestToken(request), { anyOf: ['roles.read', 'accounts.manage'] });
     return listRoles(runtime.transactions.connection(), listRolesQuerySchema.parse(request.query));
+  });
+  registerRoute(app, 'get__api_roles_page', async (request) => {
+    await identity.read(requestToken(request), { anyOf: ['roles.read', 'accounts.manage'] });
+    return listRolesPage(
+      runtime.transactions.connection(),
+      listRolesPageQuerySchema.parse(request.query),
+    );
   });
   registerRoute(app, 'post__api_roles', async (request, reply) =>
     reply

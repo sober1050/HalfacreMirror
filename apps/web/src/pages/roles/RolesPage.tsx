@@ -1,5 +1,5 @@
 import { localizedMessage } from '../../components/LocalizedText';
-import { rolesApi, rolesPath } from '../../api/roles';
+import { rolesApi, rolesPagePath } from '../../api/roles';
 import { roleName } from '../../common/roles';
 import { t } from '../../locales';
 import { useTranslation } from 'react-i18next';
@@ -10,6 +10,7 @@ import { Pencil, Plus, Trash2 } from 'lucide-react';
 import {
   MENU_DEFINITIONS,
   createRoleSchema,
+  rolesPageSchema,
   updateRoleSchema,
   type CreateRoleInput,
   type Role,
@@ -19,11 +20,10 @@ import { normalizeError } from '../../api/client';
 import { AppModal, ErrorNotice } from '../../components/index';
 import { contractRule } from '../../components/form-validation';
 import { useSession } from '../../stores/session';
-import { DataTable, ListToolbar, TablePagination } from '../../components/DataTable/index';
-import { useRemoteList } from '../../hooks/useRemoteList';
+import { DataTable, ListToolbar } from '../../components/DataTable/index';
+import { usePagedList } from '../../hooks/usePagedList';
 
 const emptyRole: CreateRoleInput = { code: '', name: '', description: '' };
-const pageSize = 10;
 
 export function RolesPage() {
   useTranslation();
@@ -38,13 +38,12 @@ export function RolesPage() {
   }, []);
   const { user, refresh } = useSession();
   const [search, setSearch] = useState('');
-  const [page, setPage] = useState(1);
   const [editing, setEditing] = useState<Role | 'new' | null>(null);
   const [values, setValues] = useState<CreateRoleInput>(emptyRole);
   const [deleteTarget, setDeleteTarget] = useState<Role | null>(null);
   const [pending, setPending] = useState(false);
   const [formError, setFormError] = useState<AppError | null>(null);
-  const roleList = useRemoteList<Role>(rolesPath());
+  const roleList = usePagedList<Role>(rolesPagePath(), rolesPageSchema);
   const { items: roles, loading, error, reload: load } = roleList;
   const withinScope = (role: Role) =>
     Boolean(
@@ -52,19 +51,12 @@ export function RolesPage() {
       (role.code !== 'admin' &&
         role.menuIds.every((id) => id === 'workspace' || user?.menuIds.includes(id))),
     );
-  const totalPages = Math.max(1, Math.ceil(roles.length / pageSize));
-  const currentPage = Math.min(page, totalPages);
-  const visibleRoles = roles.slice((currentPage - 1) * pageSize, currentPage * pageSize);
   function searchRoles() {
-    const query = new URLSearchParams();
-    if (search.trim()) query.set('search', search.trim());
-    setPage(1);
-    void roleList.search(rolesPath(query));
+    void roleList.search(search.trim() ? { search: search.trim() } : {});
   }
   function resetSearch() {
     setSearch('');
-    setPage(1);
-    void roleList.search(rolesPath());
+    void roleList.search({});
   }
   function edit(role: Role | 'new') {
     setEditing(role);
@@ -127,97 +119,95 @@ export function RolesPage() {
   }
   return (
     <>
-      <DataTable<Role>
-        label={t('roles:roleList')}
-        loading={loading}
-        error={error}
-        onRetry={() => void load()}
-        toolbar={
-          <ListToolbar
-            search={{
-              label: t('roles:searchRoles'),
-              placeholder: t('roles:searchRoleNameCodeOrDescription'),
-              value: search,
-              onChange: setSearch,
-            }}
-            actions={{
-              create: (
-                <Button type="primary" icon={<Plus size={17} />} onClick={() => edit('new')}>
-                  {t('roles:createRole')}
-                </Button>
-              ),
-            }}
-            summary={<span>{t('roles:roles', { v0: roles.length })}</span>}
-            onSearch={searchRoles}
-            searchLabel={t('roles:findRoles')}
-            onReset={resetSearch}
-            loading={loading}
-          />
-        }
-        pagination={
-          totalPages > 1 && (
-            <TablePagination
-              total={roles.length}
-              page={currentPage}
-              pageSize={pageSize}
-              onPageChange={setPage}
+      <div className="surface management-surface">
+        <DataTable<Role>
+          cacheKey={`roles:${user?.id}`}
+          label={t('roles:roleList')}
+          loading={loading}
+          error={error}
+          onRetry={() => void load()}
+          onChange={roleList.onChange}
+          toolbar={
+            <ListToolbar
+              search={{
+                label: t('roles:searchRoles'),
+                placeholder: t('roles:searchRoleNameCodeOrDescription'),
+                value: search,
+                onChange: setSearch,
+              }}
+              actions={{
+                create: (
+                  <Button type="primary" icon={<Plus size={17} />} onClick={() => edit('new')}>
+                    {t('roles:createRole')}
+                  </Button>
+                ),
+              }}
+              onSearch={searchRoles}
+              searchLabel={t('roles:findRoles')}
+              onReset={resetSearch}
+              loading={loading}
             />
-          )
-        }
-        dataSource={visibleRoles}
-        emptyDescription={
-          loading
-            ? t('roles:loadingRoles')
-            : roleList.submittedPath !== rolesPath()
+          }
+          pagination={{
+            ...roleList.pagination,
+            summary: (total) => t('roles:roles', { v0: total }),
+          }}
+          dataSource={roles}
+          emptyDescription={
+            roleList.filters.search
               ? t('roles:noMatchingRoles')
               : t('roles:noRolesYetSelectCreateRoleToBegin')
-        }
-        columns={[
-          {
-            title: t('roles:roles2'),
-            key: 'role',
-            rowScope: 'row',
-            render: (_, role) => (
-              <div className="role-name-cell">
-                <strong>
-                  {roleName(role)}
-                  {role.builtIn && <Tag className="builtin-tag">{t('roles:builtIn')}</Tag>}
-                </strong>
-                <span>{role.code}</span>
-              </div>
-            ),
-          },
-          {
-            title: t('roles:roleDescription'),
-            key: 'description',
-            render: (_, role) =>
-              (!role.builtIn && role.description) || <span className="muted">—</span>,
-          },
-          {
-            title: t('roles:availableMenus'),
-            key: 'menus',
-            render: (_, role) => (
-              <div className="chip-list">
-                {MENU_DEFINITIONS.filter(
-                  (menu) => menu.id === 'workspace' || role.menuIds.includes(menu.id),
-                ).map((menu) => (
-                  <Tag key={menu.id}>{t(menu.label)}</Tag>
-                ))}
-              </div>
-            ),
-          },
-          {
-            title: t('roles:linkedAccounts'),
-            key: 'accounts',
-            render: (_, role) => (
-              <span className="numeric-text">{t('roles:students', { v0: role.accountCount })}</span>
-            ),
-          },
-          {
-            title: t('roles:actions'),
-            key: 'actions',
-            render: (_, role) => (
-              <div className="role-actions">
+          }
+          columns={[
+            {
+              title: t('roles:roles2'),
+              key: 'role',
+              sorter: true,
+              rowScope: 'row',
+              render: (_, role) => (
+                <div className="role-name-cell">
+                  <strong>
+                    {roleName(role)}
+                    {role.builtIn && <Tag className="builtin-tag">{t('roles:builtIn')}</Tag>}
+                  </strong>
+                  <span>{role.code}</span>
+                </div>
+              ),
+            },
+            {
+              title: t('roles:roleDescription'),
+              key: 'description',
+              sorter: true,
+              render: (_, role) =>
+                (!role.builtIn && role.description) || <span className="muted">—</span>,
+            },
+            {
+              title: t('roles:availableMenus'),
+              key: 'menus',
+              render: (_, role) => (
+                <div className="chip-list">
+                  {MENU_DEFINITIONS.filter(
+                    (menu) => menu.id === 'workspace' || role.menuIds.includes(menu.id),
+                  ).map((menu) => (
+                    <Tag key={menu.id}>{t(menu.label)}</Tag>
+                  ))}
+                </div>
+              ),
+            },
+            {
+              title: t('roles:linkedAccounts'),
+              key: 'accounts',
+              sorter: true,
+              render: (_, role) => (
+                <span className="numeric-text">
+                  {t('roles:students', { v0: role.accountCount })}
+                </span>
+              ),
+            },
+            {
+              title: t('roles:actions'),
+              key: 'actions',
+              render: (_, role) => (
                 <div className="row-actions">
                   <Button
                     type="text"
@@ -239,17 +229,17 @@ export function RolesPage() {
                       setFormError(null);
                     }}
                   />
+                  {user?.menuIds.includes('authorization') && (
+                    <Link className="authorization-link" to={`/authorization?role=${role.id}`}>
+                      {t('roles:menuAccess')}
+                    </Link>
+                  )}
                 </div>
-                {user?.menuIds.includes('authorization') && (
-                  <Link className="authorization-link" to={`/authorization?role=${role.id}`}>
-                    {t('roles:menuAccess')}
-                  </Link>
-                )}
-              </div>
-            ),
-          },
-        ]}
-      />
+              ),
+            },
+          ]}
+        />
+      </div>
       <AppModal
         title={editing === 'new' ? t('roles:createRole') : t('roles:editRole')}
         open={editing !== null}

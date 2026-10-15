@@ -41,6 +41,35 @@
   align-items: center;
 }
 
+/* Nested controls share the surface tint without adding a blur layer per control. */
+.ant-btn-default:not(:disabled),
+.ant-input-outlined:not(:disabled):not(.ant-input-disabled),
+.ant-input-affix-wrapper-outlined:not(.ant-input-affix-wrapper-disabled),
+.ant-input-number-outlined:not(.ant-input-number-disabled),
+.ant-select-outlined:not(.ant-select-disabled),
+.ant-picker-outlined:not(.ant-picker-disabled) {
+  background: var(--glass-control);
+}
+
+.ant-btn-default:not(:disabled):hover,
+.ant-input-outlined:not(:disabled):hover,
+.ant-input-affix-wrapper-outlined:not(.ant-input-affix-wrapper-disabled):hover,
+.ant-input-number-outlined:not(.ant-input-number-disabled):hover,
+.ant-select-outlined:not(.ant-select-disabled):hover,
+.ant-picker-outlined:not(.ant-picker-disabled):hover {
+  background: var(--glass-control-hover);
+}
+
+.ant-input-affix-wrapper > .ant-input,
+.ant-select .ant-select-content {
+  background: transparent;
+}
+
+.ant-checkbox:not(.ant-checkbox-checked):not(.ant-checkbox-disabled) .ant-checkbox-inner,
+.ant-radio:not(.ant-radio-checked):not(.ant-radio-disabled) .ant-radio-inner {
+  background: var(--glass-control);
+}
+
 .ant-input-prefix {
   color: #64748b;
   margin-inline-end: 10px;
@@ -50,12 +79,28 @@
   margin-inline-end: 0;
 }
 
-.ant-dropdown .ant-dropdown-menu {
-  padding: 7px;
+/* The container owns its shadow; a filter here would isolate its backdrop blur. */
+.ant-popover {
+  filter: none;
+}
+
+.ant-dropdown .ant-dropdown-menu,
+.ant-select-dropdown,
+.ant-picker-dropdown .ant-picker-panel-container,
+.ant-popover .ant-popover-container,
+.ant-table-filter-dropdown,
+.ant-modal .ant-modal-container,
+.ant-message .ant-message-notice-content,
+.ant-notification .ant-notification-notice {
+  background: var(--glass-elevated);
   border: 1px solid var(--glass-border);
   box-shadow: var(--shadow-glass);
   backdrop-filter: var(--glass-blur);
   -webkit-backdrop-filter: var(--glass-blur);
+}
+
+.ant-dropdown .ant-dropdown-menu {
+  padding: 7px;
 }
 
 .ant-dropdown .ant-dropdown-menu-item {
@@ -63,23 +108,67 @@
   gap: 5px;
 }
 
-.ant-select-dropdown {
-  backdrop-filter: var(--glass-blur);
-  -webkit-backdrop-filter: var(--glass-blur);
+.ant-select-dropdown .ant-select-item-option-active:not(.ant-select-item-option-disabled),
+.ant-dropdown .ant-dropdown-menu-item-active {
+  background: var(--glass-hover);
 }
 
-.ant-picker-dropdown .ant-picker-panel-container {
-  border: 1px solid var(--glass-border);
-  box-shadow: var(--shadow-glass);
-  backdrop-filter: var(--glass-blur);
-  -webkit-backdrop-filter: var(--glass-blur);
+.ant-select-dropdown .ant-select-item-option-selected:not(.ant-select-item-option-disabled) {
+  background: var(--glass-selected);
 }
 
-.ant-modal .ant-modal-container {
-  border: 1px solid var(--glass-border);
-  box-shadow: var(--shadow-glass);
-  backdrop-filter: var(--glass-blur);
-  -webkit-backdrop-filter: var(--glass-blur);
+.ant-select-dropdown
+  .ant-select-item-option-selected.ant-select-item-option-active:not(
+    .ant-select-item-option-disabled
+  ) {
+  background: var(--glass-selected);
+}
+
+/* Language is a navigation control, not a business form field. */
+.language-selector.ant-select:not(.ant-select-disabled) {
+  background: var(--glass-control);
+  border-color: var(--glass-border);
+  border-radius: var(--radius-menu);
+  box-shadow: none;
+}
+
+.language-selector.ant-select:not(.ant-select-disabled):hover {
+  background: var(--glass-control-hover);
+  border-color: var(--border);
+}
+
+.language-selector.ant-select.ant-select-focused:not(.ant-select-disabled) {
+  background: var(--glass-control-hover);
+  border-color: var(--glass-border);
+  box-shadow: none;
+}
+
+.language-selector.ant-select:not(.ant-select-disabled):has(input:focus-visible) {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.language-selector.ant-select-single.ant-select-open:not(.ant-select-customize)
+  .ant-select-content-has-value {
+  opacity: 1;
+}
+
+.language-selector-popup.ant-select-dropdown {
+  padding: 7px;
+  border-radius: var(--radius-menu);
+}
+
+.language-selector-popup .ant-select-item {
+  min-height: 38px;
+  border-radius: 8px;
+}
+
+.ant-table-filter-dropdown .ant-dropdown-menu {
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
 }
 
 .ant-modal .ant-modal-header {
@@ -97,6 +186,10 @@
 .ant-modal-mask {
   backdrop-filter: blur(4px);
   -webkit-backdrop-filter: blur(4px);
+}
+
+.app-modal-root .ant-modal-mask {
+  background: var(--glass-mask);
 }
 
 .panel-heading .ant-tag {
@@ -131,14 +224,11 @@
   background: transparent;
 }
 
-.table-scroll .ant-table table {
-  min-width: 860px;
-}
-
 .table-scroll .ant-table-thead > tr > th {
   font-size: var(--font-size-small);
   color: var(--muted);
   font-weight: 500;
+  background: var(--glass-inset);
 }
 
 .table-scroll .ant-table-tbody > tr > td {
@@ -153,14 +243,43 @@
   display: none;
 }
 
-.table-scroll .ant-table-cell-row-hover {
-  background: #f2f7ff;
+.table-scroll .ant-table-tbody > tr.ant-table-placeholder > td {
+  background: transparent;
+}
+
+/* Fixed cells need a denser surface so scrolled text never shows through. */
+.table-scroll .ant-table-thead > tr > th.ant-table-cell-fix,
+.table-scroll .ant-table-tbody > tr > .ant-table-cell.ant-table-cell-fix {
+  background: var(--glass-fixed);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+}
+
+.table-scroll .ant-table-thead > tr > th.ant-table-column-sort,
+.table-scroll .ant-table-tbody > tr.ant-table-row-selected > .ant-table-cell {
+  background: var(--glass-selected);
+}
+
+.table-scroll .ant-table-tbody > tr > .ant-table-cell.ant-table-cell-row-hover {
+  background: var(--glass-hover);
+}
+
+.table-scroll
+  .ant-table-tbody
+  > tr.ant-table-row-selected
+  > .ant-table-cell.ant-table-cell-row-hover {
+  background: var(--glass-selected);
 }
 
 .status-tag.ant-tag {
   display: inline-flex;
   align-items: center;
   gap: 5px;
+}
+.status-tag.is-danger.ant-tag {
+  color: var(--danger);
+  border-color: rgba(197, 54, 67, 0.18);
+  background: rgba(255, 240, 241, 0.72);
 }
 
 .builtin-tag.ant-tag {
@@ -239,50 +358,6 @@
   }
 }
 
-@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-  .surface,
-  .ant-card.surface,
-  .sidebar,
-  .topbar {
-    background: #fff;
-  }
-  .navigation-drawer.ant-drawer-section,
-  .ant-dropdown .ant-dropdown-menu,
-  .ant-select-dropdown,
-  .ant-picker-dropdown .ant-picker-panel-container,
-  .ant-modal .ant-modal-container {
-    background: #fff;
-  }
-  .stone-front {
-    background: #eaf4ff;
-  }
-}
-
-@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
-  .sidebar,
-  .topbar,
-  .surface,
-  .ant-card.surface,
-  .navigation-drawer.ant-drawer-section,
-  .ant-dropdown .ant-dropdown-menu,
-  .ant-select-dropdown,
-  .ant-picker-dropdown .ant-picker-panel-container,
-  .ant-modal .ant-modal-container {
-    background: #fff;
-    backdrop-filter: none;
-    -webkit-backdrop-filter: none;
-  }
-  .ant-modal-mask,
-  .ant-drawer-mask,
-  .stone-front {
-    backdrop-filter: none;
-    -webkit-backdrop-filter: none;
-  }
-  .stone-front {
-    background: #eaf4ff;
-  }
-}
-
 .main-nav .ant-menu {
   border-inline-end: 0 !important;
   background: transparent;
@@ -322,7 +397,7 @@
 }
 
 .navigation-drawer.ant-drawer-section {
-  background: rgba(250, 253, 255, 0.91);
+  background: var(--glass-elevated);
   border-right: 1px solid var(--glass-border);
   box-shadow: var(--shadow-glass);
   backdrop-filter: var(--glass-blur);
@@ -402,5 +477,47 @@
   }
   .list-toolbar-actions {
     gap: 6px;
+  }
+}
+
+/* Body-scoped variables override the inherited inline tokens, including portals. */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  body {
+    --surface: #fff;
+    --glass-surface: #fff;
+    --glass-elevated: #fff;
+    --glass-control: #fff;
+    --glass-control-hover: #fff;
+    --glass-fixed: #f7fbff;
+  }
+  .stone-front {
+    background: #eaf4ff;
+  }
+}
+
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more), (forced-colors: active) {
+  body {
+    --surface: #fff;
+    --glass-surface: #fff;
+    --glass-elevated: #fff;
+    --glass-control: #fff;
+    --glass-control-hover: #fff;
+    --glass-inset: #eef3f9;
+    --glass-fixed: #f7fbff;
+    --glass-selected: #e1edff;
+    --glass-hover: #edf4ff;
+    --tint-soft: #edf4ff;
+    --glass-blur: none;
+  }
+  .ant-modal-mask,
+  .ant-drawer-mask,
+  .stone-front,
+  .table-scroll .ant-table-thead > tr > th.ant-table-cell-fix,
+  .table-scroll .ant-table-tbody > tr > .ant-table-cell.ant-table-cell-fix {
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+  .stone-front {
+    background: #eaf4ff;
   }
 }

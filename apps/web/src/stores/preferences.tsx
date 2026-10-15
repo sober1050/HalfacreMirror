@@ -7,6 +7,7 @@ export function LanguageSelector() {
   return (
     <Select
       className="language-selector"
+      classNames={{ popup: { root: 'language-selector-popup' } }}
       aria-label={t('language')}
       value={i18n.language as Locale}
       options={locales.map((value) => ({

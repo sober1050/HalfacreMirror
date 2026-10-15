@@ -2,6 +2,7 @@ import type { Role, CreateRoleInput, UpdateRoleInput, MenuId, Success } from '@h
 import { request } from './client';
 import { withQuery } from './paths';
 export const rolesPath = (query?: URLSearchParams) => withQuery('/roles', query);
+export const rolesPagePath = (query?: URLSearchParams) => withQuery('/roles/page', query);
 export const menusPath = '/menus';
 export const rolesApi = {
   create: (body: CreateRoleInput) => request<Role>('/roles', { method: 'POST', body }),

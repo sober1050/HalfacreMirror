@@ -196,7 +196,12 @@
     "forExampleSickLeaveOrPersonalLeaveMayBe": "任意",
     "changingToPresentClearsThePreviousAbsenceReason": "出席に変更すると以前の欠席理由は消去されます。",
     "cancel": "キャンセル",
-    "saveRecord": "記録を保存"
+    "saveRecord": "記録を保存",
+    "searchClassName": "クラス名を検索",
+    "findRecords": "出欠記録を検索",
+    "searchEntries": "出欠明細を検索",
+    "searchStudentNumberNameOrReason": "学籍番号・氏名・欠席理由を検索",
+    "findEntries": "出欠明細を検索"
   },
   "authorization": {
     "menuAccessSavedPermissionsTakeEffectImmediatelyForLinked": "権限を保存しました",
@@ -377,7 +382,9 @@
     "studentNumber3": "、学籍番号 {{v0}}",
     "selected": "今回の指名：{{v0}}{{v1}}",
     "eachDrawIncludesStudents_one": "毎回{{count}}人から選びます",
-    "eachDrawIncludesStudents_other": "毎回{{count}}人から選びます"
+    "eachDrawIncludesStudents_other": "毎回{{count}}人から選びます",
+    "searchHistory": "ランダム指名記録を検索",
+    "searchNameOrStudentNumber": "氏名・学籍番号を検索"
   },
   "roles": {
     "roleCreatedConfigureItsFeaturesInMenuAccess": "ロールを作成しました",
@@ -562,5 +569,36 @@
       "active": "有効",
       "disabled": "無効"
     }
+  },
+  "table": {
+    "columns": "列の設定",
+    "moveUp": "上へ：{{name}}",
+    "moveDown": "下へ：{{name}}",
+    "fixed": "固定位置：{{name}}",
+    "width": "列幅：{{name}}",
+    "automatic": "自動",
+    "notFixed": "固定なし",
+    "fixedLeft": "左に固定",
+    "fixedRight": "右に固定",
+    "resetColumns": "初期設定に戻す",
+    "done": "完了",
+    "storageFailed": "列の設定を保存できませんでした",
+    "dragColumn": "{{name}}の順序を変更",
+    "pinLeft": "{{name}}を左に固定",
+    "pinRight": "{{name}}を右に固定",
+    "resizeColumn": "列幅を調整：{{name}}",
+    "closeColumns": "列の設定を閉じる",
+    "sort": "並べ替え",
+    "sortConditions": "並べ替え条件の設定",
+    "closeSorts": "並べ替え設定を閉じる",
+    "dragSort": "{{name}}の並べ替え優先順位を変更",
+    "sortField": "並べ替え項目：{{name}}",
+    "sortAscending": "昇順：{{name}}",
+    "sortDescending": "降順：{{name}}",
+    "removeSort": "並べ替えを削除：{{name}}",
+    "addSort": "条件を追加",
+    "pageOf": "{{current}} / {{pages}} ページ",
+    "totalRows_one": "全 {{count}} 件",
+    "totalRows_other": "全 {{count}} 件"
   }
 }

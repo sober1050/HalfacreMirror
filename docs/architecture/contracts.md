@@ -27,7 +27,9 @@
 - `MenuDefinition.label/description` 是翻译 key，`group` 是 `workspace/administration`；URL、菜单 ID 和权限码不随语言改变。`adminOnly` 由服务端身份规则执行，不能只隐藏按钮。
 - `EntityId` 拒绝数字型 JSON、UUID、前导零、空白和超出有符号 64 位上限的值。`requestId` 和 `drawId` 是客户端重试/抽取标识，继续采用 UUID，不当作实体主键。
 - 时间响应统一为带 `Z` 的 UTC ISO 字符串；时间输入必须显式提供时区。显示格式和客户端时区不进入持久化模型。
-- 普通业务列表仍返回数组；审计返回 `{ items, total, page, pageSize }`。`Success` 是 `{ ok: true }`，错误是 `{ code, params?, issues?, traceId }`。
+- 表格分页接口统一返回 `{ items, total, page, pageSize }`，由 `pageResultSchema` 定义；账户、角色、学生、出勤历史和明细使用独立 `/page` 读取，审计保留 `/audit/events`。完整数组接口继续用于选择器、Excel 导出与点名快照，不用于这些服务器表格的前端分页。`Success` 是 `{ ok: true }`，错误是 `{ code, params?, issues?, traceId }`。
+
+分页查询复用 `paginationQueryShape`：page 默认为 1、上限 1,000,000；pageSize 默认为 10、上限 100，审计默认 20。`sortQuerySchema` 接受按优先级排列的 `字段:asc,字段:desc` 字符串，最多五个不重复的白名单字段，空值恢复端点默认顺序。未知字段、重复字段、非法方向和分页参数返回校验错误；`parseSort` 仅用于已验证输入，仓储通过预定义列映射生成 SQL，不拼接输入为列名。后端先对完整匹配集过滤、排序，再 LIMIT/OFFSET，并返回相同过滤条件的 total；同值用稳定 ID 兜底，越界页码收敛到末页，空结果返回第 1 页。各字段含义由模块文档与 OpenAPI 定义，文本按数据库字段排序，不按界面翻译后的标签排序。
 
 ## HTTP 与 OpenAPI
 

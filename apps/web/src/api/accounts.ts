@@ -2,6 +2,7 @@ import type { Account, UpdateAccountInput, CreateAccountInput, Success } from '@
 import { request } from './client';
 import { withQuery } from './paths';
 export const accountsPath = (query?: URLSearchParams) => withQuery('/accounts', query);
+export const accountsPagePath = (query?: URLSearchParams) => withQuery('/accounts/page', query);
 export const accountsApi = {
   create: (body: CreateAccountInput) => request<Account>('/accounts', { method: 'POST', body }),
   update: (id: string, body: UpdateAccountInput) =>

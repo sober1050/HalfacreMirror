@@ -14,7 +14,7 @@
 | `SidebarFooter` | 无                         | [`SidebarFooter.tsx`](../../apps/web/src/layouts/AppLayout/SidebarFooter.tsx) | `AppShell` 的桌面侧栏和移动抽屉              |
 | `Copyright`     | 无                         | [`Copyright.tsx`](../../apps/web/src/layouts/AppLayout/Copyright.tsx)         | `BusinessPage`、`SidebarFooter`、`LoginPage` |
 
-黑白主调、浅色内容面板、蓝青环境背景与玻璃导航由公共样式统一维护；页面只增加业务所需布局。布局由 [`layout.css`](../../apps/web/src/layouts/AppLayout/layout.css) 和 [`base.css`](../../apps/web/src/styles/base.css) 共同提供。`BusinessPage` 使用 `useLocation`，必须位于 Router 内；另外两个组件不依赖会话或 Router。
+黑白主调、毛玻璃内容面板、蓝青环境背景与玻璃导航由公共样式统一维护；页面只增加业务所需布局。业务卡片由调用方通过 `.surface` 选择外边框、圆角与模糊表面，内部的控件和分页使用共享的半透明浅色层，表格根组件不自行创建卡片。表面 token 和无模糊支持、减少透明度、高对比及强制颜色模式的降级见[应用壳与路由](app-shell.md)。布局由 [`layout.css`](../../apps/web/src/layouts/AppLayout/layout.css) 和 [`base.css`](../../apps/web/src/styles/base.css) 共同提供。`BusinessPage` 使用 `useLocation`，必须位于 Router 内；另外两个组件不依赖会话或 Router。
 
 `.app-layout` 定义统一的内容密度变量，业务页继承使用：
 

@@ -57,20 +57,22 @@
 
 更正表单使用 Ant `Form` / `Form.Item` 和[契约规则适配](../components/form-validation.md)，原因按共享 schema 校验并在字段下显示当前语言错误；提交前解析完整状态与原因，禁止依赖浏览器原生校验。切换到出勤仍清空原因，切回缺勤保留本次草稿，关闭重开重新读取记录。
 
-历史状态筛选切换即查询，班级选择隔离历史组件状态；明细编辑与点名卡片状态由 Session 页面拥有。公共表格和工具栏入口见 [组件目录](../components/README.md)。
+历史与明细均通过公共工具栏维护搜索和状态草稿，点击查询或按 Enter 后提交；重置清空草稿并回到第一页，班级选择隔离历史组件状态。历史搜索班名，明细搜索学号、姓名和缺勤原因；刷新沿用已提交的条件与排序，不提交未确认草稿。明细编辑与点名卡片状态由 Session 页面拥有，保存条目或完成成功后刷新独立的明细分页查询。班级选择器仅首次读取插入加载区域，后续读取保留原列表位置；表格的刷新提示在内部延迟显示，不推动表头、行和分页。记录状态和学生出勤状态使用公共 `Tag.status-tag` 与语义状态色。公共表格和工具栏入口见 [组件目录](../components/README.md)。
 
 ## 数据与接口
 
 ### 完整 API
 
-| 方法与路径                                   | 权限                | 输入                                                                 | 成功响应                               |
-| -------------------------------------------- | ------------------- | -------------------------------------------------------------------- | -------------------------------------- |
-| `GET /api/attendance/classes`                | `attendance.read`   | 可选 query `search`，规则同班级查询                                  | `200 Classroom[]`                      |
-| `GET /api/attendance`                        | `attendance.read`   | 可选 query `classId: EntityId`、`status=in_progress\|completed`      | `200 AttendanceRecord[]`               |
-| `POST /api/attendance`                       | `attendance.manage` | `{ classId: EntityId, requestId: UUID }`                             | `201 AttendanceDetail`，复用时也是 201 |
-| `GET /api/attendance/:id`                    | `attendance.read`   | 点名记录雪花 ID                                                      | `200 AttendanceDetail`                 |
-| `PATCH /api/attendance/:id/entries/:entryId` | `attendance.manage` | `{ status?: 'present'\|'absent', absenceReason?: string }`，至少一项 | `200 AttendanceDetail`                 |
-| `POST /api/attendance/:id/complete`          | `attendance.manage` | 无 body 或空对象；拒绝额外字段                                       | `200 AttendanceDetail`                 |
+| 方法与路径                                   | 权限                | 输入                                                                 | 成功响应                                                   |
+| -------------------------------------------- | ------------------- | -------------------------------------------------------------------- | ---------------------------------------------------------- |
+| `GET /api/attendance/classes`                | `attendance.read`   | 可选 query `search`，规则同班级查询                                  | `200 Classroom[]`                                          |
+| `GET /api/attendance`                        | `attendance.read`   | 可选 query `classId: EntityId`、`status=in_progress\|completed`      | `200 AttendanceRecord[]`                                   |
+| `GET /api/attendance/page`                   | `attendance.read`   | 可选 `classId`、`status`、`search`、`sort`、`page`、`pageSize`       | `200 { items: AttendanceRecord[], total, page, pageSize }` |
+| `POST /api/attendance`                       | `attendance.manage` | `{ classId: EntityId, requestId: UUID }`                             | `201 AttendanceDetail`，复用时也是 201                     |
+| `GET /api/attendance/:id`                    | `attendance.read`   | 点名记录雪花 ID                                                      | `200 AttendanceDetail`                                     |
+| `GET /api/attendance/:id/entries/page`       | `attendance.read`   | 点名记录 ID；可选 `search`、`status`、`sort`、`page`、`pageSize`     | `200 { items: AttendanceEntry[], total, page, pageSize }`  |
+| `PATCH /api/attendance/:id/entries/:entryId` | `attendance.manage` | `{ status?: 'present'\|'absent', absenceReason?: string }`，至少一项 | `200 AttendanceDetail`                                     |
+| `POST /api/attendance/:id/complete`          | `attendance.manage` | 无 body 或空对象；拒绝额外字段                                       | `200 AttendanceDetail`                                     |
 
 所有实体 ID 路径均校验正十进制雪花 ID。开始、修改 body 和记录列表 query 是严格 schema，不能指定 owner、时间、名册或未知字段。缺勤原因先 trim、拒绝 NUL、最多 500 字符；允许空字符串。不存在点名、访问他人记录、条目与记录不匹配均为 `404 NOT_FOUND`。
 
@@ -82,7 +84,16 @@
 | `AttendanceEntry`  | `id, studentId: string\|null, studentNumber, name, status, absenceReason`                                                         |
 | `AttendanceDetail` | `AttendanceRecord` 的全部字段，加 `entries: AttendanceEntry[]`                                                                    |
 
-`status` 为 `pending / present / absent`；`startedAt` 和非空 `completedAt` 为 ISO 字符串。列表不带 `entries`，按开始时间、ID 倒序；详情条目按快照顺序。列表统计用 SQL 聚合，详情统计从其返回的 entries 计算，不保存可独立漂移的计数列。无服务端分页；页面历史和明细在浏览器分页。
+`status` 为 `pending / present / absent`；`startedAt` 和非空 `completedAt` 为 ISO 字符串。完整列表不带 `entries`，按开始时间、ID 倒序；完整详情条目按快照顺序。列表统计用 SQL 聚合，详情统计从其返回的全部 entries 计算，不保存可独立漂移的计数列。
+
+历史和明细表格使用两个独立的分页查询接口：
+
+- `/attendance/page` 的 `search` 对历史班名快照执行字面、大小写不敏感的子串搜索，保留可选班级 ID 与完成状态筛选。排序字段为 `className / startedAt / status`；状态按是否完成比较，升序时进行中在前、已完成在后。未指定排序时按开始时间倒序，所有排序追加记录 ID 倒序。每个结果中的人数统计仍来自该记录的全部条目，不受历史分页影响。
+- `/attendance/:id/entries/page` 的 `search` 匹配学号、姓名和缺勤原因的拼接快照文本，`status` 可为 `pending / present / absent`。排序字段为 `studentNumber / name / status / absenceReason`；文本和状态按数据库字段排序规则比较，不依赖界面翻译。未指定排序时沿用快照 `sortOrder`，所有排序追加条目 ID 升序。归属检查只读取父记录标识，每个计数和取页语句同时限定记录与 owner，不为了分页读取全部条目。
+
+两者均接受正整数 `page`（默认 1、最大 1000000）、`pageSize`（默认 10、最大 100），以及如 `name:asc,status:desc` 的 `sort` 字符串；条件按书写顺序决定优先级，最多 5 条，不允许重复或白名单以外字段，方向仅 `asc / desc`。数据库先筛选、排序，再 `LIMIT / OFFSET`；`total` 使用相同筛选条件计数，页码收敛到有效范围，空结果返回第 1 页。分页查询的 `%`、`_` 作为搜索字面字符处理。
+
+分页响应只服务表格，不替代完整 `AttendanceDetail`：开始、详情读取、逐条更新和完成响应继续返回完整快照及全量统计。当前学生、原始序号、下一位 pending 和是否允许完成都依赖工作流详情，不能从表格当前页推算；表格筛选和排序也不改变实际点名顺序。
 
 ## 权限与异常
 
@@ -91,6 +102,8 @@
 开始空班、无效原因、未点完完成、请求 key 复用于其他班级分别使用 `EMPTY_CLASS`、`INVALID_ABSENCE_REASON`、`ATTENDANCE_INCOMPLETE`、`ATTENDANCE_REQUEST_CONFLICT`，精确状态和触发规则见上面的业务流程。公共认证、来源和输入错误见[后端运行时](../backend/runtime.md#错误与响应)。取消或离开页面只影响客户端读取/回包处理，不能保证已提交写入被撤销。
 
 ## 使用与扩展
+
+表格的外部边框由页面容器提供；列顺序、左右固定、宽度和显隐通过[公共列设置](../components/data-table.md)管理，按账户与表格用途保存到浏览器。历史与明细分别通过上述分页接口提交筛选、多条件排序和页码，公共表格使用服务端分页模式，不对已返回的当前页再次排序或切片。历史记录数与明细筛选结果数使用各自响应的 `total` 显示在公共分页区，零条或单页仍保留统计与禁用的翻页按钮；记录摘要继续展示完整点名的统计。接口查询、表格刷新和写入规则保持在业务页面。
 
 ### 扩展入口与已有测试
 
@@ -110,6 +123,8 @@
 ## 验证方式
 
 [integration.test.ts](../../apps/api/test/integration.test.ts) 包含服务器时间、逐条恢复、完成后原因和更正、并发开始与多个 key 重试、源班级/学生删除后保留、跨账户隔离、点名专用角色、撤权/seed 和输入边界。[attendance.spec.ts](../../tests/browser/attendance.spec.ts) 包含 Y/N、刷新续点、原因输入保护、长按/保存失败、迟到详情、重复开始和移动端；其中将浏览器时钟置为过去检查服务器时间。测试数据清理与运行方式见 [测试指南](../development/testing.md)。
+
+[分页契约测试](../../packages/contracts/test/pagination.test.ts) 检查历史和条目查询的字段白名单、输入边界及响应结构；[真实数据库分页测试](../../apps/api/test/list-pagination.test.ts) 检查完整结果上的多条件排序、稳定 ID 次序、筛选计数与页码收敛、跨账户隔离，并确认完整详情仍包含全部快照。数据库测试需要独立测试库，缺环境跳过不算通过。
 
 命令：`pnpm --filter @halfacre/api test`；`PLAYWRIGHT_CHANNEL=chrome pnpm exec playwright test tests/browser/attendance.spec.ts`。运行数据库用例前，按[测试指南](../development/testing.md)设置名称以 `_test` 结尾的专用 `TEST_DATABASE_URL`；该组测试会清表，未配置会跳过。浏览器用例需要已启动服务和有效测试凭据。 点名浏览器测试还需与被测服务匹配的 `DATABASE_URL` 清理随机测试记录。
 

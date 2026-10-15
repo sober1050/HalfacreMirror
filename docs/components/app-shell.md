@@ -24,9 +24,13 @@
 
 真实接入见 [`main.tsx`](../../apps/web/src/main.tsx)：最外层保留 React `StrictMode`，Ant Design `ConfigProvider` 提供当前语言 locale 和统一主题，`App` 提供消息上下文；内部安装 `BrowserRouter` 与 `SessionProvider` 后渲染 `Application`。页面在这一上下文内调用 `App.useApp()` 取得 `message`，让成功、失败提示使用同一主题。
 
-全局主题由[设计 token](../../apps/web/src/styles/tokens.ts)统一定义并映射到 Ant Design 与 CSS 变量；[Ant Design 适配](../../apps/web/src/styles/antd-overrides.css)集中维护表格密度、焦点与玻璃浮层的覆盖。主色、文字、背景、边框及成功/警告/错误 token 由入口应用；表面与布局由 [`base.css`](../../apps/web/src/styles/base.css) 与 [`layout.css`](../../apps/web/src/layouts/AppLayout/layout.css) 维护。界面以近黑文字、浅色内容面板为主，蓝青环境色衬托侧栏、顶栏和浮层的玻璃质感；玻璃使用半透明背景、低对比边线、柔和阴影、背景模糊和饱和度；侧栏、顶栏、登录表单卡片与浮层共用 `--glass-border` / `--shadow-glass`，避免纯白描边叠加内侧高光。登录页左侧品牌面板与装饰卡片以渐变和柔和外阴影区分层次，不加描边或内侧高光；水波轨道只保留单层低对比细线。该区域保留三语品牌主文案、短句、底部诗句和装饰卡片文字，作为[界面文案规范](../development/conventions.md#界面文案强规范)的明确例外。表格、卡片与表单优先保持内容清晰，成功用绿、警告用琥珀、错误与危险操作用红。业务页不重复创建 Provider 或改变整站配色。完整入口即为实际接入示例，未额外提供或执行独立启动片段。
+全局主题由[设计 token](../../apps/web/src/styles/tokens.ts)统一定义并映射到 Ant Design 与 CSS 变量；[Ant Design 适配](../../apps/web/src/styles/antd-overrides.css)集中维护表格密度、焦点与玻璃浮层的覆盖。主色、文字、背景、边框及成功/警告/错误 token 由入口应用；表面与布局由 [`base.css`](../../apps/web/src/styles/base.css) 与 [`layout.css`](../../apps/web/src/layouts/AppLayout/layout.css) 维护。界面以近黑文字、半透明浅色内容面板为主，蓝青环境色衬托侧栏、顶栏、业务面板和浮层的毛玻璃质感；玻璃使用半透明背景、低对比边线、柔和阴影、背景模糊和饱和度；侧栏、顶栏、登录表单卡片、业务表面与浮层共用低对比边线和 `--shadow-glass`，避免纯白描边叠加内侧高光。登录页左侧品牌面板与装饰卡片以渐变和柔和外阴影区分层次，不加描边或内侧高光；水波轨道只保留单层低对比细线。该区域保留三语品牌主文案、短句、底部诗句和装饰卡片文字，作为[界面文案规范](../development/conventions.md#界面文案强规范)的明确例外。表格、卡片与表单使用同一套分层玻璃 token，保持内容清晰，成功用绿、警告用琥珀、错误与危险操作用红。业务页不重复创建 Provider 或改变整站配色。完整入口即为实际接入示例，未额外提供或执行独立启动片段。
 
-普通 `.surface` 内容层不使用背景模糊；不支持 `backdrop-filter` 时导航与浮层回退为白底。支持 `prefers-reduced-transparency: reduce` 的浏览器中，公共导航、内容表面与弹层使用实体白底并关闭背景模糊；动态偏好仍由入口 token 和公共 CSS 分别处理。
+调用页面用 `.surface` 提供业务面板的边框、圆角和背景模糊；DataTable 本身没有外部卡片背景或边框。导航使用 `--glass-surface`，内容使用 `--surface`，嵌套按钮、输入、分页和选项使用 `--glass-control` / `--glass-inset`，浮层使用 `--glass-elevated`。表格普通单元格保持透明，不逐格增加背景模糊；固定列使用 `--glass-fixed` 的高不透明度和模糊遮住横向滚动内容。选中与悬停使用 `--glass-selected` / `--glass-hover`，避免遮盖语义状态色。Ant Design 的 Popover、筛选、选择、日期、账户菜单、消息和弹窗共享浮层表面。
+
+应用弹窗的遮罩使用 `--glass-mask`，保持半透明内容浅色；语言选择器使用导航玻璃边线，键盘聚焦保留清晰轮廓。Select 的选中与激活组合态在组件主题和公共 CSS 中一起适配，避免黑色主色自动派生出深灰选项底色。具体边界见[应用弹窗](modal.md)与[三语和偏好](internationalization.md)。
+
+不支持 `backdrop-filter` 时公共面板、控件和浮层回退为实体浅色。支持减少透明度、高对比或强制颜色模式的浏览器中，公共表面与弹层使用实体背景并关闭背景模糊；降级变量设置在 `body`，覆盖从根元素继承的入口 token，并传给挂载在 body 的浮层。随机点名舞台继续保留各主题的场景背景，周围控制栏和名册使用公共玻璃表面；动态偏好仍由入口 token 和公共 CSS 分别处理。
 
 内容页的四边留白、面板内距与区块间隔统一使用壳定义的布局变量，桌面 16px、手机 12px；完整边界见[业务页面与页脚](business-page.md)。页面不再单独增加宽屏边距或限制主栏内容宽度。
 

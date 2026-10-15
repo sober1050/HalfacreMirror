@@ -110,7 +110,7 @@
   padding: 36px;
   margin: auto;
   border-radius: 28px;
-  background: rgba(255, 255, 255, 0.82);
+  background: var(--surface);
   border-color: var(--glass-border);
   box-shadow:
     var(--shadow-glass),

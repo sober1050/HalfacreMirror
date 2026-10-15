@@ -1,21 +1,24 @@
+import { useSession } from '../../../stores/session';
 import { useFormatters } from '../../../hooks/useFormatters';
-import { attendanceApi } from '../../../api/attendance';
+import { attendanceApi, attendanceEntriesPagePath } from '../../../api/attendance';
 import { t } from '../../../locales';
 import { useTranslation } from 'react-i18next';
 import { type AppError, validationError } from '../../../common/errors';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Button, Form, Input, Progress, Spin } from 'antd';
+import { Button, Form, Input, Progress, Select, Spin, Tag } from 'antd';
 import { contractRule } from '../../../components/form-validation';
 import { ArrowLeft, Check, CheckCheck, Clock3, Pencil, X } from 'lucide-react';
 import {
   updateAttendanceEntrySchema,
+  attendanceEntriesPageSchema,
   type AttendanceDetail,
   type AttendanceEntry,
   type AttendanceStatus,
 } from '@halfacre/contracts';
 import { normalizeError } from '../../../api/client';
 import { AppModal, ErrorNotice } from '../../../components/index';
-import { DataTable, ListToolbar, TablePagination } from '../../../components/DataTable/index';
+import { DataTable, ListToolbar } from '../../../components/DataTable/index';
+import { usePagedList } from '../../../hooks/usePagedList';
 
 type RecordedStatus = Exclude<AttendanceStatus, 'pending'>;
 type EntryChange = { status?: RecordedStatus; absenceReason?: string };
@@ -65,6 +68,7 @@ export function AttendanceSession({
 }) {
   useTranslation();
   const { dateTime: attendanceTime } = useFormatters();
+  const { user } = useSession();
   const statusLabels: Record<AttendanceStatus, string> = {
     pending: t('attendance:pending'),
     present: t('attendance:present'),
@@ -79,7 +83,12 @@ export function AttendanceSession({
   const [editing, setEditing] = useState<AttendanceEntry | null>(null);
   const [editStatus, setEditStatus] = useState<RecordedStatus>('absent');
   const [formKey, setFormKey] = useState(0);
-  const [page, setPage] = useState(1);
+  const [search, setSearch] = useState('');
+  const [entryStatus, setEntryStatus] = useState<AttendanceStatus | ''>('');
+  const entries = usePagedList<AttendanceEntry>(
+    attendanceEntriesPagePath(recordId),
+    attendanceEntriesPageSchema,
+  );
   const active = useRef(false);
   const pendingRef = useRef(false);
   const controller = useRef<AbortController | null>(null);
@@ -121,8 +130,6 @@ export function AttendanceSession({
   const current = record?.entries.find(
     (entry) => entry.id === currentId && entry.status === 'pending',
   );
-  const pages = Math.max(1, Math.ceil((record?.entries.length ?? 0) / 10));
-  const currentPage = Math.min(page, pages);
 
   function acquire() {
     if (pendingRef.current || !active.current) return false;
@@ -151,6 +158,7 @@ export function AttendanceSession({
       const next = await attendanceApi.updateEntry(recordId, entryId, change);
       if (!active.current) return;
       setRecord(next);
+      void entries.reload();
       if (advance) selectNext(next, entryId);
       else if (
         !next.entries.some((entry) => entry.id === currentId && entry.status === 'pending')
@@ -175,6 +183,7 @@ export function AttendanceSession({
       const next = await attendanceApi.complete(recordId);
       if (active.current) {
         setRecord(next);
+        void entries.reload();
         setCurrentId(null);
       }
     } catch (cause) {
@@ -222,6 +231,17 @@ export function AttendanceSession({
     setEditing(null);
     setFailure(null);
   }
+  function searchEntries() {
+    const query: Record<string, string> = {};
+    if (search.trim()) query.search = search.trim();
+    if (entryStatus) query.status = entryStatus;
+    void entries.search(query);
+  }
+  function resetEntrySearch() {
+    setSearch('');
+    setEntryStatus('');
+    void entries.search({});
+  }
 
   return (
     <>
@@ -231,10 +251,10 @@ export function AttendanceSession({
           {t('attendance:backToAttendanceRecords')}
         </Button>
         {record && (
-          <span className={`status-label ${record.completedAt ? '' : 'is-disabled'}`}>
+          <Tag className={`status-tag ${record.completedAt ? '' : 'is-disabled'}`}>
             <i />
             {record.completedAt ? t('attendance:completed') : t('attendance:inProgress')}
-          </span>
+          </Tag>
         )}
       </div>
       {loading && (
@@ -359,114 +379,147 @@ export function AttendanceSession({
               </div>
             </section>
           )}
-          <DataTable<AttendanceEntry>
-            label={t('attendance:attendanceDetails')}
-            toolbar={
-              <ListToolbar
-                summary={<span>{t('attendance:students2', { v0: record.entries.length })}</span>}
-              />
-            }
-            pagination={
-              pages > 1 && (
-                <TablePagination
-                  total={record.entries.length}
-                  page={currentPage}
-                  pageSize={10}
-                  onPageChange={setPage}
+          <div className="surface management-surface">
+            <DataTable<AttendanceEntry>
+              cacheKey={`attendance-entries:${user?.id}`}
+              label={t('attendance:attendanceDetails')}
+              loading={entries.loading}
+              error={entries.error}
+              onRetry={() => void entries.reload()}
+              onChange={entries.onChange}
+              toolbar={
+                <ListToolbar
+                  search={{
+                    label: t('attendance:searchEntries'),
+                    placeholder: t('attendance:searchStudentNumberNameOrReason'),
+                    value: search,
+                    onChange: setSearch,
+                  }}
+                  filters={
+                    <Select<AttendanceStatus | 'all'>
+                      aria-label={t('attendance:attendanceStatus')}
+                      value={entryStatus || 'all'}
+                      onChange={(value) => setEntryStatus(value === 'all' ? '' : value)}
+                      className="status-filter"
+                      options={[
+                        { value: 'all', label: t('attendance:allStatuses') },
+                        ...(['pending', 'present', 'absent'] as const).map((status) => ({
+                          value: status,
+                          label: statusLabels[status],
+                        })),
+                      ]}
+                    />
+                  }
+                  onSearch={searchEntries}
+                  searchLabel={t('attendance:findEntries')}
+                  onReset={resetEntrySearch}
+                  loading={entries.loading}
                 />
-              )
-            }
-            dataSource={record.entries.slice((currentPage - 1) * 10, currentPage * 10)}
-            emptyDescription={t('attendance:noStudentsInThisRecord')}
-            columns={[
-              {
-                title: t('attendance:studentNumber2'),
-                key: 'studentNumber',
-                render: (_, entry) => (
-                  <span className="student-number">{entry.studentNumber || '—'}</span>
-                ),
-              },
-              {
-                title: t('attendance:name'),
-                key: 'name',
-                rowScope: 'row',
-                render: (_, entry) => <strong className="student-name">{entry.name}</strong>,
-              },
-              {
-                title: t('attendance:attendanceStatus'),
-                key: 'status',
-                render: (_, entry) => (
-                  <span
-                    className={`status-label ${entry.status === 'present' ? '' : 'is-disabled'}`}
-                  >
-                    <i />
-                    {statusLabels[entry.status]}
-                  </span>
-                ),
-              },
-              {
-                title: t('attendance:absenceReason'),
-                key: 'absenceReason',
-                render: (_, entry) => (
-                  <span className="student-notes">
-                    {entry.status === 'absent'
-                      ? entry.absenceReason || (
-                          <span className="muted">{t('attendance:notProvidedYet')}</span>
-                        )
-                      : '—'}
-                  </span>
-                ),
-              },
-              {
-                title: t('attendance:actions'),
-                key: 'actions',
-                render: (_, entry) => (
-                  <div className="row-actions">
-                    {entry.status === 'pending' ? (
-                      <Button
-                        type="text"
-                        size="small"
-                        disabled={pending}
-                        aria-label={t('attendance:recordAttendanceFor', { v0: entry.name })}
-                        onClick={() => {
-                          setCurrentId(entry.id);
-                          setFailure(null);
-                          cardRef.current?.focus();
-                          cardRef.current?.scrollIntoView({ block: 'nearest' });
-                        }}
-                      >
-                        {t('attendance:recordAttendance')}
-                      </Button>
-                    ) : (
-                      <Button
-                        type="text"
-                        size="small"
-                        disabled={pending}
-                        aria-label={
-                          entry.status === 'absent'
-                            ? t('attendance:absenceReasonFor', {
-                                v0: entry.absenceReason
-                                  ? t('attendance:edit')
-                                  : t('attendance:add'),
-                                v1: entry.name,
-                              })
-                            : t('attendance:editAttendanceFor', { v0: entry.name })
-                        }
-                        onClick={() => edit(entry)}
-                      >
-                        <Pencil size={14} />
-                        {entry.status === 'absent'
-                          ? entry.absenceReason
-                            ? t('attendance:editRecord')
-                            : t('attendance:addReason')
-                          : t('attendance:correctRecord')}
-                      </Button>
-                    )}
-                  </div>
-                ),
-              },
-            ]}
-          />
+              }
+              pagination={{
+                ...entries.pagination,
+                summary: (total) => t('attendance:students2', { v0: total }),
+              }}
+              dataSource={entries.items}
+              emptyDescription={
+                entries.filters.search || entries.filters.status
+                  ? t('common:noData')
+                  : t('attendance:noStudentsInThisRecord')
+              }
+              columns={[
+                {
+                  title: t('attendance:studentNumber2'),
+                  key: 'studentNumber',
+                  sorter: true,
+                  render: (_, entry) => (
+                    <span className="student-number">{entry.studentNumber || '—'}</span>
+                  ),
+                },
+                {
+                  title: t('attendance:name'),
+                  key: 'name',
+                  sorter: true,
+                  rowScope: 'row',
+                  render: (_, entry) => <strong className="student-name">{entry.name}</strong>,
+                },
+                {
+                  title: t('attendance:attendanceStatus'),
+                  key: 'status',
+                  sorter: true,
+                  render: (_, entry) => (
+                    <Tag
+                      className={`status-tag ${entry.status === 'present' ? '' : entry.status === 'absent' ? 'is-danger' : 'is-disabled'}`}
+                    >
+                      <i />
+                      {statusLabels[entry.status]}
+                    </Tag>
+                  ),
+                },
+                {
+                  title: t('attendance:absenceReason'),
+                  key: 'absenceReason',
+                  sorter: true,
+                  render: (_, entry) => (
+                    <span className="student-notes">
+                      {entry.status === 'absent'
+                        ? entry.absenceReason || (
+                            <span className="muted">{t('attendance:notProvidedYet')}</span>
+                          )
+                        : '—'}
+                    </span>
+                  ),
+                },
+                {
+                  title: t('attendance:actions'),
+                  key: 'actions',
+                  render: (_, entry) => (
+                    <div className="row-actions">
+                      {entry.status === 'pending' ? (
+                        <Button
+                          type="text"
+                          size="small"
+                          disabled={pending}
+                          aria-label={t('attendance:recordAttendanceFor', { v0: entry.name })}
+                          onClick={() => {
+                            setCurrentId(entry.id);
+                            setFailure(null);
+                            cardRef.current?.focus();
+                            cardRef.current?.scrollIntoView({ block: 'nearest' });
+                          }}
+                        >
+                          {t('attendance:recordAttendance')}
+                        </Button>
+                      ) : (
+                        <Button
+                          type="text"
+                          size="small"
+                          disabled={pending}
+                          aria-label={
+                            entry.status === 'absent'
+                              ? t('attendance:absenceReasonFor', {
+                                  v0: entry.absenceReason
+                                    ? t('attendance:edit')
+                                    : t('attendance:add'),
+                                  v1: entry.name,
+                                })
+                              : t('attendance:editAttendanceFor', { v0: entry.name })
+                          }
+                          onClick={() => edit(entry)}
+                        >
+                          <Pencil size={14} />
+                          {entry.status === 'absent'
+                            ? entry.absenceReason
+                              ? t('attendance:editRecord')
+                              : t('attendance:addReason')
+                            : t('attendance:correctRecord')}
+                        </Button>
+                      )}
+                    </div>
+                  ),
+                },
+              ]}
+            />
+          </div>
         </>
       )}
       <AppModal

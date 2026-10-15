@@ -1,5 +1,6 @@
+import { useSession } from '../../../stores/session';
 import { localizedMessage } from '../../../components/LocalizedText';
-import { classesApi, studentsPath } from '../../../api/classes';
+import { classesApi, studentsPagePath } from '../../../api/classes';
 import { ErrorContent } from '../../../components/ErrorContent';
 import { i18n, type Locale } from '../../../locales';
 import { t } from '../../../locales';
@@ -11,20 +12,20 @@ import { contractRule } from '../../../components/form-validation';
 import { Download, Pencil, Plus, Trash2, Upload } from 'lucide-react';
 import {
   studentSchema,
+  studentsPageSchema,
   type Classroom,
   type Student,
   type StudentInput,
 } from '@halfacre/contracts';
 import { normalizeError } from '../../../api/client';
 import { AppModal, ErrorNotice } from '../../../components/index';
-import { DataTable, ListToolbar, TablePagination } from '../../../components/DataTable/index';
-import { useRemoteList } from '../../../hooks/useRemoteList';
+import { DataTable, ListToolbar } from '../../../components/DataTable/index';
+import { usePagedList } from '../../../hooks/usePagedList';
 import { rosterFilename } from '../transfer/import-preview';
 import { downloadRoster } from '../transfer/workbook-job';
 import { StudentImportModal } from './StudentImportModal';
 
 const emptyStudent: StudentInput = { name: '', studentNumber: '', notes: '' };
-const pageSize = 10;
 
 // Remounted on class changes so requests, search drafts and open forms stay with their class.
 export function ClassStudents({
@@ -36,10 +37,9 @@ export function ClassStudents({
 }) {
   useTranslation();
   const { message } = App.useApp();
-  const path = studentsPath(classroom.id);
-  const students = useRemoteList<Student>(path);
+  const { user } = useSession();
+  const students = usePagedList<Student>(studentsPagePath(classroom.id), studentsPageSchema);
   const [search, setSearch] = useState('');
-  const [page, setPage] = useState(1);
   const [editing, setEditing] = useState<Student | 'new' | null>(null);
   const [values, setValues] = useState<StudentInput>(emptyStudent);
   const [formKey, setFormKey] = useState(0);
@@ -58,8 +58,6 @@ export function ClassStudents({
       exportController.current?.abort();
     };
   }, []);
-  const totalPages = Math.max(1, Math.ceil(students.items.length / pageSize));
-  const currentPage = Math.min(page, totalPages);
 
   async function exportStudents() {
     if (exportController.current) return;
@@ -90,8 +88,7 @@ export function ClassStudents({
   }
   async function imported() {
     setSearch('');
-    setPage(1);
-    await students.search(path);
+    await students.search({});
     if (active.current) await onChanged();
   }
 
@@ -110,15 +107,11 @@ export function ClassStudents({
     );
   }
   function searchStudents() {
-    const query = new URLSearchParams();
-    if (search.trim()) query.set('search', search.trim());
-    setPage(1);
-    void students.search(studentsPath(classroom.id, query));
+    void students.search(search.trim() ? { search: search.trim() } : {});
   }
   function resetSearch() {
     setSearch('');
-    setPage(1);
-    void students.search(path);
+    void students.search({});
   }
   async function save(input: StudentInput) {
     if (!editing || saving.current) return;
@@ -174,122 +167,120 @@ export function ClassStudents({
 
   return (
     <>
-      <DataTable
-        label={t('classes:studentsIn', { v0: classroom.name })}
-        loading={students.loading}
-        error={students.error}
-        onRetry={() => void students.reload()}
-        toolbar={
-          <ListToolbar
-            search={{
-              label: t('classes:searchStudents'),
-              placeholder: t('classes:searchStudentNumberNameOrNotes'),
-              value: search,
-              onChange: setSearch,
-            }}
-            actions={{
-              extra: (
-                <Button
-                  type="default"
-                  loading={exporting}
-                  onClick={() => void exportStudents()}
-                  aria-label={t('classes:exportTheCompleteCurrentClassRoster')}
-                >
-                  <Download size={16} />
-                  {t('classes:exportExcel')}
-                </Button>
-              ),
-              import: (
-                <Button type="default" onClick={() => setImportOpen(true)}>
-                  <Upload size={16} />
-                  {t('classes:importStudents')}
-                </Button>
-              ),
-              create: (
-                <Button type="primary" onClick={() => edit('new')}>
-                  <Plus size={16} />
-                  {t('classes:addStudent')}
-                </Button>
-              ),
-            }}
-            summary={<span>{t('classes:students2', { v0: students.items.length })}</span>}
-            onSearch={searchStudents}
-            searchLabel={t('classes:findStudents')}
-            onReset={resetSearch}
-            loading={students.loading}
-          />
-        }
-        pagination={
-          totalPages > 1 && (
-            <TablePagination
-              total={students.items.length}
-              page={currentPage}
-              pageSize={pageSize}
-              onPageChange={setPage}
+      <div className="surface management-surface">
+        <DataTable
+          cacheKey={`students:${user?.id}`}
+          label={t('classes:studentsIn', { v0: classroom.name })}
+          loading={students.loading}
+          error={students.error}
+          onRetry={() => void students.reload()}
+          onChange={students.onChange}
+          toolbar={
+            <ListToolbar
+              search={{
+                label: t('classes:searchStudents'),
+                placeholder: t('classes:searchStudentNumberNameOrNotes'),
+                value: search,
+                onChange: setSearch,
+              }}
+              actions={{
+                extra: (
+                  <Button
+                    type="default"
+                    loading={exporting}
+                    onClick={() => void exportStudents()}
+                    aria-label={t('classes:exportTheCompleteCurrentClassRoster')}
+                  >
+                    <Download size={16} />
+                    {t('classes:exportExcel')}
+                  </Button>
+                ),
+                import: (
+                  <Button type="default" onClick={() => setImportOpen(true)}>
+                    <Upload size={16} />
+                    {t('classes:importStudents')}
+                  </Button>
+                ),
+                create: (
+                  <Button type="primary" onClick={() => edit('new')}>
+                    <Plus size={16} />
+                    {t('classes:addStudent')}
+                  </Button>
+                ),
+              }}
+              onSearch={searchStudents}
+              searchLabel={t('classes:findStudents')}
+              onReset={resetSearch}
+              loading={students.loading}
             />
-          )
-        }
-        dataSource={students.items.slice((currentPage - 1) * pageSize, currentPage * pageSize)}
-        emptyDescription={
-          students.loading
-            ? t('classes:loadingStudents')
-            : students.submittedPath !== path
+          }
+          pagination={{
+            ...students.pagination,
+            summary: (total) => t('classes:students2', { v0: total }),
+          }}
+          dataSource={students.items}
+          emptyDescription={
+            students.filters.search
               ? t('classes:noMatchingStudents')
               : t('classes:noStudentsYetSelectAddStudentToBegin')
-        }
-        columns={[
-          {
-            title: t('classes:studentNumber'),
-            dataIndex: 'studentNumber',
-            key: 'studentNumber',
-            render: (number: string) => <span className="student-number">{number || '—'}</span>,
-          },
-          {
-            title: t('classes:name'),
-            dataIndex: 'name',
-            key: 'name',
-            rowScope: 'row',
-            render: (name: string) => <strong className="student-name">{name}</strong>,
-          },
-          {
-            title: t('classes:notes'),
-            dataIndex: 'notes',
-            key: 'notes',
-            render: (notes: string) => (
-              <span className="student-notes">
-                {notes || <span className="muted">{t('classes:notProvided')}</span>}
-              </span>
-            ),
-          },
-          {
-            title: t('classes:actions'),
-            key: 'actions',
-            render: (_, student: Student) => (
-              <div className="row-actions">
-                <Button
-                  size="small"
-                  type="text"
-                  aria-label={t('classes:editStudent', { v0: student.name })}
-                  onClick={() => edit(student)}
-                  icon={<Pencil size={14} />}
-                >
-                  {t('classes:edit')}
-                </Button>
-                <Button
-                  size="small"
-                  danger
-                  aria-label={t('classes:deleteStudent', { v0: student.name })}
-                  onClick={() => {
-                    setDeleteTarget(student);
-                    setFormError(null);
-                  }}
-                  icon={<Trash2 size={15} />}
-                />
-              </div>
-            ),
-          },
-        ]}
-      />
+          }
+          columns={[
+            {
+              title: t('classes:studentNumber'),
+              dataIndex: 'studentNumber',
+              key: 'studentNumber',
+              sorter: true,
+              render: (number: string) => <span className="student-number">{number || '—'}</span>,
+            },
+            {
+              title: t('classes:name'),
+              dataIndex: 'name',
+              key: 'name',
+              sorter: true,
+              rowScope: 'row',
+              render: (name: string) => <strong className="student-name">{name}</strong>,
+            },
+            {
+              title: t('classes:notes'),
+              dataIndex: 'notes',
+              key: 'notes',
+              sorter: true,
+              render: (notes: string) => (
+                <span className="student-notes">
+                  {notes || <span className="muted">{t('classes:notProvided')}</span>}
+                </span>
+              ),
+            },
+            {
+              title: t('classes:actions'),
+              key: 'actions',
+              render: (_, student: Student) => (
+                <div className="row-actions">
+                  <Button
+                    size="small"
+                    type="text"
+                    aria-label={t('classes:editStudent', { v0: student.name })}
+                    onClick={() => edit(student)}
+                    icon={<Pencil size={14} />}
+                  >
+                    {t('classes:edit')}
+                  </Button>
+                  <Button
+                    size="small"
+                    danger
+                    aria-label={t('classes:deleteStudent', { v0: student.name })}
+                    onClick={() => {
+                      setDeleteTarget(student);
+                      setFormError(null);
+                    }}
+                    icon={<Trash2 size={15} />}
+                  />
+                </div>
+              ),
+            },
+          ]}
+        />
+      </div>
       {importOpen && (
         <StudentImportModal
           classroom={classroom}

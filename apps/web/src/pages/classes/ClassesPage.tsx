@@ -130,7 +130,7 @@ export function ClassesPage() {
           {classes.error && (
             <ErrorNotice message={classes.error} retry={() => void classes.reload()} />
           )}
-          {classes.loading && (
+          {classes.loading && !classes.hasLoaded && (
             <div className="class-picker-loading" role="status">
               <Spin size="small" />
               {t('classes:loadingClasses')}

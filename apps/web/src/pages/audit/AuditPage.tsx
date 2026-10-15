@@ -1,20 +1,21 @@
-import { useEffect, useRef, useState } from 'react';
+import { useSession } from '../../stores/session';
+import { useRef, useState } from 'react';
 import { Button, DatePicker, Input, Select, type GetRef } from 'antd';
 import dayjs, { type Dayjs } from 'dayjs';
 import customParseFormat from 'dayjs/plugin/customParseFormat';
 import { useTranslation } from 'react-i18next';
 import {
   auditActions,
+  auditEventsResultSchema,
   listAuditEventsQuerySchema,
   type AuditEvent,
-  type AuditEventsResult,
-  type ListAuditEventsQuery,
 } from '@halfacre/contracts';
-import { listAuditEvents } from '../../api/audit';
-import { normalizeError, validationError, type AppError } from '../../common/errors';
-import { DataTable, ListToolbar, TablePagination } from '../../components/DataTable';
+import { auditEventsPath } from '../../api/audit';
+import { validationError, type AppError } from '../../common/errors';
+import { DataTable, ListToolbar } from '../../components/DataTable';
 import { AppModal } from '../../components';
 import { useFormatters } from '../../hooks/useFormatters';
+import { usePagedList } from '../../hooks/usePagedList';
 import './audit.css';
 
 const emptyFilters: {
@@ -29,37 +30,14 @@ dayjs.extend(customParseFormat);
 /** Audit filters are drafts; page navigation reuses the last submitted query. */
 export function AuditPage() {
   const { t } = useTranslation('audit');
+  const { user } = useSession();
   const { dateTime } = useFormatters();
   const [draft, setDraft] = useState(emptyFilters);
   const dateInputs = useRef<Partial<Record<'from' | 'to', GetRef<typeof DatePicker> | null>>>({});
   const [dateKey, setDateKey] = useState(0);
-  const [query, setQuery] = useState<ListAuditEventsQuery>({ page: 1, pageSize: 20 });
-  const [revision, setRevision] = useState(0);
-  const [result, setResult] = useState<AuditEventsResult>({
-    items: [],
-    total: 0,
-    page: 1,
-    pageSize: 20,
-  });
-  const [loading, setLoading] = useState(true);
+  const events = usePagedList<AuditEvent>(auditEventsPath, auditEventsResultSchema, {}, 20);
   const [error, setError] = useState<AppError | null>(null);
   const [selected, setSelected] = useState<AuditEvent | null>(null);
-  useEffect(() => {
-    const controller = new AbortController();
-    setLoading(true);
-    setError(null);
-    void listAuditEvents(query, controller.signal)
-      .then((next) => {
-        if (!controller.signal.aborted) setResult(next);
-      })
-      .catch((cause: unknown) => {
-        if (!controller.signal.aborted) setError(normalizeError(cause));
-      })
-      .finally(() => {
-        if (!controller.signal.aborted) setLoading(false);
-      });
-    return () => controller.abort();
-  }, [query, revision]);
   function search() {
     const dates: Partial<Record<'from' | 'to', string>> = {};
     for (const field of ['from', 'to'] as const) {
@@ -88,131 +66,146 @@ export function AuditPage() {
       setError(validationError(parsed.error));
       return;
     }
-    setQuery(parsed.data);
+    setError(null);
+    const { page: _, pageSize: __, sort: ___, ...filters } = parsed.data;
+    void events.search(
+      Object.fromEntries(
+        Object.entries(filters).filter(
+          (entry): entry is [string, string] => entry[1] !== undefined,
+        ),
+      ),
+    );
   }
   return (
     <>
-      <DataTable<AuditEvent>
-        label={t('title')}
-        loading={loading}
-        error={error}
-        onRetry={() => setRevision((value) => value + 1)}
-        toolbar={
-          <ListToolbar
-            className="audit-toolbar"
-            onSearch={search}
-            searchLabel={t('search')}
-            onReset={() => {
-              setDraft(emptyFilters);
-              setDateKey((key) => key + 1);
-              setQuery({ page: 1, pageSize: 20 });
-            }}
-            loading={loading}
-            filters={
-              <div className="audit-filters">
-                {(['actorId', 'targetId'] as const).map((field) => (
-                  <label key={field}>
-                    <span>{t(field)}</span>
-                    <Input
-                      value={draft[field]}
-                      onChange={(event) => setDraft({ ...draft, [field]: event.target.value })}
-                      inputMode="numeric"
-                      maxLength={19}
+      <div className="surface management-surface">
+        <DataTable<AuditEvent>
+          cacheKey={`audit:${user?.id}`}
+          label={t('title')}
+          loading={events.loading}
+          error={error ?? events.error}
+          onRetry={() => {
+            setError(null);
+            void events.reload();
+          }}
+          onChange={events.onChange}
+          toolbar={
+            <ListToolbar
+              onSearch={search}
+              searchLabel={t('search')}
+              onReset={() => {
+                setDraft(emptyFilters);
+                setDateKey((key) => key + 1);
+                setError(null);
+                void events.search({});
+              }}
+              loading={events.loading}
+              filters={
+                <div className="list-filter-fields">
+                  {(['actorId', 'targetId'] as const).map((field) => (
+                    <div key={field} className="list-filter-field">
+                      <Input
+                        aria-label={t(field)}
+                        placeholder={t(field)}
+                        value={draft[field]}
+                        onChange={(event) => setDraft({ ...draft, [field]: event.target.value })}
+                        inputMode="numeric"
+                        maxLength={19}
+                      />
+                    </div>
+                  ))}
+                  <div className="list-filter-field">
+                    <Select
+                      aria-label={t('action')}
+                      value={draft.action}
+                      onChange={(action) => setDraft({ ...draft, action })}
+                      options={[
+                        { value: '', label: t('allActions') },
+                        ...auditActions.map((action) => ({
+                          value: action,
+                          label: t(`actions.${action}`),
+                        })),
+                      ]}
                     />
-                  </label>
-                ))}
-                <label>
-                  <span>{t('action')}</span>
-                  <Select
-                    aria-label={t('action')}
-                    value={draft.action}
-                    onChange={(action) => setDraft({ ...draft, action })}
-                    options={[
-                      { value: '', label: t('allActions') },
-                      ...auditActions.map((action) => ({
-                        value: action,
-                        label: t(`actions.${action}`),
-                      })),
-                    ]}
-                  />
-                </label>
-                {(['from', 'to'] as const).map((field) => (
-                  <label key={field}>
-                    <span>{t(field)}</span>
-                    <DatePicker
-                      key={dateKey}
-                      ref={(input) => {
-                        dateInputs.current[field] = input;
-                      }}
-                      aria-label={t(field)}
-                      placeholder={t(field)}
-                      format={dateTimeFormat}
-                      showTime
-                      needConfirm={false}
-                      preserveInvalidOnBlur
-                      previewValue={false}
-                      popupAlign={{ offset: [0, 0], overflow: { shiftX: true, shiftY: true } }}
-                      value={draft[field]}
-                      onChange={(date) => setDraft((current) => ({ ...current, [field]: date }))}
-                    />
-                  </label>
-                ))}
-              </div>
-            }
-          />
-        }
-        dataSource={result.items}
-        emptyDescription={t('empty')}
-        pagination={
-          result.total > result.pageSize && (
-            <TablePagination
-              total={result.total}
-              page={result.page}
-              pageSize={result.pageSize}
-              onPageChange={(page) => setQuery({ ...query, page })}
+                  </div>
+                  {(['from', 'to'] as const).map((field) => (
+                    <div key={field} className="list-filter-field">
+                      <DatePicker
+                        key={dateKey}
+                        ref={(input) => {
+                          dateInputs.current[field] = input;
+                        }}
+                        aria-label={t(field)}
+                        placeholder={t(field)}
+                        format={dateTimeFormat}
+                        showTime
+                        needConfirm={false}
+                        preserveInvalidOnBlur
+                        previewValue={false}
+                        popupAlign={{ offset: [0, 0], overflow: { shiftX: true, shiftY: true } }}
+                        value={draft[field]}
+                        onChange={(date) => setDraft((current) => ({ ...current, [field]: date }))}
+                      />
+                    </div>
+                  ))}
+                </div>
+              }
             />
-          )
-        }
-        columns={[
-          {
-            title: t('occurredAt'),
-            key: 'occurredAt',
-            render: (_, event) => (
-              <time dateTime={event.occurredAt}>{dateTime(event.occurredAt)}</time>
-            ),
-          },
-          {
-            title: t('actor'),
-            key: 'actor',
-            render: (_, event) => (
-              <span>
-                {event.actorName}
-                <small className="muted audit-id">{event.actorId}</small>
-              </span>
-            ),
-          },
-          { title: t('action'), key: 'action', render: (_, event) => t(`actions.${event.action}`) },
-          {
-            title: t('target'),
-            key: 'target',
-            render: (_, event) => (
-              <span>
-                {t(`targets.${event.targetType}`)}
-                <small className="muted audit-id">{event.targetId}</small>
-              </span>
-            ),
-          },
-          {
-            title: t('details'),
-            key: 'details',
-            render: (_, event) => (
-              <Button type="text" onClick={() => setSelected(event)}>
-                {t('details')}
-              </Button>
-            ),
-          },
-        ]}
-      />
+          }
+          dataSource={events.items}
+          emptyDescription={t('empty')}
+          pagination={events.pagination}
+          columns={[
+            {
+              title: t('occurredAt'),
+              key: 'occurredAt',
+              sorter: true,
+              render: (_, event) => (
+                <time dateTime={event.occurredAt}>{dateTime(event.occurredAt)}</time>
+              ),
+            },
+            {
+              title: t('actor'),
+              key: 'actor',
+              sorter: true,
+              render: (_, event) => (
+                <span>
+                  {event.actorName}
+                  <small className="muted audit-id">{event.actorId}</small>
+                </span>
+              ),
+            },
+            {
+              title: t('action'),
+              key: 'action',
+              sorter: true,
+              render: (_, event) => t(`actions.${event.action}`),
+            },
+            {
+              title: t('target'),
+              key: 'target',
+              sorter: true,
+              render: (_, event) => (
+                <span>
+                  {t(`targets.${event.targetType}`)}
+                  <small className="muted audit-id">{event.targetId}</small>
+                </span>
+              ),
+            },
+            {
+              title: t('details'),
+              key: 'details',
+              render: (_, event) => (
+                <div className="row-actions">
+                  <Button type="text" size="small" onClick={() => setSelected(event)}>
+                    {t('details')}
+                  </Button>
+                </div>
+              ),
+            },
+          ]}
+        />
+      </div>
       <AppModal open={selected !== null} title={t('details')} onClose={() => setSelected(null)}>
         {selected && (
           <dl className="audit-details">

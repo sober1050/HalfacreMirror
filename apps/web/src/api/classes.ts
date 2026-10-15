@@ -11,6 +11,8 @@ import { withQuery } from './paths';
 export const classesPath = (query?: URLSearchParams) => withQuery('/classes', query);
 export const studentsPath = (classId: string, query?: URLSearchParams) =>
   withQuery(`/classes/${encodeURIComponent(classId)}/students`, query);
+export const studentsPagePath = (classId: string) =>
+  `/classes/${encodeURIComponent(classId)}/students/page`;
 export const classesApi = {
   save: (id: string | null, body: ClassInput) =>
     request<Classroom>(id ? `/classes/${encodeURIComponent(id)}` : '/classes', {

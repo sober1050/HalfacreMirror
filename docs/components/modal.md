@@ -6,7 +6,7 @@
 
 `AppModal` 通过 Ant Design `Modal` 统一弹窗标题、内容、关闭入口与忙碌时的关闭限制。父组件持有开关、业务草稿、保存锁、请求及错误；复杂的导入流程和点名更正继续留在业务组件。
 
-源码：[`components.tsx`](../../apps/web/src/components/index.tsx)。实际消费者：[`AppShell`](../../apps/web/src/layouts/AppLayout/AppShell.tsx) 的改密，Accounts/Roles/Authorization 的管理表单与确认框，[`ClassesPage`](../../apps/web/src/pages/classes/ClassesPage.tsx)、[`ClassStudents`](../../apps/web/src/pages/classes/components/ClassStudents.tsx)、[`StudentImportModal`](../../apps/web/src/pages/classes/components/StudentImportModal.tsx)、[`AttendanceSession`](../../apps/web/src/pages/attendance/components/AttendanceSession.tsx)。
+源码：[`components/index.tsx`](../../apps/web/src/components/index.tsx)，主题与表面见[设计 token](../../apps/web/src/styles/tokens.ts)及[Ant Design 适配](../../apps/web/src/styles/antd-overrides.css)。实际消费者：[`AppShell`](../../apps/web/src/layouts/AppLayout/AppShell.tsx) 的改密，Accounts/Roles/Authorization 的管理表单与确认框，[`ClassesPage`](../../apps/web/src/pages/classes/ClassesPage.tsx)、[`ClassStudents`](../../apps/web/src/pages/classes/components/ClassStudents.tsx)、[`StudentImportModal`](../../apps/web/src/pages/classes/components/StudentImportModal.tsx)、[`AttendanceSession`](../../apps/web/src/pages/attendance/components/AttendanceSession.tsx)。
 
 ## 公开接口
 
@@ -22,7 +22,7 @@
 
 可选 `description` 仅承载当前操作对象或必要后果，不用于表单导语、教程和机制解释。正文仅放业务字段、必要状态和操作；删除、停用、重置或丢弃草稿的后果以简短句表达，遵守[界面文案强规范](../development/conventions.md#界面文案强规范)。
 
-组件使用居中、宽度 560px 的 Ant Design `Modal`，设置 `footer={null}` 与 `destroyOnHidden`，关闭后销毁弹窗内容；表单操作按钮由 children 提供，统一使用 `.app-modal`、公共浅色表面、低对比边线与柔和浮层阴影，保持表单和错误内容清晰。需要不同大小、复杂分栏或其他定位时，先判断是否应扩展公共能力，避免在业务 CSS 中随意改公共弹窗尺寸。
+组件使用居中、宽度 560px 的 Ant Design `Modal`，设置 `footer={null}` 与 `destroyOnHidden`，关闭后销毁弹窗内容；表单操作按钮由 children 提供。Ant 6 的 `.ant-modal-container` 使用共享 `--glass-elevated`、`--glass-blur`、低对比边线与单层柔和阴影，标题区保持透明；`.app-modal-root` 下的遮罩使用 `--glass-mask`，避免默认深色遮罩把半透明内容染成灰色。表单和错误内容保持清晰，减少透明度或高对比时内容表面回退实体背景并关闭模糊，关闭行为不受样式影响。需要不同大小、复杂分栏或其他定位时，先判断是否应扩展公共能力，避免在业务 CSS 中随意改公共弹窗尺寸。
 
 ## 使用示例
 
@@ -73,3 +73,4 @@ PLAYWRIGHT_CHANNEL=chrome pnpm exec playwright test tests/browser/classes.spec.t
 3. 修改关闭或卸载行为时核对读取取消、写入结果未知及旧回包隔离。
 4. 窄屏长表单保留内部滚动；全局快捷键仍避开 dialog 与输入区域。
 5. 修改 portal 行为时核对随机点名普通页面、原生全屏与窗口全屏的确认框可见性、取消/保存和 Esc；Ant Design 升级时检查 `getContainer` 和焦点恢复行为。
+6. 检查内容容器和遮罩的实际背景/模糊值，以及减少透明度、高对比和强制颜色模式；不能仅凭 `.ant-modal-container` 规则存在就认定观感一致。

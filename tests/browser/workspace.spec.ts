@@ -1,7 +1,7 @@
 // Existing end-to-end business flows use the primary language.
 import { test, expect, type Page, type Response } from '@playwright/test';
 test.use({ locale: 'zh-CN' });
-import type { Account, Role } from '../../packages/contracts/src/index';
+import type { Account, PageResult, Role } from '../../packages/contracts/src/index';
 
 const writeHeaders = {
   Origin: process.env.APP_ORIGIN ?? 'http://localhost:5173',
@@ -36,6 +36,8 @@ function listResponse(page: Page, path: string, search = '', status = '') {
     return (
       response.request().method() === 'GET' &&
       url.pathname === `/api/${path}` &&
+      (!path.endsWith('/page') ||
+        (url.searchParams.get('page') === '1' && url.searchParams.get('pageSize') === '10')) &&
       (url.searchParams.get('search') ?? '') === search &&
       (url.searchParams.get('status') ?? '') === status
     );
@@ -63,6 +65,15 @@ async function expectNoListRequest(page: Page, path: string, edit: () => Promise
 async function responseItems<T>(response: Response): Promise<T[]> {
   expect(response.status()).toBe(200);
   const body: unknown = await response.json();
+  if (new URL(response.url()).pathname.endsWith('/page')) {
+    expect(body).toMatchObject({
+      items: expect.any(Array),
+      total: expect.any(Number),
+      page: expect.any(Number),
+      pageSize: expect.any(Number),
+    });
+    return (body as PageResult<T>).items;
+  }
   expect(Array.isArray(body)).toBe(true);
   return body as T[];
 }
@@ -162,8 +173,8 @@ test('账户仅提交查询，编辑与清空不查询，重置立即恢复全�
   const reset = page.getByRole('button', { name: '重置搜索条件', exact: true });
   await expect(submit).toBeVisible();
   await expect(reset).toBeVisible();
-  await expectNoListRequest(page, 'accounts', () => search.fill(username.toUpperCase()));
-  const matching = listResponse(page, 'accounts', username.toUpperCase());
+  await expectNoListRequest(page, 'accounts/page', () => search.fill(username.toUpperCase()));
+  const matching = listResponse(page, 'accounts/page', username.toUpperCase());
   await submit.click();
   const accounts = await responseItems<Account>(await matching);
   expect(accounts.some((account) => account.username === username.toLowerCase())).toBe(true);
@@ -175,25 +186,25 @@ test('账户仅提交查询，编辑与清空不查询，重置立即恢复全�
   await expect(table(page).getByText(`@${username.toLowerCase()}`, { exact: true })).toBeVisible();
 
   // Enter also submits unchanged conditions rather than reusing the previous response.
-  const repeated = listResponse(page, 'accounts', username.toUpperCase());
+  const repeated = listResponse(page, 'accounts/page', username.toUpperCase());
   await search.press('Enter');
   await responseItems<Account>(await repeated);
-  await expectNoListRequest(page, 'accounts', async () => {
+  await expectNoListRequest(page, 'accounts/page', async () => {
     await page.getByRole('combobox', { name: '账户状态' }).click();
     await page.locator('.ant-select-dropdown').getByText('正常', { exact: true }).click();
   });
-  const active = listResponse(page, 'accounts', username.toUpperCase(), 'active');
+  const active = listResponse(page, 'accounts/page', username.toUpperCase(), 'active');
   await submit.click();
   const activeAccounts = await responseItems<Account>(await active);
   expect(activeAccounts.some((account) => account.username === username.toLowerCase())).toBe(true);
   expect(activeAccounts.every((account) => account.status === 'active')).toBe(true);
 
-  await expectNoListRequest(page, 'accounts', async () => {
+  await expectNoListRequest(page, 'accounts/page', async () => {
     await page.getByRole('combobox', { name: '账户状态' }).click();
     await page.locator('.ant-select-dropdown').getByText('已停用', { exact: true }).click();
   });
   await expect(table(page).getByText(`@${username.toLowerCase()}`, { exact: true })).toBeVisible();
-  const disabled = listResponse(page, 'accounts', username.toUpperCase(), 'disabled');
+  const disabled = listResponse(page, 'accounts/page', username.toUpperCase(), 'disabled');
   await search.press('Enter');
   const disabledAccounts = await responseItems<Account>(await disabled);
   expect(disabledAccounts.every((account) => account.status === 'disabled')).toBe(true);
@@ -202,25 +213,25 @@ test('账户仅提交查询，编辑与清空不查询，重置立即恢复全�
   );
   await expect(table(page).getByText(`@${username.toLowerCase()}`, { exact: true })).toHaveCount(0);
 
-  await expectNoListRequest(page, 'accounts', () =>
+  await expectNoListRequest(page, 'accounts/page', () =>
     page.getByRole('button', { name: '清空搜索姓名或登录名', exact: true }).click(),
   );
   await expect(search).toHaveValue('');
   await expect(table(page).getByText(`@${username.toLowerCase()}`, { exact: true })).toHaveCount(0);
   const missing = `missing_${Date.now()}`;
-  await expectNoListRequest(page, 'accounts', () => search.fill(missing));
-  const noMatches = listResponse(page, 'accounts', missing, 'disabled');
+  await expectNoListRequest(page, 'accounts/page', () => search.fill(missing));
+  const noMatches = listResponse(page, 'accounts/page', missing, 'disabled');
   await submit.click();
   expect(await responseItems<Account>(await noMatches)).toEqual([]);
   await expect(page.getByText('没有找到符合条件的账户', { exact: true })).toBeVisible();
 
-  const resetResponse = listResponse(page, 'accounts');
+  const resetResponse = listResponse(page, 'accounts/page');
   await reset.click();
   await responseItems<Account>(await resetResponse);
   await expect(search).toHaveValue('');
   await expect(page.locator('.status-filter')).toContainText('全部状态');
   await expect(table(page).getByText(`@${username.toLowerCase()}`, { exact: true })).toBeVisible();
-  const resetAgain = listResponse(page, 'accounts');
+  const resetAgain = listResponse(page, 'accounts/page');
   await reset.click();
   await responseItems<Account>(await resetAgain);
   await page.screenshot({ path: testInfo.outputPath('account-search-desktop.png') });
@@ -247,33 +258,33 @@ test('角色真实搜索、授权草稿、保存刷新与删除形成闭环', as
   await dialog.getByRole('button', { name: '创建角色', exact: true }).click();
   await expect(dialog).not.toBeVisible();
   const search = page.getByLabel('搜索角色', { exact: true });
+  let roleId: string | undefined;
   for (const term of [name, code.toUpperCase(), description]) {
-    await expectNoListRequest(page, 'roles', () => search.fill(term));
-    const searched = listResponse(page, 'roles', term);
+    await expectNoListRequest(page, 'roles/page', () => search.fill(term));
+    const searched = listResponse(page, 'roles/page', term);
     if (term === description) await search.press('Enter');
     else await page.getByRole('button', { name: '查询角色', exact: true }).click();
     const roles = await responseItems<Role>(await searched);
     expect(roles.map((role) => role.code)).toEqual([code]);
+    roleId = roles[0]!.id;
     await expect(table(page).getByRole('row').filter({ hasText: name })).toBeVisible();
   }
-  const repeated = listResponse(page, 'roles', description);
+  const repeated = listResponse(page, 'roles/page', description);
   await page.getByRole('button', { name: '查询角色', exact: true }).click();
   await responseItems<Role>(await repeated);
-  await expectNoListRequest(page, 'roles', () =>
+  await expectNoListRequest(page, 'roles/page', () =>
     page.getByRole('button', { name: '清空搜索角色', exact: true }).click(),
   );
   await expect(search).toHaveValue('');
-  await expectNoListRequest(page, 'roles', () => search.fill('未提交的草稿'));
-  const cleared = listResponse(page, 'roles');
+  await expectNoListRequest(page, 'roles/page', () => search.fill('未提交的草稿'));
+  const cleared = listResponse(page, 'roles/page');
   await page.getByRole('button', { name: '重置搜索条件', exact: true }).click();
   await expect(search).toHaveValue('');
-  const allRoles = await responseItems<Role>(await cleared);
-  expect(allRoles.some((role) => role.code === 'admin')).toBe(true);
-  const created = allRoles.find((role) => role.code === code);
-  expect(created).toBeDefined();
-  const roleId = created!.id;
+  const firstPageRoles = await responseItems<Role>(await cleared);
+  expect(firstPageRoles.some((role) => role.code === 'admin')).toBe(true);
+  expect(roleId).toBeDefined();
   // Search again so the temporary role remains reachable even in databases with multiple pages.
-  const located = listResponse(page, 'roles', code);
+  const located = listResponse(page, 'roles/page', code);
   await search.fill(code);
   await search.press('Enter');
   await located;
@@ -322,7 +333,7 @@ test('角色真实搜索、授权草稿、保存刷新与删除形成闭环', as
   await page.reload();
   await expect(page.getByRole('checkbox', { name: /账户管理/ })).toBeChecked();
   await menuLink(page, '角色管理').click();
-  const deleteLocated = listResponse(page, 'roles', code);
+  const deleteLocated = listResponse(page, 'roles/page', code);
   await page.getByLabel('搜索角色', { exact: true }).fill(code);
   await page.getByRole('button', { name: '查询角色', exact: true }).click();
   await deleteLocated;
@@ -351,9 +362,19 @@ test('桌面和移动端只滚动业务区域，顶栏与两处版权位置稳�
   await login(page);
   const roles = Array.from({ length: 32 }, (_, index) => fixtureRole(index + 1));
   await page.route(
-    (url) => url.pathname === '/api/roles',
+    (url) => url.pathname === '/api/roles/page',
     async (route) => {
-      await route.fulfill({ json: roles });
+      const params = new URL(route.request().url()).searchParams;
+      const pageSize = Number(params.get('pageSize') ?? 10);
+      const current = Number(params.get('page') ?? 1);
+      await route.fulfill({
+        json: {
+          items: roles.slice((current - 1) * pageSize, current * pageSize),
+          total: roles.length,
+          page: current,
+          pageSize,
+        },
+      });
     },
   );
   await menuLink(page, '角色管理').click();
@@ -401,12 +422,12 @@ test('三个入口只提交查询并忽略迟到响应，接口结果与授权�
   for (const scenario of [
     {
       path: '/accounts',
-      api: 'accounts',
+      api: 'accounts/page',
       label: '搜索姓名或登录名',
       submit: '查询账户',
       results: 'table',
     },
-    { path: '/roles', api: 'roles', label: '搜索角色', submit: '查询角色', results: 'table' },
+    { path: '/roles', api: 'roles/page', label: '搜索角色', submit: '查询角色', results: 'table' },
     {
       path: '/authorization',
       api: 'roles',
@@ -434,7 +455,7 @@ test('三个入口只提交查询并忽略迟到响应，接口结果与授权�
         const name =
           query === 'newest' ? '接口最新结果' : query === 'old' ? '接口旧结果' : '初始结果';
         const result: Account | Role =
-          scenario.api === 'accounts'
+          scenario.api === 'accounts/page'
             ? {
                 id: '910000000000000013',
                 username: 'server_result',
@@ -446,7 +467,11 @@ test('三个入口只提交查询并忽略迟到响应，接口结果与授权�
               }
             : (refreshedRole ?? fixtureRole(1, name));
         try {
-          await route.fulfill({ json: [result] });
+          await route.fulfill({
+            json: scenario.api.endsWith('/page')
+              ? { items: [result], total: 1, page: 1, pageSize: 10 }
+              : [result],
+          });
         } finally {
           if (query === 'old') oldCompleted();
         }
