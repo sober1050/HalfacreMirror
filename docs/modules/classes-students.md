@@ -87,7 +87,7 @@
 
 班级/学生 body、批量导入外层和元素均为 `z.strictObject`，拒绝未知字段。完整列表 query 只接受可选 `search`，分页接口另外接受上述页码与排序参数；search trim 后最多 200，拒绝 NUL、未知键和重复成数组的值。路径雪花 ID 在入口校验。
 
-每个写接口通过 `mutate` 在一个事务中取得安全锁、重新认证权限，然后调用本模块用例与仓储。这些函数本身接受 `Connection`，不会自行开始事务；内部调用者必须保留入口提供的事务边界。
+每个写接口通过 `mutate` 在一个事务中取得安全锁、重新认证权限，然后调用本模块用例与仓储。[ClassesService](../../apps/api/src/modules/classes/services/service.ts) 的用例接收当前 `OperationContext`，通过 `runtime.transactions.connection(context)` 取得连接；仓储接收该 `Connection`。用例和仓储均不自行另开事务，跨模块调用继续传递同一 context，保持入口提供的事务边界。
 
 `ownedClass` 将班级查询限定到 owner；`studentScope` 同时约束学生 ID、请求的班级 ID，以及该班级属于当前 owner 的子查询。不能只查学生 ID，或只在列表隐藏别人的数据。其他账户资源与不存在资源均返回 `404 NOT_FOUND`。
 

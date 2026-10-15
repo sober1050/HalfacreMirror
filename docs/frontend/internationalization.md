@@ -8,17 +8,21 @@
 
 ## 公开接口
 
-| 接口                              | 输入、默认值与结果                                                       |
-| --------------------------------- | ------------------------------------------------------------------------ |
-| `locales` / `Locale`              | 支持语言列表及联合类型                                                   |
-| `LANGUAGE_KEY`                    | 当前浏览器语言偏好的 localStorage key                                    |
-| `resolveLocale(saved, languages)` | 保存的有效选择优先，其次浏览器支持语言，最终回退 zh-CN                   |
-| `i18n` / `t(key, params?)`        | 已初始化实例及纯翻译函数；React 消费者须订阅 useTranslation 才能即时更新 |
-| `LanguageSelector()`              | 登录页和顶栏使用的语言 Select                                            |
-| `useDocumentLanguage()`           | 同步 html.lang 和页面标题，入口调用一次                                  |
-| `LocalizedText({ id, params? })`  | 按完整 key 和参数渲染订阅语言的 React 内容                               |
-| `localizedMessage(id, params?)`   | 返回 LocalizedText，供 Ant Design message 的可见内容即时换语             |
-| `roleName(role)`                  | 内建角色按 builtIn/code 翻译名称，自定义名称和描述保持原文               |
+下表中的函数参数和 Props 除标有 `?` 外均必填；可选 `params` 默认 `undefined`。组件返回 `React.JSX.Element`，Hook 仅在 React 组件或其他 Hook 中调用。
+
+| 接口                  | 类型 / 签名                                                                               | 默认值与行为                                                                                                     |
+| --------------------- | ----------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| `locales`             | `readonly ['zh-CN', 'en-US', 'ja-JP']`                                                    | 支持语言的只读元组常量，无调用参数                                                                               |
+| `Locale`              | `'zh-CN' \| 'en-US' \| 'ja-JP'`                                                           | 由 `(typeof locales)[number]` 派生的联合类型，无运行时值                                                         |
+| `LANGUAGE_KEY`        | 字符串字面量常量 `'halfacre:preferences:language'`                                        | 当前浏览器语言偏好的 localStorage key，无调用参数                                                                |
+| `resolveLocale`       | `(saved: string \| null, languages: readonly string[]) => Locale`                         | 两个参数均无默认值；保存的有效选择优先，其次按数组顺序匹配浏览器语言，最终回退 `zh-CN`                           |
+| `i18n`                | i18next 的 `i18n` 实例                                                                    | 已初始化的模块导出；默认命名空间 `common`，后备语言 `zh-CN`，初始语言由保存偏好和浏览器语言确定                  |
+| `t`                   | `(key: string, params?: Record<string, unknown>) => string`                               | 返回翻译文本；React 消费者须订阅 `useTranslation` 才能即时更新                                                   |
+| `LanguageSelector`    | `() => React.JSX.Element`                                                                 | 无参数，返回登录页和顶栏共用的语言 Select                                                                        |
+| `useDocumentLanguage` | `() => void`                                                                              | 无参数，无返回值；同步 `html.lang` 和页面标题，入口调用一次                                                      |
+| `LocalizedText`       | `({ id, params }: { id: string; params?: Record<string, unknown> }) => React.JSX.Element` | 必填 `id` 为完整翻译 key；返回订阅当前语言的文本节点                                                             |
+| `localizedMessage`    | `(id: string, params?: Record<string, unknown>) => React.JSX.Element`                     | 返回 `LocalizedText` 元素，供 Ant Design message 的可见内容即时换语                                              |
+| `roleName`            | `(role: RoleSummary) => string`，`RoleSummary` 来自 `@halfacre/contracts`                 | 无默认参数；仅返回名称：`builtIn` 为真且 `code` 为 `admin` 或 `teacher` 时翻译，否则返回 `role.name`；不返回描述 |
 
 动态消息实现见[LocalizedText](../../apps/web/src/components/LocalizedText.tsx)，角色显示见[roles](../../apps/web/src/common/roles.ts)。资源按命名空间组织在各语言 messages.json 中：[中文](../../apps/web/src/locales/zh-CN/messages.json)、[英文](../../apps/web/src/locales/en-US/messages.json)、[日文](../../apps/web/src/locales/ja-JP/messages.json)。
 

@@ -10,7 +10,18 @@
 
 ## 字段问题
 
-`validationIssues` 把 Zod 错误转换为 `{ path, code, params? }`。路径只包含字符串或数字；限制值用 `min/max` 表达，禁止传入原始字段值。自定义规则必须使用明确的机器规则标识，并在三种语言资源中提供对应反馈。
+`validationIssues` 把 Zod 错误转换为 `{ path, code, params? }`。路径只包含字符串或数字；限制值用 `min/max` 表达，禁止传入原始字段值。
+
+### 自定义规则接入
+
+新增 Zod 自定义校验规则时，同时完成以下步骤：
+
+1. 在自定义 issue 的 `params.rule` 中提供稳定机器规则码，不以 Zod `message` 作为协议。现有用法见[共享校验](../../packages/contracts/src/common.ts)。
+2. 将规则码登记到[错误转换器](../../packages/contracts/src/errors.ts)的 `customRules` 白名单。未登记、缺失或非字符串的规则码都会转换为 `INVALID_VALUE`；只添加 refinement 和翻译不会保留新规则码。当前自定义规则转换只保留 path 和 code，不透传 issue 的其他 params。
+3. 在简中、英文、日文资源中补齐 `errors.validation.<规则码>`。[ErrorContent](../../apps/web/src/components/ErrorContent.tsx)按字段 issue 的 code 选择该 key；当前语言缺少时可回退到后备语言，该 key 均不存在时显示通用请求失败反馈。
+4. 在[契约测试](../../packages/contracts/test/contracts.test.ts)中添加实际 schema 失败后经 `validationIssues` 转换的断言，检查规则码、字段路径及不泄漏输入值。保留未登记规则降级为 `INVALID_VALUE` 的边界，并在[Web 错误与换语测试](../../apps/web/test/modernization.test.ts)中覆盖新增反馈。
+
+前端字段校验和服务端输入错误都使用同一转换器，必须共同维护白名单与三语反馈。
 
 ## 扩展与验证
 

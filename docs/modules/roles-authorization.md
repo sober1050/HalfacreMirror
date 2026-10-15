@@ -67,17 +67,17 @@ Web 页面为 [RolesPage](../../apps/web/src/pages/roles/RolesPage.tsx)，路径
 
 Web 页面为 [AuthorizationPage](../../apps/web/src/pages/authorization/AuthorizationPage.tsx)，路径 `/authorization`，该菜单授予 `roles.read` / `roles.grant`。
 
-| 方法与路径                 | 权限                                    | 输入                    | 成功响应                             |
-| -------------------------- | --------------------------------------- | ----------------------- | ------------------------------------ |
-| `GET /api/menus`           | 有效会话，无额外权限码                  | 无业务请求体            | `200 MenuDefinition[]`，完整代码目录 |
-| `GET /api/roles`           | `roles.read` 或 `accounts.manage`       | 可选 `search`           | `200 Role[]`，用于选择目标角色       |
-| `PUT /api/roles/:id/menus` | `roles.grant`，另检查目标和要授予的菜单 | `{ menuIds: MenuId[] }` | `200 Role`                           |
+| 方法与路径                 | 权限                                    | 输入                                                | 成功响应                             |
+| -------------------------- | --------------------------------------- | --------------------------------------------------- | ------------------------------------ |
+| `GET /api/menus`           | 有效会话，无额外权限码                  | 无业务请求体                                        | `200 MenuDefinition[]`，完整代码目录 |
+| `GET /api/roles`           | `roles.read` 或 `accounts.manage`       | 可选 `search`                                       | `200 Role[]`，用于选择目标角色       |
+| `PUT /api/roles/:id/menus` | `roles.grant`，另检查目标和要授予的菜单 | `grantMenusSchema` 的 `{ menuIds }`，仅含可授予菜单 | `200 Role`                           |
 
 `MenuDefinition` 包含 `id,label,path,description,group,permissions,adminOnly?`；`label` 与 `description` 是翻译 key，`group` 是 `workspace` 或 `administration`。管理界面使用名称，描述字段不用于展示功能介绍。菜单列表接口返回完整目录，当前用户可使用哪些菜单由 `SessionUser.menuIds` 决定。
 
 随机点名菜单 `random-roll-call` 授予 `random-roll-call.use`，可独立使用其班级选择和精简名册读取；不授予班级编辑或出勤记录访问权限。
 
-`menuIds` 元素必须在代码目录枚举内，数组长度最多为菜单目录长度，允许空数组；schema 为 `z.object`。服务端强制补入 `workspace` 并去重，然后在同一事务删除旧 `role_menus`、插入新集合。此 PUT 是全量替换，不是追加。
+`grantMenusSchema` 的 `menuIds` 元素必须属于 `grantableMenuIds`，数组长度最多为该可授予集合的长度，当前为 7，允许空数组；schema 为 `z.object`。完整菜单目录另含不可授予的 `audit`，提交它会校验失败。集合定义与扩展规则见[菜单与权限契约](../contracts/permissions.md)。服务端强制补入 `workspace` 并去重，然后在同一事务删除旧 `role_menus`、插入新集合。此 PUT 是全量替换，不是追加。
 
 ## 权限与异常
 

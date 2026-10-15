@@ -35,6 +35,6 @@ Web 表单用 Ant Design `Form` 和[contractRule](../frontend/form-validation.md
 
 ## 错误与扩展检查
 
-Zod 问题通过 `validationIssues` 转为 `{ path, code, params? }`，不传原始 Zod message、输入值或秘密。新增自定义规则使用稳定机器规则并同步简中、英文、日文；错误协议详见[机器错误](error-protocol.md)。
+Zod 问题通过 `validationIssues` 转为 `{ path, code, params? }`，不传原始 Zod message、输入值或秘密。新增自定义规则按[自定义规则接入](error-protocol.md#自定义规则接入)同步 `params.rule`、`customRules` 白名单、三语资源及转换断言；未登记的规则码会降级为 `INVALID_VALUE`。
 
 修改字段时同时核对 schema 默认值、响应投影、创建/修改/导入消费者、数据库列和新迁移。先运行 `pnpm test:contracts`，再按影响运行类型、OpenAPI、真实 HTTP 和浏览器验证；不要用前端校验通过代替服务端安全边界。
