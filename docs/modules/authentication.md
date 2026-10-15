@@ -8,11 +8,11 @@
 
 ## 代码入口
 
-登录页左侧品牌区保留主文案、短句、底部诗句和装饰卡片文字，并随语言选择切换；公共品牌名仍为当前语言的单行名称。登录表单仅保留登录标题、凭据字段与操作，不显示功能宣传或开户机制解释；改密表单保留字段、校验错误与必要的会话失效后果。登录页和应用壳中的改密表单统一使用 Ant Design `Form` / `Form.Item`、输入与按钮；字段复用共享 schema，通过 `noValidate` 关闭浏览器原生校验气泡，按当前界面语言在字段下显示错误。黑白主调、清晰表单、玻璃层次与语义消息反馈由[公共入口](../components/app-shell.md)提供。
+登录页左侧品牌区保留主文案、短句、底部诗句和装饰卡片文字，并随语言选择切换；公共品牌名仍为当前语言的单行名称。登录表单仅保留登录标题、凭据字段与操作，不显示功能宣传或开户机制解释；改密表单保留字段、校验错误与必要的会话失效后果。登录页和应用壳中的改密表单统一使用 Ant Design `Form` / `Form.Item`、输入与按钮；字段复用共享 schema，通过 `noValidate` 关闭浏览器原生校验气泡，按当前界面语言在字段下显示错误。黑白主调、清晰表单、玻璃层次与语义消息反馈由[公共入口](../frontend/app-shell.md)提供。
 
 ### 职责与真实入口
 
-服务端 [路由入口](../../apps/api/src/modules/identity/routes.ts) 拥有登录、Cookie 和会话写入流程；[身份仓储](../../apps/api/src/modules/identity/repositories/repository.ts) 的 `authenticate` / `userForAccount` 从数据库确认会话、账户状态、角色与当前权限；[password.ts](../../apps/api/src/platform/security/password.ts) 只负责密码和 token 摘要。
+服务端 [路由入口](../../apps/api/src/modules/identity/routes.ts)适配登录与 Cookie，[身份服务](../../apps/api/src/modules/identity/services/service.ts)拥有会话写入流程；[身份仓储](../../apps/api/src/modules/identity/repositories/repository.ts) 的 `authenticate` / `userForAccount` 从数据库确认会话、账户状态、角色与当前权限；[password.ts](../../apps/api/src/platform/security/password.ts) 只负责密码和 token 摘要。
 
 Web 的 [LoginPage](../../apps/web/src/pages/login/LoginPage.tsx) 提交凭据；[SessionProvider](../../apps/web/src/stores/session.tsx) 拥有浏览器中的 `user/loading/error`；[AppShell](../../apps/web/src/layouts/AppLayout/AppShell.tsx) 内的 `ChangePassword` 和 `logout` 消费改密/退出接口。没有自助注册或找回密码接口，忘记密码由有账户管理权限者重置。
 
@@ -39,7 +39,7 @@ Web 的 [LoginPage](../../apps/web/src/pages/login/LoginPage.tsx) 提交凭据�
 
 `SessionProvider` 的 `revision` 防止旧 `/auth/me` 响应覆盖新登录、退出或后发刷新；首次挂载及窗口 focus 都触发刷新。`authenticate` 和 `clear` 同时推进客户端会话代数。这个代数只约束失效事件，`request<T>` 不会自动屏蔽所有旧的成功响应；业务页面仍需自己的取消、代数或卸载保护。
 
-登录成功写入 SessionProvider，再由路由从 `/login` 转到 `/`。改密成功和退出成功调用 `clear()`。`Application` 在首次连接失败时展示重试页；已有会话刷新遇到非 401 错误时保留用户并显示连接提示。
+登录成功写入 SessionProvider，再由[ApplicationRoutes](../../apps/web/src/routes/index.tsx)从 `/login` 转到 `/`。改密成功和退出成功调用 `clear()`。`ApplicationRoutes` 在首次连接失败时展示重试页；已有会话刷新遇到非 401 错误时保留用户并显示连接提示。
 
 登录和改密提交前再次解析完整共享 schema，只有校验通过才发起请求；同步提交锁与卸载保护继续约束写入。字段错误保存机器信息并在渲染时翻译，切换界面语言保留输入和现有错误；服务端或网络错误由 `ErrorNotice` 显示。改密确认字段依赖新密码实时校验一致性，重新打开改密弹窗会清空输入和错误，密码内容始终不 trim。
 
@@ -90,9 +90,9 @@ Web 的 [LoginPage](../../apps/web/src/pages/login/LoginPage.tsx) 提交凭据�
 
 ## 验证方式
 
-[password.test.ts](../../apps/api/test/password.test.ts) 检查随机 salt、Unicode 密码与校验；[integration.test.ts](../../apps/api/test/integration.test.ts) 包含同源写保护、Cookie、退出/停用、改密/重置后所有会话撤销、过期会话与登录限流；[workspace.spec.ts](../../tests/browser/workspace.spec.ts) 包含真实浏览器登录/退出与框架导航。这是已读测试的覆盖说明，执行要求见 [测试指南](../development/testing.md)。
+[password.test.ts](../../apps/api/test/password.test.ts) 检查随机 salt、Unicode 密码与校验；[integration.test.ts](../../apps/api/test/integration.test.ts) 包含同源写保护、Cookie、退出/停用、改密/重置后所有会话撤销、过期会话与登录限流；[workspace.spec.ts](../../tests/browser/workspace.spec.ts) 包含真实浏览器登录/退出与框架导航。这是已读测试的覆盖说明，执行要求见 [测试指南](../standards/testing.md)。
 
-命令：`pnpm --filter @halfacre/api test` 执行密码与认证测试；`PLAYWRIGHT_CHANNEL=chrome pnpm exec playwright test tests/browser/workspace.spec.ts` 执行浏览器登录/退出流程。运行数据库用例前，按[测试指南](../development/testing.md)设置名称以 `_test` 结尾的专用 `TEST_DATABASE_URL`；该组测试会清表，未配置会跳过。浏览器用例需要已启动服务和有效测试凭据。
+运行 `pnpm --filter @halfacre/api test:unit` 验证密码能力，运行 `pnpm test:integration` 验证真实 HTTP 与数据库，运行 `pnpm test:browser:isolated` 验证本页链接的浏览器场景。隔离运行器创建自有临时库、服务和凭据，结束后只清理本作业资源；不复用开发数据库。执行范围和环境要求见[测试规范](../standards/testing.md)。
 
 现有 API 用例不覆盖每一种浏览器焦点刷新与旧成功响应交错时序；此类客户端变更应单独补充针对性验证。
 

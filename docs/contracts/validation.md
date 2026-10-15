@@ -1,0 +1,40 @@
+# 输入校验与响应类型
+
+[共享契约](README.md) · [字段校验适配](../frontend/form-validation.md) · [机器错误](error-protocol.md)
+
+## 输入、解析结果与响应
+
+在所属业务契约文件定义 Zod schema，并从 [index.ts](../../packages/contracts/src/index.ts)导出。输入和响应分开建模：输入表达用户可提交内容，响应只包含允许返回的字段。实体路径用 `entityIdSchema`；文本公共规则用 `textSchema`；时间点用对应的时间 schema。
+
+`z.infer<typeof schema>` 是解析后的输出类型。带默认值或转换时，调用方的原始输入与该类型可能不同；不要因为 HTTP 可以省略字段，就让解析后的业务函数继续处理 `undefined`。完整表单提交和服务端 handler 都提交或使用解析结果，而不是验证后再沿用未转换的原对象。
+
+| 当前例子        | 原始输入                 | 解析结果与使用方式                                                         |
+| --------------- | ------------------------ | -------------------------------------------------------------------------- |
+| `studentSchema` | `{ name: ' 张三 ' }`     | `{ name: '张三', studentNumber: '', notes: '' }`；仓储直接消费已规范化字段 |
+| `classSchema`   | `{ name: '   ' }`        | trim 后为空，拒绝请求，不创建空班名                                        |
+| `loginSchema`   | 登录名可有外围空白和大写 | 登录名 trim 并转小写；密码保持原字符串，不 trim                            |
+| 分页查询        | URL 中的数字字符串       | `paginationQueryShape` 转换成有边界的整数；排序再经端点白名单验证          |
+
+这些是现有 schema 的语义示例，依据[契约测试](../../packages/contracts/test/contracts.test.ts)；不是独立执行的代码块。
+
+## 缺省、空值和未知字段
+
+- `studentSchema` 的姓名必填；学号和备注缺省为空串，允许用户清空。学生 PATCH 仍使用完整学生输入，省略学号/备注意味着默认清空，不是自动保留原值。
+- 账户 PATCH 要求完整 `displayName/status/roleIds`；出勤条目更新有自己的可选字段与状态规则。HTTP 方法名不能决定字段是否可选。
+- 班级、学生、导入和列表查询使用严格对象，未知键被拒绝。现有账户、角色、认证等部分 body 使用 `z.object`，未知键从解析结果剔除。扩展时遵循实际 schema，不把二者写成同一种行为。
+- `textSchema` 做 trim 和 NUL 检查，具体长度由业务 schema 定义。密码不复用会 trim 的文本规则；数据库 ID 不接受数字型 JSON、前导零、空白或超范围字符串。
+- 归属、服务器事件时间和数据库主键由服务端产生，不作为普通业务输入开放。严格拒绝还是解析时剔除依具体 schema，但业务写入始终只使用受控来源。
+
+## 前端和服务端各做什么
+
+Web 表单用 Ant Design `Form` 和[contractRule](../frontend/form-validation.md)获得字段反馈，显式设置 `noValidate`，提交前用完整 schema 再次解析。字段及跨字段错误保留机器规则和参数，语言切换时重新渲染，保留用户草稿。请求失败由公共错误组件展示。
+
+服务端 handler 明确解析 `params/query/body`；`registerRoute` 不替代这些调用。读写先经过适用的身份与权限入口，解析后的输入才能进入 service/repository。公开响应由共享 schema 校验，输出不符合契约属于服务器错误，不转成用户输入错误。
+
+真实路径：[ClassStudents](../../apps/web/src/pages/classes/components/ClassStudents.tsx) → [classes API](../../apps/web/src/api/classes.ts) → [班级路由](../../apps/api/src/modules/classes/routes.ts) → [学生仓储](../../apps/api/src/modules/classes/repositories/repository.ts)。
+
+## 错误与扩展检查
+
+Zod 问题通过 `validationIssues` 转为 `{ path, code, params? }`，不传原始 Zod message、输入值或秘密。新增自定义规则使用稳定机器规则并同步简中、英文、日文；错误协议详见[机器错误](error-protocol.md)。
+
+修改字段时同时核对 schema 默认值、响应投影、创建/修改/导入消费者、数据库列和新迁移。先运行 `pnpm test:contracts`，再按影响运行类型、OpenAPI、真实 HTTP 和浏览器验证；不要用前端校验通过代替服务端安全边界。

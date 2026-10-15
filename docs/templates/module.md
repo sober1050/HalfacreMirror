@@ -1,6 +1,6 @@
 # 业务模块文档模板
 
-[文档导航](../README.md) · [模板目录](README.md) · [交付标准](../development/documentation.md)
+[文档导航](../README.md) · [模板目录](README.md) · [交付标准](../standards/documentation.md)
 
 复制下列代码块到 `docs/modules/<业务名>.md`。源码与测试路径按仓库根目录填写；没有独立 API 或数据库时，删除不适用的表格行并解释依赖，不删除必需章节。
 

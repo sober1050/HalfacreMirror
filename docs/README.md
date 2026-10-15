@@ -1,63 +1,45 @@
-# 开发文档导航
+# 开发文档
 
-这套文档面向新加入的开发者和在仓库内工作的 AI。内容以当前源码、迁移和测试为依据；文档说明职责、使用方式与开发约束，具体实现以所链接的代码为准。
+这套文档说明当前架构、已实现的能力和必须遵守的开发规则，面向开发者与 AI。事实依据是当前源码、迁移和测试；待定设计及某次任务的执行记录不属于这里的能力说明。
 
 ## 第一次参与开发
 
-1. 阅读[目录与架构](architecture/repository.md)，确认改动属于哪一层、谁拥有数据和状态。
-2. 阅读[技术栈与选择依据](architecture/technology.md)，了解现有技术的职责和使用边界。
-3. 按[本地启动](development/getting-started.md)运行应用，再阅读[开发规范](development/conventions.md)。
-4. 从下方找到对应组件和业务模块，按[新增或修改功能](development/adding-feature.md)完成一个前后端闭环。
-5. 按[测试与验收](development/testing.md)验证，按[文档维护](development/documentation.md)同步文档。
+[本地启动](guides/getting-started.md) → [系统与目录](architecture/repository.md) → [开发规范](standards/README.md) → [学生 CRUD 主线](guides/crud-page.md) → [测试与交付](standards/testing.md)。
+
+按主要工作继续读[前端架构](architecture/frontend.md)或[后端架构](architecture/backend.md)，再进入对应能力和业务文档。
 
 ## 按任务查阅
 
-| 任务                           | 必读资料                                                                                                              |
-| ------------------------------ | --------------------------------------------------------------------------------------------------------------------- |
-| 配置环境、启动和停止服务       | [本地启动](development/getting-started.md)、[命令目录](development/commands.md)                                       |
-| 修改目录、依赖或共享类型       | [目录与架构](architecture/repository.md)、[技术栈](architecture/technology.md)、[共享契约](architecture/contracts.md) |
-| 新增页面、表格、弹窗或公共组件 | [组件目录](components/README.md)、[开发规范](development/conventions.md)                                              |
-| 修改请求、会话和异步状态       | [会话与 HTTP](components/session-http.md)、[远程列表](components/remote-list.md)                                      |
-| 新增接口、调整鉴权或事务       | [服务端运行时](backend/runtime.md)、[权限与事务](backend/authorization.md)、[数据库](backend/database.md)             |
-| 修改具体业务                   | [模块目录](modules/README.md)，再进入对应模块页                                                                       |
-| 添加测试或排查验收失败         | [测试与验收](development/testing.md)、[命令目录](development/commands.md)                                             |
-| 发布运行环境                   | [部署与运维](operations/deployment.md)                                                                                |
-| 新增或调整文档                 | [文档交付标准](development/documentation.md)、[写作模板](templates/README.md)                                         |
-| AI 执行开发需求                | 根目录 [AGENTS.md](../AGENTS.md)，再按其中任务入口读取文档                                                            |
+| 任务                       | 阅读顺序                                                                                                                            |
+| -------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| 开发一个增删改查页面       | [CRUD 主线](guides/crud-page.md) → [共享契约](contracts/README.md) → [前端能力](frontend/README.md) / [后端能力](backend/README.md) |
+| 接入布局、页面和权限       | [页面与权限](guides/page-and-permissions.md) → [界面规范](standards/ui.md)                                                          |
+| 调整接口、字段、筛选或分页 | [接口与列表查询](guides/api-and-list-query.md) → 对应[业务模块](modules/README.md)                                                  |
+| 跨模块读取、写入或删除     | [跨模块变更](guides/cross-module-change.md) → [事务](backend/transactions.md)                                                       |
+| 修改公共组件、Hook 或服务  | [公共能力变更](guides/shared-capability-change.md) → 对应能力页和消费者                                                             |
+| 配置环境、部署、发布或恢复 | [运维](operations/README.md) → [测试范围](standards/testing.md)                                                                     |
+| 编写文档或整理开发经验     | [文档规范](standards/documentation.md) → [模板](templates/README.md)                                                                |
 
-## 跨端约定与指南
+## 目录与内容归属
 
-- [雪花 ID 与无外键关联](architecture/identifiers.md)
-- [时间与时区](architecture/time-and-timezones.md)
-- [机器错误协议](architecture/error-protocol.md)
-- [前端指南](development/frontend.md) · [后端指南](development/backend.md)
+| 目录                                   | 内容                               | 应在这里找到的答案                       |
+| -------------------------------------- | ---------------------------------- | ---------------------------------------- |
+| [architecture](architecture/README.md) | 系统、前端、后端、仓库目录与技术栈 | 为什么属于这一层，谁拥有状态和数据？     |
+| [standards](standards/README.md)       | 编码、界面、测试和文档规范         | 哪些约束必须遵守，完成条件是什么？       |
+| [contracts](contracts/README.md)       | 输入响应与跨端协议                 | Web 和 API 如何保持相同的校验与语义？    |
+| [frontend](frontend/README.md)         | 组件、Hook、请求、会话和工具       | 应该复用什么，如何调用并处理状态？       |
+| [backend](backend/README.md)           | 平台服务、权限事务与模块公开能力   | 如何接入运行时、数据和模块协作？         |
+| [modules](modules/README.md)           | 现有业务规则、接口与流程           | 这个业务现在如何工作，扩展会影响谁？     |
+| [guides](guides/README.md)             | 场景开发流程与可复用经验           | 当前任务先看什么、按什么步骤修改和验证？ |
+| [operations](operations/README.md)     | 配置、命令、部署和恢复             | 如何运行、观测并维护应用？               |
+| [templates](templates/README.md)       | 文档写作模板                       | 新增文档必须回答哪些问题？               |
 
-## 公共封装
+同一规则只在一个位置完整说明，其他页面链接引用。架构描述责任，规范规定约束，能力页说明接口，业务页说明业务语义，指南把它们组合成步骤。文件归属及维护规则见[文档规范](standards/documentation.md)。
 
-[组件目录](components/README.md)按导出能力列出说明与消费者，包含页面框架、表格工具栏和分页、弹窗反馈、品牌与版权、远程列表、HTTP 和会话。业务专属组件在对应模块页说明，不能仅因为位于 TSX 文件中就当作通用组件复用。
+## 如何使用源码与验证入口
 
-服务端基础能力分为[运行时与 HTTP](backend/runtime.md)、[权限与事务](backend/authorization.md)、[数据库与迁移](backend/database.md)。共享的输入校验、菜单和响应类型见[契约目录](architecture/contracts.md)。
+能力页和业务页直接链接实际源码、消费者及测试。`pnpm docs:check` 检查结构、链接、导航和源码覆盖，不证明业务描述正确，也不执行任意代码块；`pnpm test:docs` 执行检查器测试和明确登记的文档示例。
 
-## 业务模块
+阅读到示意代码时先确认其上下文与验证等级。交付只报告实际执行结果，测试文件存在、历史通过或模拟 API 均不能替代本轮真实验收。
 
-- [工作台](modules/workspace.md)
-- [认证与会话](modules/authentication.md)
-- [账户管理](modules/accounts.md)
-- [角色与菜单授权](modules/roles-authorization.md)
-- [班级与学生](modules/classes-students.md)
-- [学生导入与导出](modules/student-transfer.md)
-- [出勤点名](modules/attendance.md)
-- [随机点名](modules/random-roll-call.md)
-- [组织管理审计](modules/audit.md)
-
-## 方案与过程记录
-
-改造方案、任务拆解和阶段验收记录见[方案与过程记录目录](../plan/README.md)。文档归属与完成后的整理要求见[文档交付标准](development/documentation.md#文档归属与过程记录)。
-
-## 文档的验证边界
-
-`pnpm docs:check` 检查相对链接、锚点、导航、源码索引，以及模块/能力页的必需章节、正文、模板占位符和源码/测试证据链接。新业务必须按[交付标准](development/documentation.md)同步文档，缺少文档不能标记完成。
-
-自动检查不证明业务描述正确，也不执行任意代码片段；内容须人工对照源码审查。各能力页标注真实消费者和测试入口，交付时只报告本次实际执行的结果。
-
-[返回项目首页](../README.md)
+[项目首页](../README.md) · [AI 任务入口](../AGENTS.md)

@@ -8,11 +8,11 @@
 
 ## 公开接口
 
-| 符号                        | 参数与默认值                | 返回值及责任                                                                 |
-| --------------------------- | --------------------------- | ---------------------------------------------------------------------------- |
-| `readConfig(env)`           | 默认 `process.env`          | 纯解析 `AppConfig`，不加载文件或连接数据库                                   |
-| `loadEnvironment()`         | 无参数，仅供可执行入口      | 设置 UTC，再以 non-override 方式读取环境文件；显式 `--env-file` 优先         |
-| `buildApp(config, options)` | `options.logger` 默认 false | `Promise<FastifyInstance>`；调用者 await 后负责 ready/listen/inject 与 close |
+| 符号                        | 参数与默认值                | 返回值及责任                                                                      |
+| --------------------------- | --------------------------- | --------------------------------------------------------------------------------- |
+| `readConfig(env)`           | 默认 `process.env`          | 纯解析 `AppConfig`，不加载文件或连接数据库                                        |
+| `loadEnvironment()`         | 无参数，仅供可执行入口      | 设置 UTC，再以 non-override 方式读取环境文件；显式 `--env-file` 优先              |
+| `buildApp(config, options)` | `options.logger` 默认 false | `Promise<FastifyInstance>`；内部已 await ready，调用者负责 listen/inject 与 close |
 
 [配置解析](../../apps/api/src/platform/config/index.ts)要求 `DATABASE_URL`；开发 origin 默认 `http://localhost:5173`，生产必须提供 HTTPS `APP_ORIGIN`。`PORT` 默认 3001，`HOST` 默认 `127.0.0.1`，`SNOWFLAKE_NODE_ID` 默认 10 且限 10–1023。`TRUSTED_PROXY_CIDRS` 为显式可信代理 IP/CIDR 列表，缺省不信任转发地址。单机代理下未配置此项时，客户端共享代理 IP 的登录限流计数。
 
@@ -20,9 +20,13 @@
 
 ## 使用示例
 
+配置由可执行入口调用 `loadEnvironment()` 后交给 `readConfig()`；模块不自行加载 `.env`。应用装配创建的 [Runtime](../../apps/api/src/platform/database/runtime.ts)含 `config/clock/ids/transactions`，只注入需要的模块，不在模块 import 时创建资源。
+
 [集成测试](../../apps/api/test/integration.test.ts)构造测试 `AppConfig`，`await buildApp(config)` 后 `app.inject`，每例末尾关闭应用。这是实际消费者与测试路径，不是独立执行的文档示例。
 
 ## 状态与副作用
+
+`loadEnvironment()` 先设置进程 `TZ=UTC`，再尝试工作目录及上两级目录的 `.env`；dotenv 不覆盖已有进程变量，因此显式环境和 Node `--env-file` 优先。`readConfig()` 本身不读取文件。
 
 应用持有普通连接池和发号专用连接；构造失败关闭已创建资源，关闭时释放二者。Node 和 PostgreSQL 会话使用 UTC。默认 body 上限 16 KiB，学生导入单路由 2 MiB；请求超时 15 秒不等于数据库事务截止时间。
 

@@ -17,13 +17,15 @@
 
 ## 使用示例
 
-[出勤服务](../../apps/api/src/modules/attendance/services/service.ts)在发起请求持有的 context 上调用[班级能力](../../apps/api/src/modules/classes/capabilities/ClassesCapability.ts)，完整名册与新出勤快照处于同一个持锁事务。该流程由真实集成测试验证，文档没有额外独立示例代码。
+业务 HTTP 写入通过 [IdentityCapability.mutate](authorization.md)获得 context，不能直接用 `Transactions.run` 绕过鉴权和安全锁。`run` 是平台事务机制；登录、seed 等自有入口显式处理其身份与锁规则。`connection()` 不带参数只用于不需要当前写事务的独立读取。
+
+[出勤服务](../../apps/api/src/modules/attendance/services/service.ts)在发起请求持有的 context 上调用[班级能力](../../apps/api/src/modules/classes/capabilities/ClassesCapability.ts)，完整名册与新出勤快照处于同一个持锁事务。集成测试包含该流程的 HTTP 与持久化断言；此处没有独立示例执行声明。
 
 ## 状态与副作用
 
 IdentityCapability 在 `run` 中先取得安全锁再认证授权，之后执行用例；它不允许拿事务外的旧认证快照替代锁内检查。公开能力不能自行开事务、提交或用普通池连接逃离上下文。
 
-没有数据库外键时，[班级服务](../../apps/api/src/modules/classes/services/service.ts)通过本模块定义的删除影响 port 通知出勤能力。bootstrap 连接 port 与实例，班级不导入出勤模型或实现，出勤原有名册依赖不形成反向源码依赖环。历史引用清理和实体删除共同回滚。
+没有数据库外键时，[班级服务](../../apps/api/src/modules/classes/services/service.ts)通过本模块定义的删除影响 port 通知出勤能力。bootstrap 连接 port 与实例，班级不导入出勤模型或实现，出勤原有名册依赖不形成反向源码依赖环。历史引用清理和实体删除共同回滚。端口签名、调用前提和实例连线见[模块公共能力](module-capabilities.md)及[跨模块指南](../guides/cross-module-change.md)。
 
 ## 真实消费者
 

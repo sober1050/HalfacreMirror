@@ -10,7 +10,7 @@
 
 ## 代码入口
 
-导入弹窗的按钮、输入、预览与反馈沿用 Ant Design 和[公共弹窗](../components/modal.md)；外观采用统一清晰表面与语义状态色，文件处理仍由浏览器 Worker 与现有校验函数承担。
+导入弹窗的按钮、输入、预览与反馈沿用 Ant Design 和[公共弹窗](../frontend/modal.md)；外观采用统一清晰表面与语义状态色，文件处理仍由浏览器 Worker 与现有校验函数承担。
 
 ### 从哪里接入
 
@@ -23,7 +23,7 @@
 | 预览、模板和确认导入         | [StudentImportModal.tsx](../../apps/web/src/pages/classes/components/StudentImportModal.tsx)                 | 班级专属业务组件，拥有预览、模式、提交和取消状态             |
 | 完整名册导出与导入后刷新     | [ClassStudents.tsx](../../apps/web/src/pages/classes/components/ClassStudents.tsx)                           | 取得当前班级全量学生，重置搜索、分页并刷新人数               |
 
-`AppModal`、`ListToolbar` 等通用界面能力见[公共组件目录](../components/README.md)。`StudentImportModal` 已包含学生契约、班级接口和成功提示，不适合作为其他业务的通用文件上传组件。
+`AppModal`、`ListToolbar` 等通用界面能力见[公共组件目录](../frontend/README.md)。`StudentImportModal` 已包含学生契约、班级接口和成功提示，不适合作为其他业务的通用文件上传组件。
 
 ## 业务规则与流程
 
@@ -186,16 +186,16 @@ if (result.kind === 'preview') {
 
 ### 验证入口与当前覆盖
 
-| 验证入口                                                                                                                                    | 已编写的行为断言                                                                                                           | 边界                                                                    |
-| ------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
-| [student-transfer.test.ts](../../apps/web/test/student-transfer.test.ts)，`pnpm --filter @halfacre/web test`                                | 姓名换行与重复项、真实行号、两种 Excel 格式、前导零、表头顺序、忽略列、公式和错误值、坏文件及大小/行列限制、导出往返和模板 | 运行同步转换，不验证浏览器 Worker 生命周期                              |
-| [integration.test.ts](../../apps/api/test/integration.test.ts)，`pnpm --filter @halfacre/api test`                                          | 原子追加、顺序、归属/权限/会话、伪造字段拒绝、1000 人边界、空批次和请求体上限                                              | 必须配置专用 `TEST_DATABASE_URL`；未配置时数据库用例会跳过              |
-| [classes.spec.ts](../../tests/browser/classes.spec.ts)，`PLAYWRIGHT_CHANNEL=chrome pnpm exec playwright test tests/browser/classes.spec.ts` | 姓名预览确认、重复项与完整名册导出、Excel 模板、文件错误、预览导入及手机布局                                               | 依赖已启动应用与有效管理员凭据；不等于验证了 Worker 的每条取消/超时分支 |
-| [docs-check.test.mjs](../../tests/docs-check.test.mjs)，`pnpm test:docs`                                                                    | 从本文提取并执行两个纯函数示例，同时验证文档检查器行为                                                                     | 浏览器示例仍只是接入说明                                                |
+| 验证入口                                                                                                     | 已编写的行为断言                                                                                                           | 边界                                                          |
+| ------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------- |
+| [student-transfer.test.ts](../../apps/web/test/student-transfer.test.ts)，`pnpm --filter @halfacre/web test` | 姓名换行与重复项、真实行号、两种 Excel 格式、前导零、表头顺序、忽略列、公式和错误值、坏文件及大小/行列限制、导出往返和模板 | 运行同步转换，不验证浏览器 Worker 生命周期                    |
+| [integration.test.ts](../../apps/api/test/integration.test.ts)，`pnpm test:integration`                      | 原子追加、顺序、归属/权限/会话、伪造字段拒绝、1000 人边界、空批次和请求体上限                                              | 隔离入口创建临时库；直接运行可选测试的跳过不算验收通过        |
+| [classes.spec.ts](../../tests/browser/classes.spec.ts)，`pnpm test:browser:isolated`                         | 姓名预览确认、重复项与完整名册导出、Excel 模板、文件错误、预览导入及手机布局                                               | 隔离入口创建服务和凭据；不等于覆盖 Worker 的每条取消/超时分支 |
+| [docs-check.test.mjs](../../tests/docs-check.test.mjs)，`pnpm test:docs`                                     | 从本文提取并执行两个纯函数示例，同时验证文档检查器行为                                                                     | 浏览器示例仍只是接入说明                                      |
 
 以上描述测试文件包含的覆盖范围，不把历史运行结果当作当前版本通过证明；实际执行结果以本次命令输出为准。
 
-数据库测试的 `TEST_DATABASE_URL` 必须指向名称以 `_test` 结尾的专用库，运行时会清表；浏览器场景需先按[测试指南](../development/testing.md)配置服务及管理员凭据。纯函数和文档示例未覆盖 Worker 的每条加载失败、取消和超时路径；浏览器接入片段也未独立执行。
+数据库和浏览器验证使用[测试规范](../standards/testing.md)中的隔离入口，运行器创建名称以 `_test` 结尾的自有库并配置服务和管理员凭据，结束后只清理自己的资源。纯函数和文档示例未覆盖 Worker 的每条加载失败、取消和超时路径；浏览器接入片段也未独立执行。
 
 ## 维护清单
 

@@ -8,12 +8,14 @@
 
 ## 公开接口
 
-| 符号                                              | 参数/返回值                             | 生命周期                                  |
-| ------------------------------------------------- | --------------------------------------- | ----------------------------------------- |
-| `createDatabase(databaseUrl, reportIdleError?)`   | 返回 db 和 pool；可选回调只接收安全诊断 | 始终监听池 error，调用者最终 `pool.end()` |
-| `migrateDatabase(databaseUrl, directory?)`        | Promise<void>，默认源码迁移目录         | 拥有迁移锁、连接与迁移发号节点            |
-| `assertCurrentDatabase(client)`                   | 接受可 query 的连接/池                  | 核对新基线固定 SHA、迁移完成状态和零外键  |
-| `seedDatabase(databaseUrl, username?, password?)` | 默认用户名 admin；返回 created/existing | 自有连接、节点 2、持锁事务；拒绝不兼容库  |
+| 符号                                              | 参数/返回值                             | 生命周期                                   |
+| ------------------------------------------------- | --------------------------------------- | ------------------------------------------ |
+| `createDatabase(databaseUrl, reportIdleError?)`   | 返回 db 和 pool；可选回调只接收安全诊断 | 始终监听池 error，调用者最终 `pool.end()`  |
+| `migrateDatabase(databaseUrl, directory?)`        | Promise<void>，默认源码迁移目录         | 拥有迁移锁、连接与迁移发号节点             |
+| `assertCurrentDatabase(client)`                   | 接受可 query 的连接/池                  | 核对基线固定 SHA、必需三条基线记录和零外键 |
+| `seedDatabase(databaseUrl, username?, password?)` | 默认用户名 admin；返回 created/existing | 自有连接、节点 2、持锁事务；拒绝不兼容库   |
+
+这些接口由 bootstrap、迁移/seed CLI 或测试环境拥有，业务模块通过注入 Runtime 工作，不为一个请求另建连接池。`assertCurrentDatabase` 验证当前必需基线，逐文件 checksum 检查由迁移器负责，不能把启动检查当成迁移执行。
 
 `Connection`、`Transaction` 为平台/仓储内部类型，不能进入业务模块 public.ts。跨模块使用[不透明上下文](transactions.md)。[entityId 列适配](../../apps/api/src/platform/database/columns.ts)令 BIGINT 全程作为十进制字符串，禁止 Number 转换。
 

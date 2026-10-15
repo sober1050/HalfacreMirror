@@ -8,13 +8,13 @@
 
 ## 代码入口
 
-历史和明细使用公共 Ant Design 表格组合，班级与状态筛选使用 `Select`，缺勤原因使用公共弹窗；清晰内容面板与语义状态色复用[表格与分页](../components/data-table.md)，点名状态、快捷键和持久化规则保持在本模块。
+历史和明细使用公共 Ant Design 表格组合，班级与状态筛选使用 `Select`，缺勤原因使用公共弹窗；清晰内容面板与语义状态色复用[表格与分页](../frontend/data-table.md)，点名状态、快捷键和持久化规则保持在本模块。
 
 ### 职责、入口与数据归属
 
-[AttendancePage](../../apps/web/src/pages/attendance/AttendancePage.tsx) 管理班级选择、开始请求和历史列表；[AttendanceSession](../../apps/web/src/pages/attendance/components/AttendanceSession.tsx) 管理本次点名、快捷键、原因编辑与完成操作。时间使用[公共 formatter](../components/date-time.md)按浏览器时区展示，所有语言使用同一格式且不显示时区标签，不改变数据库时间。
+[AttendancePage](../../apps/web/src/pages/attendance/AttendancePage.tsx) 管理班级选择、开始请求和历史列表；[AttendanceSession](../../apps/web/src/pages/attendance/components/AttendanceSession.tsx) 管理本次点名、快捷键、原因编辑与完成操作。时间使用[公共 formatter](../frontend/date-time.md)按浏览器时区展示，所有语言使用同一格式且不显示时区标签，不改变数据库时间。
 
-服务端路由位于 [路由入口](../../apps/api/src/modules/attendance/module.ts)，事务内业务操作位于 [点名仓储](../../apps/api/src/modules/attendance/repositories/repository.ts)，共享接口位于 [contracts](../../packages/contracts/src/index.ts)。`attendance_sessions.owner_id` 独立持有当前账户归属；删除原班级后仍能查询历史。管理员没有跨账户特例。
+服务端路由位于 [路由入口](../../apps/api/src/modules/attendance/module.ts)，事务内用例位于 [点名服务](../../apps/api/src/modules/attendance/services/service.ts)，持久化由 [点名仓储](../../apps/api/src/modules/attendance/repositories/repository.ts)负责，共享接口位于 [contracts](../../packages/contracts/src/index.ts)。`attendance_sessions.owner_id` 独立持有当前账户归属；删除原班级后仍能查询历史。管理员没有跨账户特例。
 
 `attendance` 菜单路径 `/attendance`，授予 `attendance.read` / `attendance.manage`。点名有自己的班级选择 API，不要求另有 `classes.read`；仅具备点名菜单的账户可以使用自己的既有班级。
 
@@ -24,14 +24,14 @@
 
 ### 开始、重试与快照
 
-`startAttendance` 在 `mutate` 提供的事务和全局安全锁内执行：
+`AttendanceService.start` 在 `mutate` 提供的事务和全局安全锁内执行：
 
 1. 先查询 `attendance_start_requests` 的 `(owner_id, request_id)`。存在且原 classId 相同则返回原详情；不同则 `409 ATTENDANCE_REQUEST_CONFLICT`。
-2. 新请求先确认班级归属，再查询该班是否有 `completed_at IS NULL` 的点名；已有记录直接复用。
-3. 没有进行中记录时读取有序名册；空名册返回 `400 EMPTY_CLASS`。插入点名和全部待点名条目，复制班名、学生姓名、学号与顺序。
+2. 新请求通过班级 capability 确认归属并取得完整有序名册，再查询该班是否有 `completed_at IS NULL` 的点名；已有记录直接复用。
+3. 没有进行中记录时，空名册返回 `400 EMPTY_CLASS`；否则插入点名和全部待点名条目，复制班名、学生姓名、学号与顺序。
 4. 无论新建还是复用，保存本次请求 key 到原记录的映射，再返回详情。这样复用时产生的新 key 在点名完成后重试，也不会误建下一次记录。
 
-数据库部分唯一索引进一步限制同一非空 classId 只能有一个进行中记录。`started_at` 使用数据库默认 `now()`，属于服务器事务时间，不接受客户端时钟。原学生备注不进入点名快照。
+数据库部分唯一索引进一步限制同一非空 classId 只能有一个进行中记录。`started_at` 由服务端 `runtime.clock.now()` 显式传入，不接受客户端时钟；模型中的数据库默认值不改变当前用例的时间来源。原学生备注不进入点名快照。
 
 班级改名、学生改名/学号变化、后续增删学生都不改变已有快照。删除班级/学生时，应用通过受控能力在同一事务内显式置空历史来源引用；数据库不建立外键；记录列表通过“全部点名记录”仍可访问，已被置空 classId 的历史不会命中原 classId 筛选。保留的原请求 key 也能返回已删除班级的原点名。
 
@@ -40,7 +40,7 @@
 - 条目只能提交 `present` 或 `absent`，不能改回 `pending`。同一 PATCH 可同时提交状态和原因，也可只补原因。
 - 非空原因只能写给最终状态为 `absent` 的条目，否则 `400 INVALID_ABSENCE_REASON`。改为 `present` 自动清空原原因；空字符串可用于清空原因。
 - 完成前必须 `pendingCount === 0`，否则 `409 ATTENDANCE_INCOMPLETE`。原因可留空，不影响完成。
-- 首次完成用数据库 `clock_timestamp()` 写入 `completedAt`；重复完成保留原时间。
+- 首次完成用服务端 `runtime.clock.now()` 写入 `completedAt`；重复完成保留原时间。
 - 完成后仍允许更正出勤和原因，保持原开始/完成时间。没有取消点名、删除历史、撤销完成或审计修改历史的 API。
 
 写操作重新检查当前账户和权限；条目查询同时限定 recordId、entryId 和 owner 对应的点名集合。事务/安全锁规则见 [后端授权](../backend/authorization.md)。此外使用 [通用认证与输入错误](../backend/runtime.md#错误与响应)。
@@ -55,9 +55,9 @@
 
 进行中且有当前学生时，Y/y 表示来了、N/n 表示没来。快捷键忽略自动连发、输入法组合、修饰键、输入框/可编辑区域和打开的对话框/菜单。原因编辑使用独立弹窗，保存期间禁止关闭；改成来了会发送空原因。全部记录后由用户显式点击完成。
 
-更正表单使用 Ant `Form` / `Form.Item` 和[契约规则适配](../components/form-validation.md)，原因按共享 schema 校验并在字段下显示当前语言错误；提交前解析完整状态与原因，禁止依赖浏览器原生校验。切换到出勤仍清空原因，切回缺勤保留本次草稿，关闭重开重新读取记录。
+更正表单使用 Ant `Form` / `Form.Item` 和[契约规则适配](../frontend/form-validation.md)，原因按共享 schema 校验并在字段下显示当前语言错误；提交前解析完整状态与原因，禁止依赖浏览器原生校验。切换到出勤仍清空原因，切回缺勤保留本次草稿，关闭重开重新读取记录。
 
-历史与明细均通过公共工具栏维护搜索和状态草稿，点击查询或按 Enter 后提交；重置清空草稿并回到第一页，班级选择隔离历史组件状态。历史搜索班名，明细搜索学号、姓名和缺勤原因；刷新沿用已提交的条件与排序，不提交未确认草稿。明细编辑与点名卡片状态由 Session 页面拥有，保存条目或完成成功后刷新独立的明细分页查询。班级选择器仅首次读取插入加载区域，后续读取保留原列表位置；表格的刷新提示在内部延迟显示，不推动表头、行和分页。记录状态和学生出勤状态使用公共 `Tag.status-tag` 与语义状态色。公共表格和工具栏入口见 [组件目录](../components/README.md)。
+历史与明细均通过公共工具栏维护搜索和状态草稿，点击查询或按 Enter 后提交；重置清空草稿并回到第一页，班级选择隔离历史组件状态。历史搜索班名，明细搜索学号、姓名和缺勤原因；刷新沿用已提交的条件与排序，不提交未确认草稿。明细编辑与点名卡片状态由 Session 页面拥有，保存条目或完成成功后刷新独立的明细分页查询。班级选择器仅首次读取插入加载区域，后续读取保留原列表位置；表格的刷新提示在内部延迟显示，不推动表头、行和分页。记录状态和学生出勤状态使用公共 `Tag.status-tag` 与语义状态色。公共表格和工具栏入口见 [组件目录](../frontend/README.md)。
 
 ## 数据与接口
 
@@ -103,7 +103,9 @@
 
 ## 使用与扩展
 
-表格的外部边框由页面容器提供；列顺序、左右固定、宽度和显隐通过[公共列设置](../components/data-table.md)管理，按账户与表格用途保存到浏览器。历史与明细分别通过上述分页接口提交筛选、多条件排序和页码，公共表格使用服务端分页模式，不对已返回的当前页再次排序或切片。历史记录数与明细筛选结果数使用各自响应的 `total` 显示在公共分页区，零条或单页仍保留统计与禁用的翻页按钮；记录摘要继续展示完整点名的统计。接口查询、表格刷新和写入规则保持在业务页面。
+跨模块名册和删除影响的参数前提见[模块公共能力](../backend/module-capabilities.md)；开始快照与源资源删除的完整调用链见[跨模块变更指南](../guides/cross-module-change.md)。
+
+表格的外部边框由页面容器提供；列顺序、左右固定、宽度和显隐通过[公共列设置](../frontend/data-table.md)管理，按账户与表格用途保存到浏览器。历史与明细分别通过上述分页接口提交筛选、多条件排序和页码，公共表格使用服务端分页模式，不对已返回的当前页再次排序或切片。历史记录数与明细筛选结果数使用各自响应的 `total` 显示在公共分页区，零条或单页仍保留统计与禁用的翻页按钮；记录摘要继续展示完整点名的统计。接口查询、表格刷新和写入规则保持在业务页面。
 
 ### 扩展入口与已有测试
 
@@ -122,11 +124,11 @@
 
 ## 验证方式
 
-[integration.test.ts](../../apps/api/test/integration.test.ts) 包含服务器时间、逐条恢复、完成后原因和更正、并发开始与多个 key 重试、源班级/学生删除后保留、跨账户隔离、点名专用角色、撤权/seed 和输入边界。[attendance.spec.ts](../../tests/browser/attendance.spec.ts) 包含 Y/N、刷新续点、原因输入保护、长按/保存失败、迟到详情、重复开始和移动端；其中将浏览器时钟置为过去检查服务器时间。测试数据清理与运行方式见 [测试指南](../development/testing.md)。
+[integration.test.ts](../../apps/api/test/integration.test.ts) 包含服务器时间、逐条恢复、完成后原因和更正、并发开始与多个 key 重试、源班级/学生删除后保留、跨账户隔离、点名专用角色、撤权/seed 和输入边界。[attendance.spec.ts](../../tests/browser/attendance.spec.ts) 包含 Y/N、刷新续点、原因输入保护、长按/保存失败、迟到详情、重复开始和移动端；其中将浏览器时钟置为过去检查服务器时间。测试数据清理与运行方式见 [测试指南](../standards/testing.md)。
 
 [分页契约测试](../../packages/contracts/test/pagination.test.ts) 检查历史和条目查询的字段白名单、输入边界及响应结构；[真实数据库分页测试](../../apps/api/test/list-pagination.test.ts) 检查完整结果上的多条件排序、稳定 ID 次序、筛选计数与页码收敛、跨账户隔离，并确认完整详情仍包含全部快照。数据库测试需要独立测试库，缺环境跳过不算通过。
 
-命令：`pnpm --filter @halfacre/api test`；`PLAYWRIGHT_CHANNEL=chrome pnpm exec playwright test tests/browser/attendance.spec.ts`。运行数据库用例前，按[测试指南](../development/testing.md)设置名称以 `_test` 结尾的专用 `TEST_DATABASE_URL`；该组测试会清表，未配置会跳过。浏览器用例需要已启动服务和有效测试凭据。 点名浏览器测试还需与被测服务匹配的 `DATABASE_URL` 清理随机测试记录。
+运行 `pnpm test:integration` 验证真实 HTTP 与数据库，运行 `pnpm test:browser:isolated` 验证本页链接的浏览器场景。隔离运行器创建自有临时库、服务和凭据，结束后只清理本作业资源；不复用开发数据库。执行范围和环境要求见[测试规范](../standards/testing.md)。
 
 现有测试未覆盖真实多客户端同时更正同一条目的完整交互，也不是大规模历史数据的性能测试。
 

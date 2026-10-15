@@ -8,19 +8,25 @@
 
 ## 公开接口
 
-| 符号                                               | 参数                             | 行为                                        |
-| -------------------------------------------------- | -------------------------------- | ------------------------------------------- |
-| `ApiFailure(status,code,params?)`                  | HTTP 状态、稳定码、机器参数      | Error 子类，公共错误处理归一化              |
-| `forbidden()`                                      | 无参数                           | 抛 403 FORBIDDEN                            |
-| `notFound(resource)`                               | 稳定资源标识                     | 抛 404 NOT_FOUND 与资源参数                 |
-| `registerRoute(app,descriptorId,options?,handler)` | 同源描述符 ID 与 Fastify handler | method/url/成功和错误响应 schema 从描述符取 |
-| `openApiDocument()`                                | 无参数                           | 由同一描述符及共享 Zod schema 生成 OpenAPI  |
+| 符号                                               | 参数                             | 行为                                                |
+| -------------------------------------------------- | -------------------------------- | --------------------------------------------------- |
+| `ApiFailure(status,code,params?)`                  | HTTP 状态、稳定码、机器参数      | Error 子类，公共错误处理归一化                      |
+| `forbidden()`                                      | 无参数                           | 抛 403 FORBIDDEN                                    |
+| `notFound(resource)`                               | 稳定资源标识                     | 抛 404 NOT_FOUND 与资源参数                         |
+| `registerRoute(app,descriptorId,options?,handler)` | 同源描述符 ID 与 Fastify handler | method/url/成功和错误响应 schema 从描述符取         |
+| `routeContracts` / `contractId(descriptor)`        | 路由描述列表；描述符生成稳定 ID  | 登记方法、路径、输入、响应和成功状态；ID 供模块注册 |
+| `registerResponseContracts(app)`                   | Fastify 实例                     | 仅由 bootstrap 安装注册检查与响应校验钩子           |
+| `openApiDocument()`                                | 无参数                           | 由同一描述符及共享 Zod schema 生成 OpenAPI          |
 
 ## 使用示例
 
-[身份路由](../../apps/api/src/modules/identity/routes.ts)按描述符 ID 注册，用共享 schema 解析输入；错误转换为 `{code,params?,issues?,traceId}`，traceId 必填。实际路由中的响应会执行共享 Zod schema 检查，再由 Fastify 序列化。文档未独立执行额外示例。
+新增接口先在 `routeContracts` 登记，再把 `contractId` 对应的 ID 交给 `registerRoute`；可选 options 用于 bodyLimit 或路由级配置。handler 显式解析输入；创建响应显式设置 `reply.status(201)`。描述符不会自动完成这两步。
+
+[身份路由](../../apps/api/src/modules/identity/routes.ts)按描述符 ID 注册，用共享 schema 解析输入；错误转换为 `{code,params?,issues?,traceId}`，traceId 必填。实际路由中的响应会执行共享 Zod schema 检查，再由 Fastify 序列化。完整步骤与学生创建片段见[接口与列表指南](../guides/api-and-list-query.md)。这里描述真实调用，不是独立示例执行结果。
 
 ## 状态与副作用
+
+bootstrap 只调用一次 `registerResponseContracts(app)` 安装注册检查和输出校验。所有业务 handler 的成功响应执行描述符 response.safeParse，并使用解析后的结果序列化；不能直接返回多余数据库字段。错误协议的字段与跨端责任见[共享错误](../contracts/error-protocol.md)。
 
 [HTTP 契约实现](../../apps/api/src/platform/http/contracts.ts)是 URL、方法、输入/响应描述符的唯一登记点；真实模块不重复手写 URL。启动检查未登记与遗漏注册，自动 HEAD 与内部 metrics 明确例外。响应不符合契约是服务器错误，不伪装为用户输入错误。
 
@@ -34,7 +40,7 @@ Zod 错误转换为路径、规则码、长度等参数；唯一冲突返回 ALR
 
 验证入口：[平台测试](../../apps/api/test/platform.test.ts)、[PostgreSQL 集成测试](../../apps/api/test/integration.test.ts)。
 
-`pnpm --filter @halfacre/api openapi:check` 检查生成结果；平台测试验证描述符覆盖、诊断脱敏；集成测试验证真实 HTTP 状态、机器错误、响应及审计异常回滚。
+`pnpm openapi:check` 检查生成结果；平台测试验证描述符覆盖、诊断脱敏；集成测试验证真实 HTTP 状态、机器错误、响应及审计异常回滚。
 
 ## 维护清单
 

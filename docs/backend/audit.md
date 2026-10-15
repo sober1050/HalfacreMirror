@@ -8,12 +8,12 @@
 
 ## 公开接口
 
-| 符号                                    | 参数/返回值                                                                   | 前提                                         |
-| --------------------------------------- | ----------------------------------------------------------------------------- | -------------------------------------------- |
-| `AuditCapability.record(context,event)` | AuditInput，返回 Promise<void>                                                | 必须是当前有效写事务；事件落库失败令业务回滚 |
-| `GET /api/audit/events`                 | actorId/action/targetId/from/to/page/pageSize；返回 items/total/page/pageSize | 认证后内建管理员；页大小默认 20、最大 100    |
+| 符号                                    | 参数/返回值                                                                        | 前提                                         |
+| --------------------------------------- | ---------------------------------------------------------------------------------- | -------------------------------------------- |
+| `AuditCapability.record(context,event)` | AuditInput，返回 Promise<void>                                                     | 必须是当前有效写事务；事件落库失败令业务回滚 |
+| `GET /api/audit/events`                 | actorId/action/targetId/from/to/sort/page/pageSize；返回 items/total/page/pageSize | 认证后内建管理员；页大小默认 20、最大 100    |
 
-[公开类型](../../apps/api/src/modules/audit/public.ts)明确 actorId、actorName、action、targetType、targetId、traceId 和 changes。action 使用共享枚举；ID/时间由能力分配，调用者不注入主键或发生时间。时间过滤使用 `[from,to)`。
+[公开类型](../../apps/api/src/modules/audit/public.ts)明确 actorId、actorName、action、targetType、targetId、traceId 和 changes。actorId/actorName 来自已认证操作者，traceId 来自服务器请求，targetType 仅 account/role；changes 由身份用例显式挑选可审计字段，不能直接复制 body 或数据库行。action 使用共享枚举；ID/时间由能力分配，调用者不注入主键或发生时间。时间过滤使用 `[from,to)`。
 
 ## 使用示例
 
@@ -21,7 +21,7 @@
 
 ## 状态与副作用
 
-[仓储](../../apps/api/src/modules/audit/repositories/repository.ts)只操作[审计表](../../apps/api/src/modules/audit/models/schema.ts)，不导入账户/角色表。操作者名称与变化内容是操作时快照，不随后续改名改变。授权菜单的 before/after 只包含稳定菜单 ID。登录、退出和失败尝试不作为本次组织成功操作审计事件。
+[仓储](../../apps/api/src/modules/audit/repositories/repository.ts)只操作[审计表](../../apps/api/src/modules/audit/models/schema.ts)，不导入账户/角色表。操作者名称与变化内容是操作时快照，不随后续改名改变。授权菜单的 before/after 只包含稳定菜单 ID。登录、退出和失败尝试不作为组织成功操作审计事件。
 
 ## 真实消费者
 

@@ -15,6 +15,8 @@ async function fixture(t, additions = {}) {
   const files = {
     'README.md': '# 项目\n\n[文档](docs/README.md)\n',
     'AGENTS.md': '# 协作\n\n[文档](docs/README.md)\n',
+    '.github/pull_request_template.md': '# 变更说明\n',
+    'implementation/README.md': '# 实施记录\n',
     'docs/README.md': '# 文档入口\n\n[模块](module.md)\n',
     'docs/module.md': '# 模块\n\n[入口](README.md)\n',
     ...additions,
@@ -105,7 +107,7 @@ for (const [name, empty] of [
       '## 公开接口\n\n这里说明该节的实际行为。',
       `## 公开接口\n\n${empty}`,
     );
-    const root = await standardFixture(t, 'components', body);
+    const root = await standardFixture(t, 'frontend', body);
     const result = await checkDocumentation(root, { sourceRoots: ['src'] });
     const emptySections = result.errors.filter((issue) => issue.code === 'empty-section');
     assert.equal(emptySections.length, 1);
@@ -130,7 +132,7 @@ for (const [name, fake] of [
 
 test('capability documents reject template tokens even inside code fences', async (t) => {
   const body = `${standardBody(capabilitySections)}\n\`\`\`ts\nconst name = '{{DOC_TITLE}}';\n\`\`\`\n`;
-  const root = await standardFixture(t, 'components', body);
+  const root = await standardFixture(t, 'frontend', body);
   const result = await checkDocumentation(root, { sourceRoots: ['src'] });
   const tokens = result.errors.filter((issue) => issue.code === 'template-token');
   assert.equal(tokens.length, 1);
@@ -194,11 +196,7 @@ for (const [name, links] of [
   ],
 ]) {
   test(`standard document evidence cannot come from ${name}`, async (t) => {
-    const root = await standardFixture(
-      t,
-      'components',
-      standardBody(capabilitySections, { links }),
-    );
+    const root = await standardFixture(t, 'frontend', standardBody(capabilitySections, { links }));
     const result = await checkDocumentation(root, { sourceRoots: ['src'] });
     assert.equal(result.errors.filter((issue) => issue.code === 'required-navigation').length, 2);
     assert.equal(result.errors.filter((issue) => issue.code === 'required-source').length, 1);
@@ -221,7 +219,7 @@ test('source evidence must belong to configured roots, and test evidence must be
 
 for (const [category, sections] of [
   ['modules', moduleSections],
-  ['components', capabilitySections],
+  ['frontend', capabilitySections],
   ['backend', capabilitySections],
 ]) {
   test(`complete ${category} documentation passes with used references and additional sections`, async (t) => {
@@ -233,12 +231,12 @@ for (const [category, sections] of [
   });
 }
 
-test('templates and category README indexes are exempt from capability sections and tokens', async (t) => {
+test('templates allow placeholders and category README indexes are exempt from capability sections', async (t) => {
   const root = await fixture(t, {
     'docs/README.md':
       '# 文档\n\n[普通文档](module.md) [模板](templates/module.md) [分类](modules/README.md)\n',
     'docs/templates/module.md': '# {{DOC_TITLE}}\n\n{{DOC_BODY}}\n',
-    'docs/modules/README.md': '# 分类\n\n{{DOC_INDEX_NOTE}}\n',
+    'docs/modules/README.md': '# 分类\n',
   });
   assert.deepEqual((await checkDocumentation(root, { sourceRoots: [] })).errors, []);
 });
@@ -317,7 +315,7 @@ test('the actual module template can be filled and promoted into a checked modul
 });
 
 test('the actual capability template can be filled and promoted into a checked capability document', async (t) => {
-  await promoteTemplate(t, 'capability', 'components', 'new-capability.md', {
+  await promoteTemplate(t, 'capability', 'frontend', 'new-capability.md', {
     DOC_CAPABILITY_NAME: '姓名整理函数',
     DOC_PURPOSE_OWNERSHIP_AND_LIMITS: 'normalizeName 只删除字符串首尾空白，不校验姓名是否合法。',
     DOC_SOURCE_FILE: 'src/thing.ts',
@@ -345,6 +343,21 @@ test('the actual capability template can be filled and promoted into a checked c
     DOC_INTERFACE_DEFAULTS_AND_EXAMPLES_UPDATE: '接口变化时同步参数说明及调用示例。',
     DOC_ALL_CONSUMERS_AND_SHARED_BEHAVIOR_CHECK: '修改 trim 行为前检查所有真实调用方预期。',
     DOC_TESTS_DOCUMENTATION_AND_INDEX_UPDATE: '补充对应行为测试并更新能力目录链接。',
+  });
+});
+
+test('the actual guide template can be filled and promoted into a checked scenario guide', async (t) => {
+  await promoteTemplate(t, 'guide', 'guides', 'normalize-name.md', {
+    DOC_SCENARIO: '接入姓名整理函数',
+    DOC_WHEN_AND_LIMITS: '整理字符串首尾空白；不校验姓名格式，也不读写数据库。',
+    DOC_RULES_CAPABILITIES_AND_MODULES:
+      '先阅读 [normalizeName 源码](../../src/thing.ts)，确认输入与返回值均为字符串。',
+    DOC_STEPS_WITH_SOURCE_LINKS_AND_SHORT_EXAMPLES:
+      '导入 normalizeName 后传入调用方持有的姓名，将返回值保存到表单草稿。调用方式为节选说明，未独立执行。',
+    DOC_FAILURE_BOUNDARIES_AND_RECOVERY:
+      '空白字符串会返回空字符串；必填校验由调用方负责，校验失败时保留草稿并提示用户修改。',
+    DOC_CHECKS_COMMANDS_AND_DOCUMENTATION_UPDATES:
+      '查看 [姓名整理测试](../../tests/thing.test.ts)，运行 node --test tests/thing.test.ts，并同步参数变化与指南导航。本晋升测试只检查文档结构，不执行夹具业务测试。',
   });
 });
 
@@ -471,6 +484,177 @@ test('links cannot escape the repository directly or through symlinks', async (t
     result.errors.map((issue) => issue.code),
     ['outside-root', 'outside-root'],
   );
+});
+
+for (const [name, link] of [
+  ['direct', '[记录](../implementation/README.md)'],
+  ['reference', '[记录][record]\n\n[record]: ../implementation/README.md'],
+  ['unused reference', '[record]: ../implementation/README.md'],
+  ['directory', '[记录](../implementation/)'],
+  ['repository-root', '[记录](/implementation/README.md)'],
+  ['normalized', '[记录](../docs/../implementation/README.md)'],
+  ['encoded', '[记录](../%69mplementation/README.md)'],
+  ['image', '![记录](../implementation/README.md)'],
+]) {
+  test(`formal documentation rejects ${name} links to implementation records`, async (t) => {
+    const root = await fixture(t, { 'docs/module.md': `# 模块\n\n${link}\n` });
+    const result = await checkDocumentation(root, { sourceRoots: [] });
+    assert.deepEqual(
+      result.errors.map(({ file, code }) => ({ file, code })),
+      [{ file: 'docs/module.md', code: 'formal-to-process-link' }],
+    );
+  });
+}
+
+for (const entry of ['README.md', 'AGENTS.md']) {
+  for (const directory of ['implementation', 'plan']) {
+    test(`${entry} cannot link to ${directory}, including removed historical targets`, async (t) => {
+      const root = await fixture(t, {
+        [entry]: `# 入口\n\n[实施记录](${directory}/README.md)\n`,
+      });
+      const result = await checkDocumentation(root, { sourceRoots: [] });
+      assert.deepEqual(
+        result.errors.map(({ file, code }) => ({ file, code })),
+        [{ file: entry, code: 'formal-to-process-link' }],
+      );
+    });
+  }
+}
+
+test('formal documentation rejects file, directory and directory-index symlinks to process records', async (t) => {
+  const root = await fixture(t, {
+    'docs/module.md':
+      '# 模块\n\n[文件](record.md)\n[目录](records/)\n[索引](nested/)\n[旧记录](old-record.md)\n',
+    'plan/record.md': '# 旧记录\n',
+  });
+  await mkdir(join(root, 'docs/nested'));
+  await symlink('../implementation/README.md', join(root, 'docs/record.md'));
+  await symlink('../implementation', join(root, 'docs/records'));
+  await symlink('../../implementation/README.md', join(root, 'docs/nested/README.md'));
+  await symlink('../plan/record.md', join(root, 'docs/old-record.md'));
+  const result = await checkDocumentation(root, { sourceRoots: [] });
+  assert.deepEqual(
+    result.errors.map(({ file, line, code }) => ({ file, line, code })),
+    [3, 4, 5, 6].map((line) => ({
+      file: 'docs/module.md',
+      line,
+      code: 'formal-to-process-link',
+    })),
+  );
+});
+
+test('implementation records may link to current formal documents without capability sections', async (t) => {
+  const root = await fixture(t, {
+    'implementation/README.md': '# 实施记录\n\n[任务](task/README.md)\n',
+    'implementation/task/README.md':
+      '# 任务\n\n[当前文档](../../docs/README.md) [项目](../../README.md) [详情](details.md)\n',
+    'implementation/task/details.md': '# 任务详情\n\n记录当时的实施范围。\n',
+  });
+  assert.deepEqual((await checkDocumentation(root, { sourceRoots: [] })).errors, []);
+});
+
+test('implementation records receive local-link, H1 and independent reachability checks', async (t) => {
+  const root = await fixture(t, {
+    'implementation/README.md': '# 实施记录\n\n[任务](task.md)\n',
+    'implementation/task.md': '# 任务\n\n# 另一标题\n\n[缺失目标](missing.md)\n',
+    'implementation/orphan.md': '# 孤岛\n\n[返回](README.md)\n',
+  });
+  const result = await checkDocumentation(root, { sourceRoots: [] });
+  assert.deepEqual(
+    result.errors.map(({ file, code }) => ({ file, code })),
+    [
+      { file: 'implementation/task.md', code: 'h1-count' },
+      { file: 'implementation/task.md', code: 'missing-target' },
+      { file: 'implementation/orphan.md', code: 'orphan-document' },
+    ],
+  );
+});
+
+test('implementation links cannot provide formal navigation or source coverage', async (t) => {
+  const root = await fixture(t, {
+    'docs/README.md': '# 文档\n\n[模块](module.md) [借道](../implementation/README.md)\n',
+    'docs/orphan.md': '# 只由实施记录引用的正式页\n',
+    'implementation/README.md':
+      '# 实施记录\n\n[正式页](../docs/orphan.md) [源码](../src/feature.ts)\n',
+    'src/feature.ts': 'export const feature = true;\n',
+  });
+  const result = await checkDocumentation(root, { sourceRoots: ['src'] });
+  assert.deepEqual(
+    result.errors.map(({ file, code }) => ({ file, code })),
+    [
+      { file: 'docs/README.md', code: 'formal-to-process-link' },
+      { file: 'docs/orphan.md', code: 'orphan-document' },
+      { file: 'src/feature.ts', code: 'source-uncovered' },
+    ],
+  );
+});
+
+test('pull request template links cannot bridge either navigation tree or cover source files', async (t) => {
+  const root = await fixture(t, {
+    'docs/README.md': '# 文档\n\n[模块](module.md) [模板](../.github/pull_request_template.md)\n',
+    'docs/orphan.md': '# 正式孤岛\n',
+    'implementation/README.md': '# 实施记录\n\n[模板](../.github/pull_request_template.md)\n',
+    'implementation/orphan.md': '# 实施孤岛\n',
+    '.github/pull_request_template.md':
+      '# 变更说明\n\n[正式页](../docs/orphan.md) [实施页](../implementation/orphan.md) [源码](../src/feature.ts)\n',
+    'src/feature.ts': 'export const feature = true;\n',
+  });
+  const result = await checkDocumentation(root, { sourceRoots: ['src'] });
+  assert.deepEqual(
+    result.errors.map(({ file, code }) => ({ file, code })),
+    [
+      { file: 'docs/orphan.md', code: 'orphan-document' },
+      { file: 'implementation/orphan.md', code: 'orphan-document' },
+      { file: 'src/feature.ts', code: 'source-uncovered' },
+    ],
+  );
+});
+
+test('pull request template receives H1 and local-link checks', async (t) => {
+  const root = await fixture(t, {
+    '.github/pull_request_template.md': '变更说明\n\n[缺失](../missing.md)\n',
+  });
+  const result = await checkDocumentation(root, { sourceRoots: [] });
+  assert.deepEqual(
+    result.errors.map(({ file, code }) => ({ file, code })),
+    [
+      { file: '.github/pull_request_template.md', code: 'h1-count' },
+      { file: '.github/pull_request_template.md', code: 'missing-target' },
+    ],
+  );
+});
+
+for (const entry of ['implementation/README.md', '.github/pull_request_template.md']) {
+  test(`${entry} is a required entry`, async (t) => {
+    const root = await fixture(t);
+    await rm(join(root, entry));
+    const result = await checkDocumentation(root, { sourceRoots: [] });
+    assert.deepEqual(
+      result.errors.map(({ file, code }) => ({ file, code })),
+      [{ file: entry, code: 'missing-document' }],
+    );
+  });
+}
+
+for (const entry of ['README.md', 'AGENTS.md', 'docs/module.md', 'docs/README.md']) {
+  test(`${entry} rejects unfinished template tokens outside capability pages`, async (t) => {
+    const root = await fixture(t, {
+      [entry]: '# 正式文档\n\n{{DOC_BODY}}\n\n[模块](/docs/module.md)\n',
+    });
+    const result = await checkDocumentation(root, { sourceRoots: [] });
+    assert.deepEqual(
+      result.errors.map(({ file, line, code }) => ({ file, line, code })),
+      [{ file: entry, line: 3, code: 'template-token' }],
+    );
+  });
+}
+
+test('scenario guides do not require the capability chapter structure', async (t) => {
+  const root = await fixture(t, {
+    'docs/README.md': '# 文档\n\n[模块](module.md) [场景](guides/crud.md)\n',
+    'docs/guides/crud.md': '# 新增 CRUD 页面\n\n## 阅读顺序\n\n先确认契约和状态归属。\n',
+  });
+  assert.deepEqual((await checkDocumentation(root, { sourceRoots: [] })).errors, []);
 });
 
 test('CLI returns failure and usable file:line diagnostics', async (t) => {

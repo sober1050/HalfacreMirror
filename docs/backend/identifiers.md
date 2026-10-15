@@ -1,6 +1,6 @@
 # 雪花发号与节点占用
 
-[文档导航](../README.md) · [能力目录](README.md) · [ID 契约](../architecture/identifiers.md)
+[文档导航](../README.md) · [能力目录](README.md) · [ID 契约](../contracts/identifiers.md)
 
 ## 职责与边界
 

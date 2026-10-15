@@ -1,8 +1,8 @@
 # 公共封装文档模板
 
-[文档导航](../README.md) · [模板目录](README.md) · [交付标准](../development/documentation.md)
+[文档导航](../README.md) · [模板目录](README.md) · [交付标准](../standards/documentation.md)
 
-复制下列代码块到 `docs/components/<能力名>.md` 或 `docs/backend/<能力名>.md`。所属目录的相对路径都为 `README.md`。同一页可说明同一职责下的多个符号，接口表必须逐一覆盖。
+复制下列代码块到 `docs/frontend/<能力名>.md` 或 `docs/backend/<能力名>.md`。所属目录的相对路径都为 `README.md`。同一页可说明同一职责下的多个符号，接口表必须逐一覆盖。
 
 ```markdown
 # {{DOC_CAPABILITY_NAME}}

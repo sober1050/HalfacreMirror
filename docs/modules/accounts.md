@@ -12,7 +12,7 @@
 
 ## 代码入口
 
-账户列表通过公共 `DataTable` 的列配置与数据源呈现，筛选、表单和标签使用 Ant Design；清晰内容面板、弹窗与语义状态反馈沿用[公共组件](../components/README.md)，账户管理规则和权限边界不变。
+账户列表通过公共 `DataTable` 的列配置与数据源呈现，筛选、表单和标签使用 Ant Design；清晰内容面板、弹窗与语义状态反馈沿用[公共组件](../frontend/README.md)，账户管理规则和权限边界不变。
 
 | 入口                                                                       | 当前消费者与责任                                                        |
 | -------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
@@ -48,7 +48,7 @@
 | `POST /api/accounts/:id/reset-password` | `accounts.manage`，另检查目标            | `{ password }`                                 | `200 { ok: true }`                                |
 | `GET /api/roles`                        | `roles.read` **或** `accounts.manage`    | 可选 `search`                                  | `200 Role[]`，供账户角色选择器消费                |
 
-`Account` 包含 `id, username, displayName, status, roleIds, roles, createdAt`；`roles` 包含稳定的 `id/code/name/builtIn`；`createdAt` 为 UTC ISO 字符串，由[公共 formatter](../components/date-time.md)按客户端时区展示完整创建时间，所有语言使用同一格式且不显示时区标签。返回不包含 `passwordHash`。`Role` 结构见 [角色管理](roles-authorization.md#角色管理)。
+`Account` 包含 `id, username, displayName, status, roleIds, roles, createdAt`；`roles` 包含稳定的 `id/code/name/builtIn`；`createdAt` 为 UTC ISO 字符串，由[公共 formatter](../frontend/date-time.md)按客户端时区展示完整创建时间，所有语言使用同一格式且不显示时区标签。返回不包含 `passwordHash`。`Role` 结构见 [角色管理](roles-authorization.md#角色管理)。
 
 ### 输入与查询语义
 
@@ -84,11 +84,11 @@
 
 ## 使用与扩展
 
-表格的外部边框由页面容器提供；列顺序、左右固定、宽度和显隐通过[公共列设置](../components/data-table.md)管理，按账户与表格用途保存到浏览器。表格查询、排序条件和分页交给 `/api/accounts/page` 执行；账户状态仍在查询区提交，表头不额外过滤当前结果。服务端返回的账户总数显示在公共分页区，零条或单页仍保留统计与禁用的翻页按钮。写入规则保持在业务页面与身份用例。
+表格的外部边框由页面容器提供；列顺序、左右固定、宽度和显隐通过[公共列设置](../frontend/data-table.md)管理，按账户与表格用途保存到浏览器。表格查询、排序条件和分页交给 `/api/accounts/page` 执行；账户状态仍在查询区提交，表头不额外过滤当前结果。服务端返回的账户总数显示在公共分页区，零条或单页仍保留统计与禁用的翻页按钮。写入规则保持在业务页面与身份用例。
 
 增加账户字段时检查 schema、共享输入与响应、`listAccounts/listAccountsPage` 共享的 select、排序白名单、创建和更新路由，以及页面创建/修改/切换状态三条提交路径。若改变密码或会话行为，连同 [身份认证](authentication.md) 和数据库种子处理一起检查。
 
-内部调用账户操作时复用路由持有的 tx 和防越权检查。账户 PATCH 提交完整 `displayName/status/roleIds`，不要把只改状态的界面动作实现成丢失角色的部分 payload；真实组装方式见 `AccountsPage.changeStatus`。
+内部调用账户操作时复用 mutate 回调的 OperationContext 和防越权检查；当前连接只在模块内部解析，不能经公开接口传递 tx。账户 PATCH 提交完整 `displayName/status/roleIds`，不要把只改状态的界面动作实现成丢失角色的部分 payload；真实组装方式见 `AccountsPage.changeStatus`。
 
 ### 成功接入与边界场景
 
@@ -103,11 +103,11 @@
 
 ### 已有测试
 
-[integration.test.ts](../../apps/api/test/integration.test.ts) 包含字面搜索与状态组合、输入验证、委派管理者防越权、并发降权保留管理员、最后管理员回滚、停用与重置密码的会话撤销。[workspace.spec.ts](../../tests/browser/workspace.spec.ts) 检查账户页面手动提交查询、清空/重置和迟到响应。运行要求见 [测试指南](../development/testing.md)。
+[integration.test.ts](../../apps/api/test/integration.test.ts) 包含字面搜索与状态组合、输入验证、委派管理者防越权、并发降权保留管理员、最后管理员回滚、停用与重置密码的会话撤销。[workspace.spec.ts](../../tests/browser/workspace.spec.ts) 检查账户页面手动提交查询、清空/重置和迟到响应。运行要求见 [测试指南](../standards/testing.md)。
 
 [list-pagination.test.ts](../../apps/api/test/list-pagination.test.ts) 在独立数据库验证账户全量 SQL 多条件排序后分页、同条件计数、页码收敛、权限与旧数组接口完整性；[pagination.test.ts](../../packages/contracts/test/pagination.test.ts) 检查分页和排序参数契约。[ui.spec.ts](../../tests/browser/ui.spec.ts) 使用分页响应检查查询参数延续、排序后回第一页、服务端返回顺序直接呈现及迟到排序响应保护。
 
-命令：`pnpm --filter @halfacre/api test`；`PLAYWRIGHT_CHANNEL=chrome pnpm exec playwright test tests/browser/workspace.spec.ts`。运行数据库用例前，按[测试指南](../development/testing.md)设置名称以 `_test` 结尾的专用 `TEST_DATABASE_URL`；该组测试会清表，未配置会跳过。浏览器用例需要已启动服务和有效测试凭据。
+运行 `pnpm test:integration` 验证真实 HTTP 与数据库，运行 `pnpm test:browser:isolated` 验证本页链接的浏览器场景。隔离运行器创建自有临时库、服务和凭据，结束后只清理本作业资源；不复用开发数据库。执行范围和环境要求见[测试规范](../standards/testing.md)。
 
 当前没有独立的 AccountsPage 组件单元测试；浏览器用例也不等于穷举全部表单失败与权限组合。
 

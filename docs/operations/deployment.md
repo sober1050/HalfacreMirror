@@ -12,7 +12,7 @@ API与数据库统一UTC；客户端显示时区不改变原时间点。API使�
 
 ## 首次安装
 
-按[配置示例](../../deploy/production.env.example)创建未跟踪的 `.env.production`，设置新数据库名、强密码、公开HTTPS origin、域名和首个管理员密码。新项目名默认 `halfacre-production-v2`，与旧开发项目隔离。本次不提供旧UUID库升级。
+按[配置示例](../../deploy/production.env.example)创建未跟踪的 `.env.production`，设置新数据库名、强密码、公开HTTPS origin、域名和首个管理员密码。新项目名默认 `halfacre-production-v2`，与旧开发项目隔离。当前不提供旧 UUID 库升级。
 
 ```bash
 docker compose --env-file .env.production -f compose.production.yaml build

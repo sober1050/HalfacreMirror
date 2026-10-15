@@ -14,7 +14,7 @@
 
 ## 代码入口
 
-班级选择、学生列表和编辑表单使用 Ant Design 与[公共组件](../components/README.md)；学生表格通过 `columns` / `dataSource` 描述，页面持有查询、请求及受控页码，服务端先筛选和排序再分页，公共表格展示当前页并提供列设置，公共样式统一清晰内容表面与功能强调色。班级选择器的独立加载区域仅在首次请求显示，后续查询或更新人数时保留原列表与高度，通过查询按钮和忙碌状态反馈，避免推动手机上的学生表格。
+班级选择、学生列表和编辑表单使用 Ant Design 与[公共组件](../frontend/README.md)；学生表格通过 `columns` / `dataSource` 描述，页面持有查询、请求及受控页码，服务端先筛选和排序再分页，公共表格展示当前页并提供列设置，公共样式统一清晰内容表面与功能强调色。班级选择器的独立加载区域仅在首次请求显示，后续查询或更新人数时保留原列表与高度，通过查询按钮和忙碌状态反馈，避免推动手机上的学生表格。
 
 | 入口                                                                                                                  | 当前消费者与责任                                             |
 | --------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------ |
@@ -33,11 +33,11 @@
 
 `ClassesPage` 用 `useRemoteList('/classes')` 读取左侧班级，用 URL `?class=<id>` 记录选择。查询只在提交时执行；创建或改名成功后清除班级搜索并重新查全部班级，让保存结果仍可见。删除后清空选择并重查最近提交条件。
 
-`ClassStudents` 使用 `key={selected.id}` 挂载，切班后旧实例卸载，搜索草稿、表单和在途操作不会转移到新班级。上层 [Application](../../apps/web/src/App.tsx) 还用 `user.id` 为整个班级页设 key，切换账户重建页面状态。
+`ClassStudents` 使用 `key={selected.id}` 挂载，切班后旧实例卸载，搜索草稿、表单和在途操作不会转移到新班级。上层 [ApplicationRoutes](../../apps/web/src/routes/index.tsx) 还用 `user.id` 为整个班级页设 key，切换账户重建页面状态。
 
 ### 学生前端流程与导入出口
 
-`ClassStudents` 使用 [usePagedList](../../apps/web/src/hooks/usePagedList.ts) 保存已提交查询、多条件排序和服务端页码，每页展示 10 条；请求取消和迟到响应保护由该 Hook 负责。班级与学生表单使用 Ant `Form` / `Form.Item`，通过[契约规则适配](../components/form-validation.md)逐字段校验，显式关闭浏览器校验气泡；字段错误随当前语言显示。提交前再次解析完整 `classSchema` / `studentSchema`，保存 trim 后的数据，用户内容不做翻译。保存或删除成功后重查当前学生查询，并通知父页重查班级人数；失败保留草稿和错误。
+`ClassStudents` 使用 [usePagedList](../../apps/web/src/hooks/usePagedList.ts) 保存已提交查询、多条件排序和服务端页码，每页展示 10 条；请求取消和迟到响应保护由该 Hook 负责。班级与学生表单使用 Ant `Form` / `Form.Item`，通过[契约规则适配](../frontend/form-validation.md)逐字段校验，显式关闭浏览器校验气泡；字段错误随当前语言显示。提交前再次解析完整 `classSchema` / `studentSchema`，保存 trim 后的数据，用户内容不做翻译。保存或删除成功后重查当前学生查询，并通知父页重查班级人数；失败保留草稿和错误。
 
 导入成功会清空学生搜索、返回第一页并重新查询学生；完整名册导出仍单独请求不带 search 的完整学生列表，不只导出当前页或筛选结果。Excel 解析、预览、取消、Worker 和文件格式边界见 [学生文件处理](student-transfer.md)，此处只维护服务端落库契约。
 
@@ -79,7 +79,7 @@
 
 表格专用 `/students/page` 复用相同的归属与字面搜索规则。`page` 默认 1、最大 1000000，`pageSize` 默认 10、最大 100；均为正整数。`sort` 是按优先级排列的逗号分隔条件，例如 `name:asc,studentNumber:desc`，字段白名单为 `studentNumber / name / notes`，最多 5 条且不得重复，方向仅 `asc / desc`。文本按数据库排序规则比较，不按界面译文或浏览器自然数排序。未指定排序时保留创建时间和名册顺序；所有分页排序追加 ID 升序，保证相同字段值下的顺序稳定。
 
-数据库先应用筛选和全部排序条件，再执行 `LIMIT / OFFSET`；`total` 使用同一归属和筛选条件单独计数，返回页码收敛至有效范围，零条结果返回第 1 页。每个计数和取页语句均限定班级与当前账户，查询其他账户班级或不存在班级仍返回 404。完整 `/students` 接口和 `ClassesCapability.getOwnedRoster` 不分页，继续服务导出、随机点名完整候选名单及出勤创建快照。
+数据库先应用筛选和全部排序条件，再执行 `LIMIT / OFFSET`；`total` 使用同一归属和筛选条件单独计数，返回页码收敛至有效范围，零条结果返回第 1 页。每个计数和取页语句均限定班级与当前账户，查询其他账户班级或不存在班级仍返回 404。完整 `/students` 接口和 [ClassesCapability.getOwnedRoster](../backend/module-capabilities.md) 不分页，继续服务导出、随机点名完整候选名单及出勤创建快照。
 
 ## 权限与异常
 
@@ -97,7 +97,9 @@
 
 ## 使用与扩展
 
-表格的外部边框由页面容器提供；列顺序、左右固定、宽度和显隐通过[公共列设置](../components/data-table.md)管理，按账户与表格用途保存到浏览器。学生表格通过 `/students/page` 提交搜索、多条件排序和页码，公共表格使用服务端分页模式，不在当前页重复排序或切片。学生总数使用响应的 `total` 显示在公共分页区，零条或单页仍保留统计与禁用的翻页按钮。独立班级选择器的班级数与班级人数不属于表格分页，继续原位显示；接口查询和写入规则保持在业务页面。
+从零接入同类列表与表单，按[学生 CRUD 指南](../guides/crud-page.md)串联契约、API、布局、表格、表单与验证；改变跨模块删除影响时按[跨模块指南](../guides/cross-module-change.md)核对快照保留。
+
+表格的外部边框由页面容器提供；列顺序、左右固定、宽度和显隐通过[公共列设置](../frontend/data-table.md)管理，按账户与表格用途保存到浏览器。学生表格通过 `/students/page` 提交搜索、多条件排序和页码，公共表格使用服务端分页模式，不在当前页重复排序或切片。学生总数使用响应的 `total` 显示在公共分页区，零条或单页仍保留统计与禁用的翻页按钮。独立班级选择器的班级数与班级人数不属于表格分页，继续原位显示；接口查询和写入规则保持在业务页面。
 
 ### 扩展入口与已有测试
 
@@ -116,11 +118,11 @@
 
 ## 验证方式
 
-[integration.test.ts](../../apps/api/test/integration.test.ts) 检查所有班级/学生操作的账户隔离（含管理员）、CRUD、计数、可选字段、字面搜索、显式关联清理、伪造输入、即时撤权与 seed 保留撤销，以及批量原子性/顺序/大小限制。[classes.spec.ts](../../tests/browser/classes.spec.ts) 检查浏览器 CRUD、刷新、切班迟到响应、失败重试和文件流程。这里描述已读用例，运行及环境边界见 [测试指南](../development/testing.md)。
+[integration.test.ts](../../apps/api/test/integration.test.ts) 检查所有班级/学生操作的账户隔离（含管理员）、CRUD、计数、可选字段、字面搜索、显式关联清理、伪造输入、即时撤权与 seed 保留撤销，以及批量原子性/顺序/大小限制。[classes.spec.ts](../../tests/browser/classes.spec.ts) 检查浏览器 CRUD、刷新、切班迟到响应、失败重试和文件流程。这里描述已读用例，运行及环境边界见 [测试指南](../standards/testing.md)。
 
 [分页契约测试](../../packages/contracts/test/pagination.test.ts) 检查分页输入边界、排序字段白名单和响应结构；[真实数据库分页测试](../../apps/api/test/list-pagination.test.ts) 检查学生多条件排序、总数、页码收敛、账户隔离，以及完整名册接口不被默认页大小截断。两者分别证明协议和数据库行为，不能用仅运行契约测试替代数据库验收。
 
-命令：`pnpm --filter @halfacre/api test`；`PLAYWRIGHT_CHANNEL=chrome pnpm exec playwright test tests/browser/classes.spec.ts`。运行数据库用例前，按[测试指南](../development/testing.md)设置名称以 `_test` 结尾的专用 `TEST_DATABASE_URL`；该组测试会清表，未配置会跳过。浏览器用例需要已启动服务和有效测试凭据。
+运行 `pnpm test:integration` 验证真实 HTTP 与数据库，运行 `pnpm test:browser:isolated` 验证本页链接的浏览器场景。隔离运行器创建自有临时库、服务和凭据，结束后只清理本作业资源；不复用开发数据库。执行范围和环境要求见[测试规范](../standards/testing.md)。
 
 当前测试覆盖功能边界，不覆盖任意超大名册下的性能；文件 Worker 的取消/超时边界还需按[学生文件处理](student-transfer.md)单独验证。
 

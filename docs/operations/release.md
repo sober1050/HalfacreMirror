@@ -1,6 +1,6 @@
 # 发布与回退
 
-[文档导航](../README.md) · [部署](deployment.md) · [备份恢复](backup-restore.md) · [测试](../development/testing.md)
+[文档导航](../README.md) · [部署](deployment.md) · [备份恢复](backup-restore.md) · [测试](../standards/testing.md)
 
 ## 发布前证据
 

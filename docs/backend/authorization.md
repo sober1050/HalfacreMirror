@@ -8,17 +8,21 @@
 
 ## 公开接口
 
-| 符号                                     | 参数                                       | 返回值与条件                                               |
-| ---------------------------------------- | ------------------------------------------ | ---------------------------------------------------------- |
-| `read(tokenHash?, requirement?)`         | 已哈希的可选会话凭据；条件默认空           | 当前 `SessionUser`，无有效会话抛 401                       |
-| `mutate(tokenHash, requirement, action)` | 条件及 `(context,user) => Promise<T>`      | 在持锁事务内重新认证授权，成功返回 T，失败回滚             |
-| `PermissionRequirement`                  | `anyOf`、`allOf`、`administrator` 都可省略 | 分别表示任一权限、全部权限、内建管理员；提供的条件同时满足 |
+| 符号                                     | 参数                                               | 返回值与条件                                               |
+| ---------------------------------------- | -------------------------------------------------- | ---------------------------------------------------------- |
+| `read(tokenHash?, requirement?)`         | 已哈希的可选会话凭据；条件默认空，不加额外权限要求 | 当前 `SessionUser`，无有效会话抛 401                       |
+| `mutate(tokenHash, requirement, action)` | 条件及 `(context,user) => Promise<T>`              | 在持锁事务内重新认证授权，成功返回 T，失败回滚             |
+| `PermissionRequirement`                  | `anyOf`、`allOf`、`administrator` 都可省略         | 分别表示任一权限、全部权限、内建管理员；提供的条件同时满足 |
+
+`anyOf` 为非空时至少命中一项，`allOf` 中每项都要命中；省略或空数组不增加权限限制。`administrator: true` 要求内建管理员。把多个权限放进 anyOf 是 OR，不能用于必须同时具备两个权限的场景。read 只进行当前请求认证与授权，不创建写事务，也不保证后续写入时权限仍有效。
 
 [Cookie 适配](../../apps/api/src/platform/http/session.ts)验证 64 位十六进制 token 后 SHA-256；[密码能力](../../apps/api/src/platform/security/password.ts)使用带随机盐的 scrypt。会话 token 保持密码学随机值，雪花 ID 不作为登录凭据。
 
 ## 使用示例
 
-[学生创建路由](../../apps/api/src/modules/classes/routes.ts)调用 `identity.mutate`，在 `classes.manage` 授权后把不透明 context 和可信 user.id 交给本模块服务。出勤和随机点名经班级 capability 读取名册，无须额外拥有 `classes.read`。示例语义由真实消费者说明，未提供独立可运行代码块。
+[学生创建路由](../../apps/api/src/modules/classes/routes.ts)调用 `identity.mutate`，在 `classes.manage` 授权后把不透明 context 和可信 user.id 交给本模块服务。出勤和随机点名经班级 capability 读取名册，无须额外拥有 `classes.read`。具体接口前提见[模块公共能力](module-capabilities.md)。这是实际调用说明，不是独立可运行代码块。
+
+读取角色选择器的真实条件为 `anyOf: ['roles.read', 'accounts.manage']`；审计查询使用 `{ administrator: true }`。现有业务路由通过 `requestToken(request)` 传入 token 摘要，不能把原始 Cookie 或用户提供的 owner 当作身份。
 
 ## 状态与副作用
 
@@ -28,7 +32,7 @@
 
 教师资源始终使用可信 user.id 作为 owner，管理员也不能越过账户边界；学生同时校验 classId 与 studentId，出勤条目同时校验 sessionId 与 entryId。越界资源返回 404。账户和角色属于组织管理对象，使用可管理范围校验：禁止向上授权、禁止修改当前超出范围的账户，更新后至少保留一个启用管理员。
 
-[身份服务](../../apps/api/src/modules/identity/services/service.ts)在事务外完成新密码派生，写入前仍在锁内重新验证权限。改密、重置和停用撤销相应会话；密码摘要不会进入审计。
+[身份路由](../../apps/api/src/modules/identity/routes.ts)对创建账户、改密和重置密码先认证，再在事务外派生新密码摘要；随后进入 mutate，在锁内重新认证授权并调用[身份服务](../../apps/api/src/modules/identity/services/service.ts)。改密、重置和停用撤销相应会话；密码摘要不会进入审计。
 
 ## 真实消费者
 

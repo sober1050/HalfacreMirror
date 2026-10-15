@@ -12,7 +12,7 @@
 
 ## 代码入口
 
-角色列表、菜单勾选、管理表单与确认框使用 Ant Design 和[公共组件](../components/README.md)，沿用统一的黑白主调、清晰内容面板与语义状态色；角色和授权草稿仍由各页面持有。
+角色列表、菜单勾选、管理表单与确认框使用 Ant Design 和[公共组件](../frontend/README.md)，沿用统一的黑白主调、清晰内容面板与语义状态色；角色和授权草稿仍由各页面持有。
 
 | 入口                                                                                                                                    | 当前消费者与责任                                                |
 | --------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------- |
@@ -93,11 +93,13 @@ Web 页面为 [AuthorizationPage](../../apps/web/src/pages/authorization/Authori
 
 ## 使用与扩展
 
-表格的外部边框由页面容器提供；列顺序、左右固定、宽度和显隐通过[公共列设置](../components/data-table.md)管理，按账户与表格用途保存到浏览器。表格查询、排序条件和分页交给 `/api/roles/page` 执行，服务端返回的角色总数显示在公共分页区；零条或单页仍保留统计与禁用的翻页按钮。授权页的独立角色选择器继续消费完整数组并保留自身计数，不添加表格分页；写入规则保持在业务页面与身份用例。
+表格的外部边框由页面容器提供；列顺序、左右固定、宽度和显隐通过[公共列设置](../frontend/data-table.md)管理，按账户与表格用途保存到浏览器。表格查询、排序条件和分页交给 `/api/roles/page` 执行，服务端返回的角色总数显示在公共分页区；零条或单页仍保留统计与禁用的翻页按钮。授权页的独立角色选择器继续消费完整数组并保留自身计数，不添加表格分页；写入规则保持在业务页面与身份用例。
 
 ### 扩展入口
 
-新增菜单须同步：共享 `menuIds` / `MENU_DEFINITIONS` 和权限联合类型、[Application](../../apps/web/src/App.tsx) 路由与 `ProtectedRoute`、[menuIcons](../../apps/web/src/components/index.tsx)、三语菜单名称、后端接口权限校验、schema 的 `role_menus` CHECK、新版本迁移和 seed 的首次默认授权策略。
+共享目录、稳定机器标识与前后端接入顺序见[菜单与权限契约](../contracts/permissions.md)。
+
+新增菜单须同步：共享 `menuIds` / `MENU_DEFINITIONS` 和权限联合类型、[ApplicationRoutes](../../apps/web/src/routes/index.tsx) 路由与 `ProtectedRoute`、[menuIcons](../../apps/web/src/components/index.tsx)、三语菜单名称、后端接口权限校验、schema 的 `role_menus` CHECK、新版本迁移和 seed 的首次默认授权策略。
 
 新数据库基线通过首次 seed 为 teacher 授予随机点名等工具菜单；重复 seed 不恢复已撤销的教师权限。审计菜单仅内建系统管理员可见，不进入普通角色可授予集合，直接提交 audit 授权会被拒绝。授权算法与事务规则见 [后端授权](../backend/authorization.md)，表约束见 [数据库](../backend/database.md)。
 
@@ -114,11 +116,11 @@ Web 页面为 [AuthorizationPage](../../apps/web/src/pages/authorization/Authori
 
 ### 已有测试
 
-[integration.test.ts](../../apps/api/test/integration.test.ts) 检查角色搜索、菜单并集和即时撤销、委派防越权、保留/内建/被使用角色、并发最后管理员保护、seed 幂等，以及独立随机点名菜单的授权、撤权和重复 seed/迁移保留撤权。[workspace.spec.ts](../../tests/browser/workspace.spec.ts) 覆盖角色搜索、授权草稿、保存刷新、删除闭环及迟到响应保护。这里说明现有断言，不代表文档任务运行过测试；见 [测试指南](../development/testing.md)。
+[integration.test.ts](../../apps/api/test/integration.test.ts) 检查角色搜索、菜单并集和即时撤销、委派防越权、保留/内建/被使用角色、并发最后管理员保护、seed 幂等，以及独立随机点名菜单的授权、撤权和重复 seed/迁移保留撤权。[workspace.spec.ts](../../tests/browser/workspace.spec.ts) 覆盖角色搜索、授权草稿、保存刷新、删除闭环及迟到响应保护。这里说明现有断言，不代表文档任务运行过测试；见 [测试指南](../standards/testing.md)。
 
 [list-pagination.test.ts](../../apps/api/test/list-pagination.test.ts) 在独立数据库检查角色名称、有效说明与账户数在完整 SQL 结果上的排序和分页、响应中的账户计数、权限以及选择器完整数组兼容；[pagination.test.ts](../../packages/contracts/test/pagination.test.ts) 检查页码、页大小和排序字段白名单。
 
-命令：`pnpm --filter @halfacre/api test`；`PLAYWRIGHT_CHANNEL=chrome pnpm exec playwright test tests/browser/workspace.spec.ts`。运行数据库用例前，按[测试指南](../development/testing.md)设置名称以 `_test` 结尾的专用 `TEST_DATABASE_URL`；该组测试会清表，未配置会跳过。浏览器用例需要已启动服务和有效测试凭据。
+运行 `pnpm test:integration` 验证真实 HTTP 与数据库，运行 `pnpm test:browser:isolated` 验证本页链接的浏览器场景。隔离运行器创建自有临时库、服务和凭据，结束后只清理本作业资源；不复用开发数据库。执行范围和环境要求见[测试规范](../standards/testing.md)。
 
 现有测试未穷举所有角色集合与未保存草稿离开页面的交互组合；变更这些分支需补充相应断言。
 

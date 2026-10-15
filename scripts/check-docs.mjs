@@ -17,7 +17,7 @@ const documentSections = {
     '验证方式',
     '维护清单',
   ],
-  components: [
+  frontend: [
     '职责与边界',
     '公开接口',
     '使用示例',
@@ -162,7 +162,7 @@ function hasSubstance(node) {
   return (node.children ?? []).some(hasSubstance);
 }
 
-function checkStandardSections(path, data, category, text, error) {
+function checkStandardSections(path, data, category, error) {
   const sections = data.children.filter((node) => node.type === 'heading' && node.depth === 2);
   for (const title of documentSections[category]) {
     const matching = sections.filter((node) => headingText(node).trim() === title);
@@ -193,14 +193,6 @@ function checkStandardSections(path, data, category, text, error) {
       }
     }
   }
-  for (const token of text.matchAll(/\{\{DOC_[A-Z_]+\}\}/g)) {
-    error(
-      path,
-      text.slice(0, token.index).split('\n').length,
-      'template-token',
-      `能力文档仍含模板占位符：${token[0]}`,
-    );
-  }
 }
 
 /** Offline structure checks. File coverage is an index check, not a semantic correctness claim. */
@@ -211,6 +203,11 @@ export async function checkDocumentation(root = defaultRoot, options = {}) {
   const graph = new Map();
   const coveredSources = new Set();
   const docsRoot = resolve(root, 'docs');
+  const implementationRoot = resolve(root, 'implementation');
+  const processRoots = [implementationRoot, resolve(root, 'plan')];
+  const rootEntries = new Set([resolve(root, 'README.md'), resolve(root, 'AGENTS.md')]);
+  const isFormal = (path) => rootEntries.has(path) || within(docsRoot, path);
+  const isProcess = (path) => processRoots.some((processRoot) => within(processRoot, path));
   const error = (file, line, code, message) =>
     errors.push({
       file: portable(relative(root, file)),
@@ -219,10 +216,12 @@ export async function checkDocumentation(root = defaultRoot, options = {}) {
       message,
     });
   const paths = new Set([
-    resolve(root, 'README.md'),
-    resolve(root, 'AGENTS.md'),
+    ...rootEntries,
+    resolve(root, '.github/pull_request_template.md'),
     resolve(docsRoot, 'README.md'),
     ...(await filesBelow(docsRoot, new Set(['.md']), root)),
+    resolve(implementationRoot, 'README.md'),
+    ...(await filesBelow(implementationRoot, new Set(['.md']), root)),
   ]);
   for (const path of [...paths].sort()) {
     if (!(await exists(path))) {
@@ -239,7 +238,17 @@ export async function checkDocumentation(root = defaultRoot, options = {}) {
       const data = markdownData(ast);
       const category = standardCategory(portable(relative(root, path)));
       data.category = category;
-      if (category) checkStandardSections(path, data, category, text, error);
+      if (category) checkStandardSections(path, data, category, error);
+      if (isFormal(path) && !within(resolve(docsRoot, 'templates'), path)) {
+        for (const token of text.matchAll(/\{\{DOC_[A-Z_]+\}\}/g)) {
+          error(
+            path,
+            text.slice(0, token.index).split('\n').length,
+            'template-token',
+            `正式文档仍含模板占位符：${token[0]}`,
+          );
+        }
+      }
       documents.set(path, data);
       graph.set(path, new Set());
       const titles = data.headings.filter((node) => node.depth === 1);
@@ -285,13 +294,22 @@ export async function checkDocumentation(root = defaultRoot, options = {}) {
         error(path, line, 'outside-root', `相对链接超出仓库：${url}`);
         continue;
       }
+      if (isFormal(path) && isProcess(targetPath)) {
+        error(path, line, 'formal-to-process-link', `正式文档不能引用实施文档：${url}`);
+        continue;
+      }
       let target = await exists(targetPath);
       if (!target) {
         error(path, line, 'missing-target', `链接目标不存在：${url}`);
         continue;
       }
-      if (!within(root, await realpath(targetPath))) {
+      let realTarget = await realpath(targetPath);
+      if (!within(root, realTarget)) {
         error(path, line, 'outside-root', `链接经符号链接超出仓库：${url}`);
+        continue;
+      }
+      if (isFormal(path) && isProcess(realTarget)) {
+        error(path, line, 'formal-to-process-link', `正式文档不能引用实施文档：${url}`);
         continue;
       }
       if (target.isDirectory()) {
@@ -299,7 +317,8 @@ export async function checkDocumentation(root = defaultRoot, options = {}) {
         if (await exists(index)) {
           targetPath = index;
           target = await stat(index);
-          if (!within(root, await realpath(index))) {
+          realTarget = await realpath(index);
+          if (!within(root, realTarget)) {
             error(path, line, 'outside-root', `目录 README 经符号链接超出仓库：${url}`);
             continue;
           }
@@ -307,6 +326,10 @@ export async function checkDocumentation(root = defaultRoot, options = {}) {
           error(path, line, 'missing-anchor', `目录没有可校验锚点的 README.md：${url}`);
           continue;
         }
+      }
+      if (isFormal(path) && isProcess(realTarget)) {
+        error(path, line, 'formal-to-process-link', `正式文档不能引用实施文档：${url}`);
+        continue;
       }
       if (navigation) {
         if (documents.has(targetPath)) graph.get(path).add(targetPath);
@@ -349,17 +372,22 @@ export async function checkDocumentation(root = defaultRoot, options = {}) {
     }
   }
 
-  const reached = new Set();
-  const queue = [resolve(docsRoot, 'README.md')];
-  while (queue.length) {
-    const path = queue.pop();
-    if (reached.has(path)) continue;
-    reached.add(path);
-    queue.push(...(graph.get(path) ?? []));
-  }
-  for (const path of documents.keys()) {
-    if (within(docsRoot, path) && !reached.has(path)) {
-      error(path, 1, 'orphan-document', '无法从 docs/README.md 沿 Markdown 链接到达此文档');
+  for (const navigationRoot of [docsRoot, implementationRoot]) {
+    const reached = new Set();
+    const queue = [resolve(navigationRoot, 'README.md')];
+    while (queue.length) {
+      const path = queue.pop();
+      if (reached.has(path)) continue;
+      reached.add(path);
+      queue.push(
+        ...[...(graph.get(path) ?? [])].filter((target) => within(navigationRoot, target)),
+      );
+    }
+    for (const path of documents.keys()) {
+      if (within(navigationRoot, path) && !reached.has(path)) {
+        const index = portable(relative(root, resolve(navigationRoot, 'README.md')));
+        error(path, 1, 'orphan-document', `无法从 ${index} 沿 Markdown 链接到达此文档`);
+      }
     }
   }
 
