@@ -108,9 +108,10 @@ export const theme: ThemeConfig = {
     },
     Menu: {
       itemBg: 'transparent',
+      subMenuItemBg: 'transparent',
       itemColor: '#475569',
-      itemSelectedBg: '#151d2b',
-      itemSelectedColor: '#ffffff',
+      itemSelectedBg: cssVariables['--glass-inset'],
+      itemSelectedColor: cssVariables['--foreground'],
       itemHoverBg: 'rgba(255, 255, 255, 0.75)',
       itemBorderRadius: designTokens.radius.menu,
       itemHeight: 46,

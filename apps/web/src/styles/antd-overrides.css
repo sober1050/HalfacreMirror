@@ -396,32 +396,118 @@
   background: transparent;
 }
 
+.main-nav .resource-navigation-section {
+  margin-block-end: var(--space-xl);
+}
+
+.main-nav .resource-navigation-section:last-child {
+  margin-block-end: 0;
+}
+
 .main-nav .ant-menu-item-group-title {
-  padding: 20px 18px var(--space-sm);
+  padding: var(--space-sm) var(--space-xl);
   color: var(--muted);
   font-size: var(--font-size-small);
-  letter-spacing: 1px;
+  font-weight: 600;
+  line-height: 1.5;
 }
 
-.main-nav .ant-menu-item {
+.resource-navigation-group {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  min-width: 0;
+}
+
+.resource-navigation-group > span {
+  overflow-wrap: anywhere;
+}
+
+.resource-navigation-group svg {
+  flex-shrink: 0;
+}
+
+.main-nav .resource-navigation-nested-group {
+  margin: var(--space-sm) 0 var(--space-sm) var(--space-lg);
+  border-inline-start: 1px solid var(--border);
+}
+
+/* Keep Ant's clearfix: animated and natural heights must include the same row margins. */
+.main-nav .ant-menu.ant-menu-inline .ant-menu-submenu > .ant-menu-sub {
+  width: calc(100% - 32px);
+  margin-inline-start: 32px;
+  background: linear-gradient(var(--border), var(--border)) 1px var(--space-xs) / 1px
+    calc(100% - var(--space-md)) no-repeat;
+}
+
+.main-nav .ant-menu.ant-menu-inline .ant-menu-sub .ant-menu-submenu > .ant-menu-sub {
+  width: calc(100% - 20px);
+  margin-inline-start: 20px;
+}
+
+.main-nav .ant-menu.ant-menu-inline .ant-menu-item,
+.main-nav .ant-menu.ant-menu-inline .ant-menu-submenu > .ant-menu-submenu-title {
+  display: flex;
+  align-items: center;
   width: calc(100% - 8px);
-  padding-inline: var(--space-lg) !important;
-  margin: 6px var(--space-xs);
+  height: auto;
+  min-height: 44px;
+  margin: var(--space-xs);
+  padding-block: 10px;
+  /* Containers indent the entire row; replace Ant's inline text-only indentation. */
+  padding-inline-start: 20px !important;
+  line-height: 20px;
 }
 
-.main-nav .ant-menu-item svg {
+.main-nav .ant-menu.ant-menu-inline .ant-menu-sub .ant-menu-item,
+.main-nav .ant-menu.ant-menu-inline .ant-menu-sub .ant-menu-submenu-title {
+  padding-inline-start: var(--space-sm) !important;
+}
+
+.main-nav .ant-menu.ant-menu-inline .ant-menu-submenu-title {
+  padding-inline-end: 36px;
+}
+
+.main-nav .ant-menu.ant-menu-inline .ant-menu-item {
+  padding-inline-end: var(--space-sm);
+}
+
+.main-nav .ant-menu-title-content {
+  min-width: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.main-nav .resource-navigation-icon {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+}
+
+.main-nav .resource-navigation-icon svg {
   width: 18px;
   height: 18px;
   stroke-width: 1.6;
 }
 
-.main-nav .ant-menu-item-selected {
-  box-shadow:
-    inset 0 1px 0 #ffffff26,
-    0 5px 12px #101b3224;
+.main-nav .ant-menu-submenu-selected > .ant-menu-submenu-title {
+  color: var(--foreground);
+  font-weight: 500;
+}
+
+.main-nav .ant-menu.ant-menu-inline .resource-navigation-current > .ant-menu-submenu-title {
+  color: var(--foreground);
+  background: var(--glass-inset);
+}
+
+.main-nav .ant-menu-item-selected,
+.main-nav .resource-navigation-current > .ant-menu-submenu-title {
+  font-weight: 600;
+  box-shadow: inset 0 0 0 1px var(--glass-border);
 }
 
 .main-nav .ant-menu-title-content a {
+  display: block;
   color: inherit;
 }
 

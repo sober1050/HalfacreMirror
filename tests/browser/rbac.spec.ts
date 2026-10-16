@@ -29,6 +29,310 @@ async function mockSession(context: BrowserContext, session = user) {
   await context.route('**/api/auth/me', (route) => route.fulfill({ json: session }));
 }
 
+for (const width of [1440, 1000, 390]) {
+  test(`资源导航分组和多层菜单保持清晰且可独立操作 ${width}px`, async ({
+    page,
+    context,
+  }, testInfo) => {
+    const template = (pageKey: Resource['pageKey']) =>
+      fixtureResources.find(
+        (resource) => resource.type === 'menu' && resource.pageKey === pageKey,
+      )!;
+    const groups = fixtureResources.filter((resource) => resource.type === 'group');
+    const parent = { ...template('workspace'), name: '教学总览', path: '/navigation/overview' };
+    const child = { ...template('classes'), parentId: parent.id, path: '/navigation/classes' };
+    const directory: Resource = {
+      ...parent,
+      id: '940000000000000070',
+      code: 'navigation.directory',
+      name: '教学资料目录',
+      parentId: parent.id,
+      pageKey: null,
+      path: null,
+      iconKey: 'folder',
+      sortOrder: 90,
+    };
+    const attendance = {
+      ...template('attendance'),
+      parentId: directory.id,
+      iconKey: null,
+      path: '/navigation/attendance',
+    };
+    const nestedGroup: Resource = {
+      ...groups[1]!,
+      id: '940000000000000071',
+      code: 'navigation.nested-group',
+      name: '组织配置',
+      parentId: groups[1]!.id,
+      iconKey: 'folder',
+    };
+    const longName = 'Shared learning resources and classroom management';
+    const longMenu = {
+      ...template('roles'),
+      name: longName,
+      parentId: nestedGroup.id,
+      iconKey: null,
+    };
+    const catalog = [...groups, parent, child, directory, attendance, nestedGroup, longMenu];
+    const unexpectedApi: string[] = [];
+    await context.route(
+      (url) => url.pathname.startsWith('/api/'),
+      (route) => {
+        unexpectedApi.push(
+          `${route.request().method()} ${new URL(route.request().url()).pathname}`,
+        );
+        return route.abort('blockedbyclient');
+      },
+    );
+    await mockSession(context, {
+      ...user,
+      resourceIds: catalog.map((resource) => resource.id),
+      resources: toResourceTree(catalog, () => ({
+        granted: true,
+        grantable: false,
+        manageable: false,
+      })),
+      actionKeys: [],
+    });
+    await context.route('**/api/classes', (route) => route.fulfill({ json: [] }));
+    await page.setViewportSize({ width, height: 1000 });
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    await page.goto(child.path);
+    const mobile = width < 768;
+    const drawer = page.locator('.navigation-drawer');
+    const nav = mobile ? drawer.locator('.main-nav') : page.locator('.sidebar .main-nav');
+    const parentLink = nav.locator(`a[href="${parent.path}"]`);
+    const childLink = nav.locator(`a[href="${child.path}"]`);
+    const directoryTitle = nav
+      .locator('.ant-menu-submenu-title')
+      .filter({ hasText: directory.name });
+    const parentTitle = nav
+      .locator('.ant-menu-submenu-title')
+      .filter({ has: page.locator(`a[href="${parent.path}"]`) });
+    const openNavigation = async () => {
+      if (mobile) await page.locator('.mobile-menu').click();
+      await expect(nav).toBeVisible();
+    };
+    await openNavigation();
+    await expect(childLink).toHaveAttribute('aria-current', 'page');
+    await expect(nav.locator('.resource-navigation-current')).toHaveCount(1);
+    await expect(parentLink).not.toHaveAttribute('aria-current');
+
+    const toggleBranch = async (title: Locator) => {
+      const box = await title.boundingBox();
+      await title.click({ position: { x: box!.width - 20, y: box!.height / 2 } });
+    };
+    const expansionSamples: { branch: string; heights: number[] }[] = [];
+    for (const title of [parentTitle, directoryTitle]) {
+      for (let attempt = 0; attempt < 2; attempt += 1) {
+        if ((await title.getAttribute('aria-expanded')) === 'true') await toggleBranch(title);
+        await expect(title).toHaveAttribute('aria-expanded', 'false');
+        await expect(title.locator('..').locator(':scope > .ant-menu-sub')).toBeHidden();
+        const samplesPromise = title.evaluate(
+          (element) =>
+            new Promise<{ heights: number[]; animated: boolean }>((resolve) => {
+              const heights: number[] = [];
+              let animated = false;
+              const start = performance.now();
+              const sample = () => {
+                const branch =
+                  element.parentElement?.querySelector<HTMLElement>(':scope > .ant-menu-sub');
+                heights.push(branch?.getBoundingClientRect().height ?? 0);
+                animated ||= Boolean(branch?.className.includes('ant-motion-collapse'));
+                if (performance.now() - start < 800) requestAnimationFrame(sample);
+                else resolve({ heights, animated });
+              };
+              requestAnimationFrame(sample);
+            }),
+        );
+        await toggleBranch(title);
+        const { heights, animated } = await samplesPromise;
+        const stableHeight = heights.at(-1)!;
+        expect(animated).toBe(true);
+        expect(stableHeight).toBeGreaterThan(0);
+        expect(heights.some((height) => height > 0 && height < stableHeight - 1)).toBe(true);
+        expect(Math.max(...heights)).toBeLessThanOrEqual(stableHeight + 1);
+        await expect(title).toHaveAttribute('aria-expanded', 'true');
+        expansionSamples.push({ branch: (await title.textContent())!, heights });
+      }
+    }
+    await testInfo.attach('navigation-expansion-heights', {
+      body: JSON.stringify(expansionSamples),
+      contentType: 'application/json',
+    });
+
+    for (const [locale, label] of [
+      ['zh-CN', '简体中文'],
+      ['en-US', 'English'],
+      ['ja-JP', '日本語'],
+    ]) {
+      if (locale !== 'zh-CN') {
+        if (mobile) {
+          await page.keyboard.press('Escape');
+          await expect(drawer).not.toBeVisible();
+        }
+        await page.locator('.topbar .language-selector').getByRole('combobox').click();
+        await page.getByRole('option', { name: label, exact: true }).click();
+        await expect(page.locator('html')).toHaveAttribute('lang', locale);
+        if (mobile) await openNavigation();
+      }
+      if ((await directoryTitle.getAttribute('aria-expanded')) !== 'true')
+        await directoryTitle.click();
+      await expect(directoryTitle).toHaveAttribute('aria-expanded', 'true');
+      const sections = nav.locator('.ant-menu-root > .resource-navigation-section');
+      await expect(sections).toHaveCount(2);
+      const first = await sections.nth(0).boundingBox();
+      const second = await sections.nth(1).boundingBox();
+      expect(second!.y - (first!.y + first!.height)).toBeGreaterThan(0);
+      const parentBox = await parentLink.boundingBox();
+      const childBox = await childLink.boundingBox();
+      expect(childBox!.x).toBeGreaterThan(parentBox!.x);
+      const childRow = childLink.locator('xpath=ancestor::li[1]');
+      const attendanceRow = nav
+        .locator(`a[href="${attendance.path}"]`)
+        .locator('xpath=ancestor::li[1]');
+      for (const [ancestor, descendant] of [
+        [parentTitle, childRow],
+        [parentTitle, directoryTitle],
+        [directoryTitle, attendanceRow],
+      ]) {
+        const ancestorBox = (await ancestor!.boundingBox())!;
+        const descendantBox = (await descendant!.boundingBox())!;
+        expect(descendantBox.x).toBeGreaterThan(ancestorBox.x);
+        expect(descendantBox.width).toBeLessThan(ancestorBox.width);
+        expect(
+          Math.abs(descendantBox.x + descendantBox.width - ancestorBox.x - ancestorBox.width),
+        ).toBeLessThanOrEqual(1);
+      }
+      const longLink = nav.getByRole('link', { name: longName, exact: true });
+      await expect(longLink).toBeVisible();
+      await expect(longLink.locator('xpath=ancestor::li[1]').locator('svg')).toHaveCount(0);
+      for (const row of [parentTitle, childLink.locator('xpath=ancestor::li[1]'), directoryTitle]) {
+        await expect(row.locator(':scope > .ant-menu-item-icon')).toHaveCount(1);
+        await expect(
+          row.locator(':scope > .ant-menu-item-icon svg[data-resource-icon]'),
+        ).toHaveCount(1);
+      }
+      const geometry = await nav.evaluate((element) => {
+        const bounds = element.getBoundingClientRect();
+        const rows = Array.from(
+          element.querySelectorAll<HTMLElement>('.ant-menu-item, .ant-menu-submenu-title'),
+        ).filter((row) => row.getBoundingClientRect().height > 0);
+        return {
+          fits: element.scrollWidth <= element.clientWidth + 1,
+          rowsFit: rows.every((row) => {
+            const box = row.getBoundingClientRect();
+            return box.left >= bounds.left && box.right <= bounds.right + 1;
+          }),
+          labelsFit: rows.every((row) => {
+            const title = row.querySelector<HTMLElement>(':scope > .ant-menu-title-content');
+            if (!title) return false;
+            const box = row.getBoundingClientRect();
+            const label = title.getBoundingClientRect();
+            return label.top >= box.top && label.bottom <= box.bottom;
+          }),
+          branchesVisible: Array.from(
+            element.querySelectorAll<HTMLElement>('.ant-menu-submenu > .ant-menu-sub'),
+          )
+            .filter((branch) => branch.getBoundingClientRect().height > 0)
+            .every((branch) => {
+              const style = getComputedStyle(branch);
+              const lineWidth = parseFloat(style.backgroundSize);
+              const lineX =
+                branch.getBoundingClientRect().left + parseFloat(style.backgroundPositionX);
+              const branchRows = rows.filter((row) => row.closest('.ant-menu-sub') === branch);
+              return (
+                style.backgroundImage.includes('linear-gradient') &&
+                lineWidth === 1 &&
+                branchRows.every((row) => row.getBoundingClientRect().left > lineX + lineWidth)
+              );
+            }),
+          iconsSeparated: rows.every((row) => {
+            const icon = row.querySelector<HTMLElement>(':scope > .ant-menu-item-icon');
+            const title = row.querySelector<HTMLElement>(':scope > .ant-menu-title-content');
+            return (
+              !row.querySelector('svg[data-resource-icon]') ||
+              Boolean(
+                icon &&
+                title &&
+                icon.getBoundingClientRect().right < title.getBoundingClientRect().left,
+              )
+            );
+          }),
+        };
+      });
+      expect(geometry).toEqual({
+        fits: true,
+        rowsFit: true,
+        labelsFit: true,
+        branchesVisible: true,
+        iconsSeparated: true,
+      });
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
+        true,
+      );
+      await page.screenshot({
+        path: testInfo.outputPath(`resource-navigation-${locale}-${width}.png`),
+        animations: 'disabled',
+      });
+    }
+
+    // Ant inline menus use Enter to toggle a directory without navigating.
+    await directoryTitle.focus();
+    await directoryTitle.press('Enter');
+    await expect(directoryTitle).toHaveAttribute('aria-expanded', 'false');
+    await directoryTitle.press('Enter');
+    await expect(directoryTitle).toHaveAttribute('aria-expanded', 'true');
+    await expect(page).toHaveURL(child.path);
+
+    await parentLink.click();
+    await expect(page).toHaveURL(parent.path);
+    if (mobile) {
+      await expect(drawer).not.toBeVisible();
+      await openNavigation();
+    }
+    await expect(parentLink).toHaveAttribute('aria-current', 'page');
+    await expect(nav.locator('.resource-navigation-current')).toHaveCount(1);
+    await expect(nav.locator('.resource-navigation-current')).toContainText(parent.name);
+    await expect(parentTitle).toHaveAttribute('aria-expanded', 'false');
+    // Ant draws its arrow with pseudo-elements on a zero-height element.
+    const titleBox = await parentTitle.boundingBox();
+    await parentTitle.click({ position: { x: titleBox!.width - 20, y: titleBox!.height / 2 } });
+    await expect(parentTitle).toHaveAttribute('aria-expanded', 'true');
+    await expect(page).toHaveURL(parent.path);
+    await parentTitle.hover();
+    const selectedColors = await parentTitle.evaluate((element) => {
+      const color = (name: string) => {
+        const probe = document.createElement('span');
+        probe.style.color = getComputedStyle(element).getPropertyValue(name).trim();
+        return probe.style.color;
+      };
+      return { background: color('--glass-inset'), foreground: color('--foreground') };
+    });
+    await expect(parentTitle).toHaveCSS('background-color', selectedColors.background);
+    await expect(parentTitle).toHaveCSS('color', selectedColors.foreground);
+    await parentLink.focus();
+    await parentLink.press('Enter');
+    await expect(page).toHaveURL(parent.path);
+    if (mobile) {
+      await expect(drawer).not.toBeVisible();
+      await openNavigation();
+      await parentTitle.press('Enter');
+    }
+    await expect(parentTitle).toHaveAttribute('aria-expanded', 'true');
+    await parentTitle.hover();
+    await page.screenshot({
+      path: testInfo.outputPath(`resource-navigation-current-parent-${width}.png`),
+      animations: 'disabled',
+    });
+    await childLink.focus();
+    await childLink.press('Enter');
+    await expect(page).toHaveURL(child.path);
+    if (mobile) await expect(drawer).not.toBeVisible();
+    expect(unexpectedApi).toEqual([]);
+  });
+}
+
 test('嵌套目录按后台路径加载页面，查询授权不展示写按钮', async ({ page, context }) => {
   const allowed = new Set(resourceIdsForPages(['workspace', 'classes']));
   const original = fixtureResources.find((resource) => resource.pageKey === 'classes')!;

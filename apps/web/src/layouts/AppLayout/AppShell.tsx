@@ -38,7 +38,7 @@ export function AppShell() {
   }, []);
   if (!user) return <Navigate to="/login" replace />;
   const current = pageResources(user.resources).find((menu) => menu.path === location.pathname);
-  function navigationItems(resources: ResourceNode[]): MenuProps['items'] {
+  function navigationItems(resources: ResourceNode[], depth = 0): MenuProps['items'] {
     return resources.map((resource) => {
       const label =
         resource.granted && resource.pageKey && resource.path ? (
@@ -47,6 +47,9 @@ export function AppShell() {
             onClick={(event) => {
               event.stopPropagation();
               setDrawerOpen(false);
+            }}
+            onKeyDown={(event) => {
+              if (event.key === 'Enter') event.stopPropagation();
             }}
             aria-current={current?.id === resource.id ? 'page' : undefined}
           >
@@ -58,22 +61,32 @@ export function AppShell() {
       const item = {
         key: resource.id,
         label,
-        icon: <ResourceIcon resource={resource} />,
+        className: current?.id === resource.id ? 'resource-navigation-current' : undefined,
+        icon: resource.iconKey ? (
+          <span className="resource-navigation-icon">
+            <ResourceIcon resource={resource} />
+          </span>
+        ) : undefined,
       };
       if (resource.type === 'group')
         return {
           ...item,
           type: 'group' as const,
+          className:
+            depth === 0 ? 'resource-navigation-section' : 'resource-navigation-nested-group',
           label: (
             <span className="resource-navigation-group">
               <ResourceIcon resource={resource} size={15} />
-              {label}
+              <span>{label}</span>
             </span>
           ),
-          children: navigationItems(resource.children),
+          children: navigationItems(resource.children, depth + 1),
         };
       if (resource.children.length)
-        return { ...item, children: navigationItems(resource.children) ?? [] };
+        return {
+          ...item,
+          children: navigationItems(resource.children, depth + 1) ?? [],
+        };
       return item;
     });
   }
@@ -92,6 +105,7 @@ export function AppShell() {
         <Menu
           key={location.pathname}
           mode="inline"
+          inlineIndent={0}
           selectedKeys={current ? [current.id] : []}
           defaultOpenKeys={current ? resourceAncestors(user.resources, current.id) : []}
           items={items}
