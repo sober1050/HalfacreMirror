@@ -18,28 +18,11 @@
 
 ## 2. 登记并实现 HTTP 路由
 
-在[routeContracts](../../apps/api/src/platform/http/contracts.ts)登记 method、完整 `/api` URL、params/query/body、response 和可选成功 status。`contractId` 由方法小写与路径生成，例如学生创建为 `post__api_classes_id_students`。在所属模块通过 `registerRoute` 引用这个 ID，不能另写第二份 URL。
+在[routeContracts](../../apps/api/src/platform/http/contracts.ts)登记 method、完整 `/api` URL、params/query/body、response、访问策略 access 和可选成功 status。资源访问策略的端点还须在共享资源契约的 API_NAMES 登记功能名称。`contractId` 由方法小写与路径生成，例如学生创建为 `post__api_classes_id_students`。在所属模块通过 `registerRoute` 引用这个 ID，不能另写第二份 URL。
 
-handler 仍负责三个动作：按用例调用 `identity.read/mutate`；对收到的输入显式 `parse`；创建时显式设置 `reply.status(201)`。描述符的输入用于协议生成，不能代替运行时转换与校验；描述符的成功状态用于响应 schema 与 OpenAPI，不自动改变 reply 状态。
+handler 仍负责三个动作：使用注册层提供的当前身份和写入事务能力；对收到的输入显式 `parse`；创建时显式设置 `reply.status(201)`。描述符的输入用于协议生成，不能代替运行时转换与校验；描述符的成功状态用于响应 schema 与 OpenAPI，不自动改变 reply 状态。
 
-以下摘自真实学生创建路由；它依赖所在模块已注入的 app、identity、service 和共享 schema，属于接入片段，不是独立可执行程序：
-
-```ts
-registerRoute(app, 'post__api_classes_id_students', async (request, reply) =>
-  reply
-    .status(201)
-    .send(
-      await identity.mutate(requestToken(request), { anyOf: ['classes.manage'] }, (context, user) =>
-        service.createStudent(
-          context,
-          user.id,
-          path.parse(request.params).id,
-          studentSchema.parse(request.body),
-        ),
-      ),
-    ),
-);
-```
+[学生创建路由](../../apps/api/src/modules/classes/routes.ts)是当前接入参考：模块注册声明端点资源访问策略，写 handler 在身份事务内解析并调用 `service.createStudent`，显式返回 201。这里链接真实消费者，不重复维护一份可能与注册接口漂移的代码片段。
 
 `user.id` 来自锁内最新身份；写入使用 context 对应的连接。简单读取和学生修改可按当前班级模块直接调用本模块仓储，跨模块删除或快照使用 service 组织。具体分工见[后端架构](../architecture/backend.md)，不要把其他模块仓储作为快捷入口。
 

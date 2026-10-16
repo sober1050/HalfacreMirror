@@ -60,7 +60,10 @@ try {
       const web = await createServer({
         configFile: false,
         root: join(root, 'apps/web'),
+        cacheDir: join(root, 'node_modules/.cache/vite-browser-isolated'),
         plugins: [react()],
+        // Workbook code first loads on demand; discovering xlsx then would reload the export page.
+        optimizeDeps: { include: ['xlsx'] },
         server: {
           host: '127.0.0.1',
           port: webPort,

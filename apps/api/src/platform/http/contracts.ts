@@ -1,14 +1,18 @@
+import { requestToken } from './session.js';
+import { authorizeRequest } from './authorization.js';
 import { z } from 'zod';
 import * as c from '@halfacre/contracts';
 import type {
   FastifyInstance,
   HTTPMethods,
   RouteHandlerMethod,
+  FastifyRequest,
   RouteShorthandOptions,
 } from 'fastify';
 declare module 'fastify' {
   interface FastifyContextConfig {
     contractId?: string;
+    [authorizationRegistration]?: boolean;
   }
 }
 const path = z.object({ id: c.entityIdSchema });
@@ -23,6 +27,7 @@ export interface RouteContract {
   query?: z.ZodType;
   params?: z.ZodType;
   public?: boolean;
+  access: 'public' | 'session' | 'resource';
 }
 export const routeContracts: RouteContract[] = [
   ...['/api/health', '/api/health/live', '/api/health/ready'].map((url) => ({
@@ -30,6 +35,7 @@ export const routeContracts: RouteContract[] = [
     url,
     response: c.successSchema,
     public: true,
+    access: 'public' as const,
   })),
   {
     method: 'POST',
@@ -37,30 +43,41 @@ export const routeContracts: RouteContract[] = [
     body: c.loginSchema,
     response: c.sessionUserSchema,
     public: true,
+    access: 'public' as const,
   },
-  { method: 'GET', url: '/api/auth/me', response: c.sessionUserSchema },
-  { method: 'POST', url: '/api/auth/logout', response: c.successSchema },
+  { method: 'GET', url: '/api/auth/me', response: c.sessionUserSchema, access: 'session' },
+  {
+    method: 'POST',
+    url: '/api/auth/logout',
+    response: c.successSchema,
+    access: 'public',
+    public: true,
+  },
   {
     method: 'POST',
     url: '/api/auth/change-password',
+    access: 'session',
     body: c.changePasswordSchema,
     response: c.successSchema,
   },
   {
     method: 'GET',
     url: '/api/accounts',
+    access: 'resource',
     query: c.listAccountsQuerySchema,
     response: z.array(c.accountSchema),
   },
   {
     method: 'GET',
     url: '/api/accounts/page',
+    access: 'resource',
     query: c.listAccountsPageQuerySchema,
     response: c.accountsPageSchema,
   },
   {
     method: 'POST',
     url: '/api/accounts',
+    access: 'resource',
     body: c.createAccountSchema,
     response: c.accountSchema,
     status: 201,
@@ -68,6 +85,7 @@ export const routeContracts: RouteContract[] = [
   {
     method: 'PATCH',
     url: '/api/accounts/:id',
+    access: 'resource',
     params: path,
     body: c.updateAccountSchema,
     response: c.accountSchema,
@@ -75,6 +93,7 @@ export const routeContracts: RouteContract[] = [
   {
     method: 'POST',
     url: '/api/accounts/:id/reset-password',
+    access: 'resource',
     params: path,
     body: c.resetPasswordSchema,
     response: c.successSchema,
@@ -82,18 +101,21 @@ export const routeContracts: RouteContract[] = [
   {
     method: 'GET',
     url: '/api/roles',
+    access: 'resource',
     query: c.listRolesQuerySchema,
     response: z.array(c.roleSchema),
   },
   {
     method: 'GET',
     url: '/api/roles/page',
+    access: 'resource',
     query: c.listRolesPageQuerySchema,
     response: c.rolesPageSchema,
   },
   {
     method: 'POST',
     url: '/api/roles',
+    access: 'resource',
     body: c.createRoleSchema,
     response: c.roleSchema,
     status: 201,
@@ -101,44 +123,113 @@ export const routeContracts: RouteContract[] = [
   {
     method: 'PATCH',
     url: '/api/roles/:id',
+    access: 'resource',
     params: path,
     body: c.updateRoleSchema,
     response: c.roleSchema,
   },
-  { method: 'DELETE', url: '/api/roles/:id', params: path, response: c.successSchema },
+  {
+    method: 'DELETE',
+    url: '/api/roles/:id',
+    access: 'resource',
+    params: path,
+    response: c.successSchema,
+  },
   {
     method: 'PUT',
-    url: '/api/roles/:id/menus',
+    url: '/api/roles/:id/resources',
+    access: 'resource',
     params: path,
-    body: c.grantMenusSchema,
+    body: c.grantResourcesSchema,
     response: c.roleSchema,
   },
-  { method: 'GET', url: '/api/menus', response: z.array(c.menuDefinitionSchema) },
+  { method: 'GET', url: '/api/resources', access: 'resource', response: c.resourceTreeSchema },
+  {
+    method: 'GET',
+    url: '/api/resource-bindings',
+    access: 'resource',
+    response: c.resourceBindingsSchema,
+  },
+  {
+    method: 'POST',
+    url: '/api/resources',
+    access: 'resource',
+    body: c.createResourceSchema,
+    response: c.resourceSchema,
+    status: 201,
+  },
+  {
+    method: 'PATCH',
+    url: '/api/resources/:id',
+    access: 'resource',
+    params: path,
+    body: c.updateResourceSchema,
+    response: c.resourceSchema,
+  },
+  {
+    method: 'DELETE',
+    url: '/api/resources/:id',
+    access: 'resource',
+    params: path,
+    response: c.successSchema,
+  },
+  {
+    method: 'PUT',
+    url: '/api/accounts/:id/roles',
+    access: 'resource',
+    params: path,
+    body: c.updateAccountRolesSchema,
+    response: c.accountSchema,
+  },
+  {
+    method: 'PUT',
+    url: '/api/accounts/:id/status',
+    access: 'resource',
+    params: path,
+    body: c.updateAccountStatusSchema,
+    response: c.accountSchema,
+  },
   {
     method: 'GET',
     url: '/api/classes',
+    access: 'resource',
     query: c.listClassesQuerySchema,
     response: z.array(c.classroomSchema),
   },
   {
     method: 'POST',
     url: '/api/classes',
+    access: 'resource',
     body: c.classSchema,
     response: c.classroomSchema,
     status: 201,
   },
-  { method: 'GET', url: '/api/classes/:id', params: path, response: c.classroomSchema },
+  {
+    method: 'GET',
+    url: '/api/classes/:id',
+    access: 'resource',
+    params: path,
+    response: c.classroomSchema,
+  },
   {
     method: 'PATCH',
     url: '/api/classes/:id',
+    access: 'resource',
     params: path,
     body: c.classSchema,
     response: c.classroomSchema,
   },
-  { method: 'DELETE', url: '/api/classes/:id', params: path, response: c.successSchema },
+  {
+    method: 'DELETE',
+    url: '/api/classes/:id',
+    access: 'resource',
+    params: path,
+    response: c.successSchema,
+  },
   {
     method: 'GET',
     url: '/api/classes/:id/students',
+    access: 'resource',
     params: path,
     query: c.listStudentsQuerySchema,
     response: z.array(c.studentResponseSchema),
@@ -146,6 +237,7 @@ export const routeContracts: RouteContract[] = [
   {
     method: 'GET',
     url: '/api/classes/:id/students/page',
+    access: 'resource',
     params: path,
     query: c.listStudentsPageQuerySchema,
     response: c.studentsPageSchema,
@@ -153,6 +245,7 @@ export const routeContracts: RouteContract[] = [
   {
     method: 'POST',
     url: '/api/classes/:id/students',
+    access: 'resource',
     params: path,
     body: c.studentSchema,
     response: c.studentResponseSchema,
@@ -161,6 +254,7 @@ export const routeContracts: RouteContract[] = [
   {
     method: 'POST',
     url: '/api/classes/:id/students/import',
+    access: 'resource',
     params: path,
     body: c.importStudentsSchema,
     response: c.importStudentsResultSchema,
@@ -169,12 +263,14 @@ export const routeContracts: RouteContract[] = [
   {
     method: 'GET',
     url: '/api/classes/:id/students/:studentId',
+    access: 'resource',
     params: studentPath,
     response: c.studentResponseSchema,
   },
   {
     method: 'PATCH',
     url: '/api/classes/:id/students/:studentId',
+    access: 'resource',
     params: studentPath,
     body: c.studentSchema,
     response: c.studentResponseSchema,
@@ -182,30 +278,35 @@ export const routeContracts: RouteContract[] = [
   {
     method: 'DELETE',
     url: '/api/classes/:id/students/:studentId',
+    access: 'resource',
     params: studentPath,
     response: c.successSchema,
   },
   {
     method: 'GET',
     url: '/api/attendance/classes',
+    access: 'resource',
     query: c.listClassesQuerySchema,
     response: z.array(c.classroomSchema),
   },
   {
     method: 'GET',
     url: '/api/attendance',
+    access: 'resource',
     query: c.listAttendanceQuerySchema,
     response: z.array(c.attendanceRecordSchema),
   },
   {
     method: 'GET',
     url: '/api/attendance/page',
+    access: 'resource',
     query: c.listAttendancePageQuerySchema,
     response: c.attendancePageSchema,
   },
   {
     method: 'GET',
     url: '/api/attendance/:id/entries/page',
+    access: 'resource',
     params: path,
     query: c.listAttendanceEntriesQuerySchema,
     response: c.attendanceEntriesPageSchema,
@@ -213,14 +314,22 @@ export const routeContracts: RouteContract[] = [
   {
     method: 'POST',
     url: '/api/attendance',
+    access: 'resource',
     body: c.startAttendanceSchema,
     response: c.attendanceDetailSchema,
     status: 201,
   },
-  { method: 'GET', url: '/api/attendance/:id', params: path, response: c.attendanceDetailSchema },
+  {
+    method: 'GET',
+    url: '/api/attendance/:id',
+    access: 'resource',
+    params: path,
+    response: c.attendanceDetailSchema,
+  },
   {
     method: 'PATCH',
     url: '/api/attendance/:id/entries/:entryId',
+    access: 'resource',
     params: entryPath,
     body: c.updateAttendanceEntrySchema,
     response: c.attendanceDetailSchema,
@@ -228,6 +337,7 @@ export const routeContracts: RouteContract[] = [
   {
     method: 'POST',
     url: '/api/attendance/:id/complete',
+    access: 'resource',
     params: path,
     body: z.strictObject({}),
     response: c.attendanceDetailSchema,
@@ -235,12 +345,14 @@ export const routeContracts: RouteContract[] = [
   {
     method: 'GET',
     url: '/api/random-roll-call/classes',
+    access: 'resource',
     query: c.listClassesQuerySchema,
     response: z.array(c.classroomSchema),
   },
   {
     method: 'GET',
     url: '/api/random-roll-call/classes/:classId/students',
+    access: 'resource',
     params: z.object({ classId: c.entityIdSchema }),
     query: z.strictObject({}),
     response: z.array(c.randomRollCallStudentSchema),
@@ -248,6 +360,7 @@ export const routeContracts: RouteContract[] = [
   {
     method: 'GET',
     url: '/api/audit/events',
+    access: 'resource',
     query: c.listAuditEventsQuerySchema,
     response: c.auditEventsResultSchema,
   },
@@ -263,27 +376,34 @@ export function jsonSchema(schema: z.ZodType, input = false) {
 export function contractId(route: RouteContract) {
   return `${route.method.toLowerCase()}_${route.url.replace(/[^a-zA-Z0-9]+/g, '_')}`;
 }
+const authorizationRegistration = Symbol('authorized-route-registration');
+type RegistrationOptions = RouteShorthandOptions & {
+  prepare?: (request: FastifyRequest) => Promise<unknown>;
+};
 export function registerRoute(app: FastifyInstance, id: string, handler: RouteHandlerMethod): void;
 export function registerRoute(
   app: FastifyInstance,
   id: string,
-  options: RouteShorthandOptions,
+  options: RegistrationOptions,
   handler: RouteHandlerMethod,
 ): void;
 export function registerRoute(
   app: FastifyInstance,
   id: string,
-  options: RouteShorthandOptions | RouteHandlerMethod,
+  options: RegistrationOptions | RouteHandlerMethod,
   handler?: RouteHandlerMethod,
 ) {
   const contract = routeContracts.find((route) => contractId(route) === id);
   if (!contract) throw new Error(`UNKNOWN_ROUTE_CONTRACT:${id}`);
+  if (!contract.access) throw new Error(`ROUTE_ACCESS_REQUIRED:${id}`);
+  if (contract.access === 'resource' && !c.API_NAMES[c.endpointKey(contract.method, contract.url)])
+    throw new Error(`ROUTE_FUNCTION_NAME_REQUIRED:${id}`);
   const configuration = typeof options === 'function' ? {} : options;
   app.route({
     ...configuration,
     method: contract.method as HTTPMethods,
     url: contract.url,
-    config: { ...configuration.config, contractId: id },
+    config: { ...configuration.config, contractId: id, [authorizationRegistration]: true },
     schema: {
       response: {
         [contract.status ?? 200]: jsonSchema(contract.response),
@@ -291,7 +411,24 @@ export function registerRoute(
         '5xx': jsonSchema(c.apiErrorSchema),
       },
     },
-    handler: typeof options === 'function' ? options : handler!,
+    handler: async function (request, reply) {
+      const execute = typeof options === 'function' ? options : handler!;
+      if (configuration.prepare) {
+        if (contract.access === 'public') throw new Error('PUBLIC_ROUTE_PREPARATION_FORBIDDEN');
+        request.actor = await app.authorization.read(
+          requestToken(request),
+          contract.access === 'session' ? null : { method: contract.method, url: contract.url },
+        );
+        request.prepared = await configuration.prepare(request);
+      }
+      return authorizeRequest(
+        app,
+        request,
+        contract.access,
+        !['GET', 'HEAD'].includes(contract.method),
+        async () => execute.call(this, request, reply),
+      );
+    },
   });
 }
 export function registerResponseContracts(app: FastifyInstance) {
@@ -303,7 +440,11 @@ export function registerResponseContracts(app: FastifyInstance) {
       (item) => item.method === method && item.url === route.url,
     );
     const id = (route.config as { contractId?: string } | undefined)?.contractId;
-    if (!contract || id !== contractId(contract))
+    if (
+      !contract ||
+      id !== contractId(contract) ||
+      !(route.config as Record<symbol, unknown> | undefined)?.[authorizationRegistration]
+    )
       throw new Error(`ROUTE_CONTRACT_REQUIRED:${route.url}`);
     if (route.method !== 'HEAD') registered.add(id);
   });

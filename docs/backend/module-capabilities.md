@@ -23,9 +23,9 @@
 
 ## 使用示例
 
-**独立名册读取。** [随机点名模块](../../apps/api/src/modules/random-roll-call/module.ts)先以 `random-roll-call.use` 调用 `identity.read`，解析 classId 和空查询，再调用 `getOwnedRoster(undefined, user.id, classId)`。HTTP 响应只投影 `id/name/studentNumber`。它不要求 `classes.read`，也不返回备注和创建时间。
+**独立名册读取。** [随机点名模块](../../apps/api/src/modules/random-roll-call/module.ts)先通过模块注册的随机点名查询端点完成身份与资源鉴权，解析 classId 和空查询，再调用 `getOwnedRoster(undefined, user.id, classId)`。HTTP 响应只投影 `id/name/studentNumber`。它不要求班级管理页面授权，也不返回备注和创建时间。
 
-**写入快照。** [出勤服务](../../apps/api/src/modules/attendance/services/service.ts)由已通过 `attendance.manage` 的 `mutate` 回调调用；`start(context, ownerId, input)` 把同一个 context 传给 `getOwnedRoster`，随后将班名、学生姓名/学号保存为自身快照。
+**写入快照。** [出勤服务](../../apps/api/src/modules/attendance/services/service.ts)由已通过开始出勤端点资源鉴权的 `mutate` 回调调用；`start(context, ownerId, input)` 把同一个 context 传给 `getOwnedRoster`，随后将班名、学生姓名/学号保存为自身快照。
 
 **删除来源。** [班级服务](../../apps/api/src/modules/classes/services/service.ts)先查找自身资源，再调用 `effects.studentDeleted` 或 `effects.classDeleted`，最后删除本模块实体。bootstrap 用转发函数将班级声明的端口连接到点名能力，班级源码无需反向导入点名实现。
 

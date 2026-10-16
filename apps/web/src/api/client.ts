@@ -41,6 +41,8 @@ export async function request<T>(
   if (!response.ok) {
     if (response.status === 401 && generation === sessionGeneration && path !== '/auth/login')
       window.dispatchEvent(new Event('session-expired'));
+    if (response.status === 403 && generation === sessionGeneration && !path.startsWith('/auth/'))
+      window.dispatchEvent(new Event('access-changed'));
     const parsed = apiErrorSchema.safeParse(data);
     throw new RequestError(
       parsed.success ? parsed.data : { code: 'INVALID_RESPONSE' },

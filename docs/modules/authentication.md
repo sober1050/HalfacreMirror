@@ -4,7 +4,7 @@
 
 ## 职责与边界
 
-本模块建立和撤销服务器会话，确认账户状态，并把当前角色、菜单和权限提供给浏览器。凭据验证与 Cookie 由服务端负责，浏览器会话状态只用于展示和调用；业务资源的归属仍由各 API 校验。当前没有公开注册、OAuth 或 refresh token 接口。
+本模块建立和撤销服务器会话，确认账户状态，并把当前角色、资源树和按钮能力提供给浏览器。凭据验证与 Cookie 由服务端负责，浏览器会话状态只用于展示和调用；业务资源的归属仍由各 API 校验。当前没有公开注册、OAuth 或 refresh token 接口。
 
 ## 代码入口
 
@@ -28,18 +28,18 @@ Web 的 [LoginPage](../../apps/web/src/pages/login/LoginPage.tsx) 提交凭据�
 2. 密码不匹配、账户不存在或被停用，统一返回 `401 INVALID_CREDENTIALS`。
 3. 成功时生成 32 随机字节的十六进制 token；数据库 `sessions.token_hash` 仅保存其 SHA-256。删除已过期会话及当前浏览器提交的旧 token，再插入新会话。
 4. Cookie 名为 `hm_session`，`HttpOnly`、`SameSite=Strict`、`Path=/`，生产环境额外设置 `Secure`；有效期为 12 小时。服务器同时检查 `expires_at`，没有滑动续期或 refresh token 流程。
-5. 后续请求只接受 64 位小写十六进制 Cookie，摘要后查询未到期会话，并重新计算启用账户的角色/菜单/权限。权限不固化在 Cookie 中。
+5. 后续请求只接受 64 位小写十六进制 Cookie，摘要后查询未到期会话，并重新计算启用账户的角色、资源树和按钮能力。权限不固化在 Cookie 中。
 6. 退出只删除请求 token 对应的一条会话；改密和管理员重置密码删除该账户的全部会话。停用也删除全部会话，重新启用不会恢复旧登录。
 
 密码摘要格式是 `scrypt:<salt>:<hash>`，salt 为 16 随机字节，派生长度为 64 字节；校验使用 `timingSafeEqual`。不能将其改写成“前端加密后保存”或 JWT。
 
 ### Web 请求与会话状态
 
-[request](../../apps/web/src/api/client.ts) 使用同源凭据、JSON body 和写请求安全头，网络异常包装为 `RequestError`。非登录接口收到属于当前 `sessionGeneration` 的 `401` 时触发 `session-expired`；旧代请求的 `401` 不清除新登录。
+[request](../../apps/web/src/api/client.ts) 使用同源凭据、JSON body 和写请求安全头，网络异常包装为 `RequestError`。非登录接口收到属于当前 `sessionGeneration` 的 `401` 时触发 `session-expired`；旧代请求的 `401` 不清除新登录。当前代数的非 `/auth/` 请求返回 `403` 时触发权限快照刷新，不自动重试原请求；去重与旧身份通知隔离见[HTTP 与会话](../frontend/session-http.md)。
 
-`SessionProvider` 的 `revision` 防止旧 `/auth/me` 响应覆盖新登录、退出或后发刷新；首次挂载及窗口 focus 都触发刷新。`authenticate` 和 `clear` 同时推进客户端会话代数。这个代数只约束失效事件，`request<T>` 不会自动屏蔽所有旧的成功响应；业务页面仍需自己的取消、代数或卸载保护。
+`SessionProvider` 的 `revision` 防止旧 `/auth/me` 响应覆盖新登录、退出或后发刷新；首次挂载及窗口 focus 都触发刷新。`authenticate` 和 `clear` 同时推进客户端会话代数。这个代数只约束会话失效和权限变化事件，`request<T>` 不会自动屏蔽所有旧的成功响应；业务页面仍需自己的取消、代数或卸载保护。
 
-登录成功写入 SessionProvider，再由[ApplicationRoutes](../../apps/web/src/routes/index.tsx)从 `/login` 转到 `/`。改密成功和退出成功调用 `clear()`。`ApplicationRoutes` 在首次连接失败时展示重试页；已有会话刷新遇到非 401 错误时保留用户并显示连接提示。
+登录成功写入 SessionProvider，再由[ApplicationRoutes](../../apps/web/src/routes/index.tsx)从 `/login` 转到 `/`。改密成功调用 `clear()`；退出成功仅在发起操作的 AppShell 仍挂载时清会话，身份切换或卸载会取消退出请求并隔离旧回包，详见[应用壳](../frontend/app-shell.md)。`ApplicationRoutes` 在首次连接失败时展示重试页；已有会话刷新遇到非 401 错误时保留用户并显示连接提示。
 
 登录和改密提交前再次解析完整共享 schema，只有校验通过才发起请求；同步提交锁与卸载保护继续约束写入。字段错误保存机器信息并在渲染时翻译，切换界面语言保留输入和现有错误；服务端或网络错误由 `ErrorNotice` 显示。改密确认字段依赖新密码实时校验一致性，重新打开改密弹窗会清空输入和错误，密码内容始终不 trim。
 
@@ -49,12 +49,12 @@ Web 的 [LoginPage](../../apps/web/src/pages/login/LoginPage.tsx) 提交凭据�
 
 下面的写接口都经过公共来源检查，即使登录或退出不要求有效会话，也不能省略可信 `Origin` 和 `X-Requested-With`。
 
-| 方法与路径                       | 会话/权限                                        | 输入                               | 成功响应                        |
-| -------------------------------- | ------------------------------------------------ | ---------------------------------- | ------------------------------- |
-| `POST /api/auth/login`           | 无需已有会话；配置每分钟最多 10 次请求           | `{ username, password }`           | `200 SessionUser`，设置 Cookie  |
-| `GET /api/auth/me`               | 有效会话                                         | 无业务请求体                       | `200 SessionUser`               |
-| `POST /api/auth/logout`          | 不要求认证成功                                   | 无业务字段；处理请求携带的 token   | `200 { ok: true }`，清除 Cookie |
-| `POST /api/auth/change-password` | 有效会话，无额外权限码；配置每分钟最多 10 次请求 | `{ currentPassword, newPassword }` | `200 { ok: true }`，清除 Cookie |
+| 方法与路径                       | 会话/权限                                          | 输入                               | 成功响应                        |
+| -------------------------------- | -------------------------------------------------- | ---------------------------------- | ------------------------------- |
+| `POST /api/auth/login`           | 无需已有会话；配置每分钟最多 10 次请求             | `{ username, password }`           | `200 SessionUser`，设置 Cookie  |
+| `GET /api/auth/me`               | 有效会话                                           | 无业务请求体                       | `200 SessionUser`               |
+| `POST /api/auth/logout`          | 不要求认证成功                                     | 无业务字段；处理请求携带的 token   | `200 { ok: true }`，清除 Cookie |
+| `POST /api/auth/change-password` | 有效会话，无额外资源授权；配置每分钟最多 10 次请求 | `{ currentPassword, newPassword }` | `200 { ok: true }`，清除 Cookie |
 
 [共享 schema](../../packages/contracts/src/index.ts) 的具体规则：
 

@@ -77,6 +77,20 @@
 
 .ant-tag {
   margin-inline-end: 0;
+  background: var(--glass-control);
+  border-color: var(--glass-border);
+}
+
+/* Inline feedback shares its parent glass layer; only icons carry the status color. */
+.ant-alert.ant-alert-outlined,
+.ant-alert.ant-alert-filled {
+  background: var(--glass-control);
+  border-color: var(--glass-border);
+}
+
+.ant-alert .ant-alert-title,
+.ant-alert .ant-alert-description {
+  overflow-wrap: anywhere;
 }
 
 /* The container owns its shadow; a filter here would isolate its backdrop blur. */
@@ -90,7 +104,7 @@
 .ant-popover .ant-popover-container,
 .ant-table-filter-dropdown,
 .ant-modal .ant-modal-container,
-.ant-message .ant-message-notice-content,
+.ant-message .ant-message-notice,
 .ant-notification .ant-notification-notice {
   background: var(--glass-elevated);
   border: 1px solid var(--glass-border);
@@ -183,12 +197,14 @@
   padding-top: var(--space-md);
 }
 
-.ant-modal-mask {
+.ant-modal-mask,
+.app-drawer-root .ant-drawer-mask {
   backdrop-filter: blur(4px);
   -webkit-backdrop-filter: blur(4px);
 }
 
-.app-modal-root .ant-modal-mask {
+.app-modal-root .ant-modal-mask,
+.app-drawer-root .ant-drawer-mask {
   background: var(--glass-mask);
 }
 
@@ -202,8 +218,6 @@
   gap: 5px;
   margin-left: auto;
   font-size: var(--font-size-small);
-  background: #e8f7ef;
-  border-color: #c6e7d9;
   color: #087151;
 }
 
@@ -247,12 +261,10 @@
   background: transparent;
 }
 
-/* Fixed cells need a denser surface so scrolled text never shows through. */
+/* Opaque sticky cells prevent text bleed without per-cell blur layers that corrupt scrolling. */
 .table-scroll .ant-table-thead > tr > th.ant-table-cell-fix,
 .table-scroll .ant-table-tbody > tr > .ant-table-cell.ant-table-cell-fix {
   background: var(--glass-fixed);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
 }
 
 .table-scroll .ant-table-thead > tr > th.ant-table-column-sort,
@@ -271,6 +283,16 @@
   background: var(--glass-selected);
 }
 
+/* State tints sit on the opaque fixed surface, including while other columns scroll below. */
+.table-scroll .ant-table-tbody > tr > .ant-table-cell-fix.ant-table-cell-row-hover {
+  background: linear-gradient(var(--glass-hover), var(--glass-hover)), var(--glass-fixed);
+}
+
+.table-scroll .ant-table-thead > tr > th.ant-table-cell-fix.ant-table-column-sort,
+.table-scroll .ant-table-tbody > tr.ant-table-row-selected > .ant-table-cell-fix {
+  background: linear-gradient(var(--glass-selected), var(--glass-selected)), var(--glass-fixed);
+}
+
 .status-tag.ant-tag {
   display: inline-flex;
   align-items: center;
@@ -278,8 +300,6 @@
 }
 .status-tag.is-danger.ant-tag {
   color: var(--danger);
-  border-color: rgba(197, 54, 67, 0.18);
-  background: rgba(255, 240, 241, 0.72);
 }
 
 .builtin-tag.ant-tag {
@@ -338,6 +358,19 @@
 }
 
 @media (max-width: 720px) {
+  .ant-alert-with-description:has(.ant-alert-actions) {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    column-gap: var(--space-md);
+  }
+  .ant-alert-with-description:has(.ant-alert-actions) .ant-alert-icon {
+    margin-inline-end: 0;
+  }
+  .ant-alert-with-description .ant-alert-actions {
+    grid-column: 2;
+    margin-inline-start: 0;
+    margin-top: var(--space-sm);
+  }
   body {
     background: radial-gradient(ellipse at 100% 0, #dceaff, transparent 48%), #f7fafd;
   }
@@ -396,16 +429,22 @@
   display: none;
 }
 
-.navigation-drawer.ant-drawer-section {
+.navigation-drawer.ant-drawer-section,
+.app-drawer.ant-drawer-section {
   background: var(--glass-elevated);
-  border-right: 1px solid var(--glass-border);
-  box-shadow: var(--shadow-glass);
+  border: 0;
+  box-shadow: none;
   backdrop-filter: var(--glass-blur);
   -webkit-backdrop-filter: var(--glass-blur);
 }
 
-.navigation-drawer .ant-drawer-header {
-  border-bottom: 1px solid var(--border);
+.app-drawer-root.ant-drawer .ant-drawer-content-wrapper {
+  box-shadow: var(--shadow-glass);
+}
+
+.app-drawer-root .ant-drawer-header {
+  border-bottom: 0;
+  background: transparent;
 }
 
 .navigation-drawer .ant-drawer-title {
@@ -510,10 +549,8 @@
     --glass-blur: none;
   }
   .ant-modal-mask,
-  .ant-drawer-mask,
-  .stone-front,
-  .table-scroll .ant-table-thead > tr > th.ant-table-cell-fix,
-  .table-scroll .ant-table-tbody > tr > .ant-table-cell.ant-table-cell-fix {
+  .app-drawer-root .ant-drawer-mask,
+  .stone-front {
     backdrop-filter: none;
     -webkit-backdrop-filter: none;
   }

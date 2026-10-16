@@ -7,7 +7,9 @@ test('request enforces machine errors, valid JSON and session-generation isolati
   const originalWindow = Object.getOwnPropertyDescriptor(globalThis, 'window');
   const events = new EventTarget();
   let expired = 0;
+  let accessChanges = 0;
   events.addEventListener('session-expired', () => expired++);
+  events.addEventListener('access-changed', () => accessChanges++);
   Object.defineProperty(globalThis, 'window', { configurable: true, value: events });
   try {
     let resolve!: (value: Response) => void;
@@ -29,6 +31,21 @@ test('request enforces machine errors, valid JSON and session-generation isolati
     assert.equal(expired, 1);
     await assert.rejects(request('/auth/login'), RequestError);
     assert.equal(expired, 1);
+    globalThis.fetch = async () => Response.json({ code: 'FORBIDDEN' }, { status: 403 });
+    await assert.rejects(request('/roles'), RequestError);
+    assert.equal(accessChanges, 1);
+    assert.equal(expired, 1);
+    await assert.rejects(request('/auth/me'), RequestError);
+    assert.equal(accessChanges, 1);
+    globalThis.fetch = () =>
+      new Promise<Response>((next) => {
+        resolve = next;
+      });
+    const oldForbidden = request('/resources');
+    advanceSessionGeneration();
+    resolve(Response.json({ code: 'FORBIDDEN' }, { status: 403 }));
+    await assert.rejects(oldForbidden, RequestError);
+    assert.equal(accessChanges, 1);
     globalThis.fetch = async () =>
       Response.json(
         { code: 'VALIDATION_FAILED', issues: [{ path: null }], traceId: 'malformed' },

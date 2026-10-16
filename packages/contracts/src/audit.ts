@@ -16,7 +16,10 @@ export const auditActions = [
   'role.created',
   'role.updated',
   'role.deleted',
-  'role.menus_changed',
+  'role.resources_changed',
+  'resource.created',
+  'resource.updated',
+  'resource.deleted',
 ] as const;
 export type AuditAction = (typeof auditActions)[number];
 export const auditSortFields = ['occurredAt', 'actor', 'action', 'target'] as const;
@@ -40,7 +43,7 @@ export const auditEventSchema = z.object({
   actorId: entityIdSchema,
   actorName: z.string(),
   action: z.enum(auditActions),
-  targetType: z.enum(['account', 'role']),
+  targetType: z.enum(['account', 'role', 'resource']),
   targetId: entityIdSchema,
   occurredAt: utcInstantSchema,
   traceId: z.string(),

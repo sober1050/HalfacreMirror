@@ -1,3 +1,4 @@
+import { Access } from '../../components/Access';
 import { useSession } from '../../stores/session';
 import { useFormatters } from '../../hooks/useFormatters';
 import { attendanceApi, attendancePagePath, attendanceClassesPath } from '../../api/attendance';
@@ -313,15 +314,17 @@ export function AttendancePage() {
                 {selected && <p>{t('common:studentsCount', { count: selected.studentCount })}</p>}
               </div>
               {selected && (
-                <Button
-                  type="primary"
-                  loading={starting}
-                  disabled={selected.studentCount === 0 || classes.loading}
-                  onClick={() => void start()}
-                >
-                  <Play size={15} />
-                  {t('attendance:startAttendance')}
-                </Button>
+                <Access action="attendance.start">
+                  <Button
+                    icon={<Play size={15} />}
+                    type="primary"
+                    loading={starting}
+                    disabled={selected.studentCount === 0 || classes.loading}
+                    onClick={() => void start()}
+                  >
+                    {t('attendance:startAttendance')}
+                  </Button>
+                </Access>
               )}
               {selected?.studentCount === 0 && (
                 <p className="attendance-empty-roster">

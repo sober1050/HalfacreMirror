@@ -1,9 +1,9 @@
 import { eq } from 'drizzle-orm';
-import { grantableMenuIds as menuIds, passwordSchema, usernameSchema } from '@halfacre/contracts';
+import { DEFAULT_RESOURCE_TEMPLATES, passwordSchema, usernameSchema } from '@halfacre/contracts';
 import type { Runtime } from '../../../platform/database/runtime.js';
-import { accounts, accountRoles, roles, roleMenus } from '../models/schema.js';
+import { accounts, accountRoles, roles, resources, roleResources } from '../models/schema.js';
 import { hashPassword } from '../../../platform/security/password.js';
-import { lockSecurity } from './repository.js';
+import { lockSecurity, listResources } from './repository.js';
 
 export async function seedIdentity(
   runtime: Runtime,
@@ -37,28 +37,40 @@ export async function seedIdentity(
     const [admin] = await tx.select().from(roles).where(eq(roles.code, 'admin'));
     const [teacher] = await tx.select().from(roles).where(eq(roles.code, 'teacher'));
     if (!admin?.builtIn || !teacher?.builtIn) throw new Error('内建角色状态不正确，请检查数据库。');
-    await tx
-      .insert(roleMenus)
-      .values(
-        await Promise.all(
-          menuIds.map(async (menuId) => ({
-            id: await runtime.ids.next(),
-            roleId: admin.id,
-            menuId,
-          })),
-        ),
-      )
-      .onConflictDoNothing();
-    await tx
-      .insert(roleMenus)
-      .values({ id: await runtime.ids.next(), roleId: teacher.id, menuId: 'workspace' })
-      .onConflictDoNothing();
-    if (createdRoles.some((role) => role.code === 'teacher'))
-      await tx.insert(roleMenus).values([
-        { id: await runtime.ids.next(), roleId: teacher.id, menuId: 'classes' },
-        { id: await runtime.ids.next(), roleId: teacher.id, menuId: 'attendance' },
-        { id: await runtime.ids.next(), roleId: teacher.id, menuId: 'random-roll-call' },
-      ]);
+    // Only a fresh identity catalog receives built-in definitions. Reruns never restore deleted resources or grants.
+    if (createdRoles.length === 2 && !(await listResources(tx)).length) {
+      const ids = new Map<string, string>();
+      for (const resource of DEFAULT_RESOURCE_TEMPLATES)
+        ids.set(resource.code, await runtime.ids.next());
+      await tx.insert(resources).values(
+        DEFAULT_RESOURCE_TEMPLATES.map(({ parentCode, ...resource }) => ({
+          ...resource,
+          id: ids.get(resource.code)!,
+          parentId: parentCode ? ids.get(parentCode)! : null,
+        })),
+      );
+    }
+    if (createdRoles.some((role) => role.code === 'teacher')) {
+      const catalog = await listResources(tx);
+      const allowed = new Set(
+        catalog
+          .filter((resource) => resource.code === 'group.workspace')
+          .map((resource) => resource.id),
+      );
+      for (const id of allowed)
+        for (const resource of catalog)
+          if (resource.parentId === id && resource.type !== 'api') allowed.add(resource.id);
+      if (allowed.size)
+        await tx.insert(roleResources).values(
+          await Promise.all(
+            [...allowed].map(async (resourceId) => ({
+              id: await runtime.ids.next(),
+              roleId: teacher.id,
+              resourceId,
+            })),
+          ),
+        );
+    }
     const [existing] = await tx
       .select()
       .from(accounts)

@@ -1,3 +1,5 @@
+import { useAccess } from '../../../hooks/useAccess';
+import { Access } from '../../../components/Access';
 import { useSession } from '../../../stores/session';
 import { useFormatters } from '../../../hooks/useFormatters';
 import { attendanceApi, attendanceEntriesPagePath } from '../../../api/attendance';
@@ -67,6 +69,7 @@ export function AttendanceSession({
   onBack: () => void;
 }) {
   useTranslation();
+  const { can } = useAccess();
   const { dateTime: attendanceTime } = useFormatters();
   const { user } = useSession();
   const statusLabels: Record<AttendanceStatus, string> = {
@@ -153,6 +156,7 @@ export function AttendanceSession({
   }
 
   async function saveEntry(entryId: string, change: EntryChange, advance: boolean) {
+    if (!can('attendance.update')) return;
     if (!acquire()) return;
     try {
       const next = await attendanceApi.updateEntry(recordId, entryId, change);
@@ -178,6 +182,7 @@ export function AttendanceSession({
   }
 
   async function complete() {
+    if (!can('attendance.complete')) return;
     if (!record || record.pendingCount > 0 || !acquire()) return;
     try {
       const next = await attendanceApi.complete(recordId);
@@ -196,7 +201,15 @@ export function AttendanceSession({
 
   // Renew the listener with its current entry; the synchronous lock guards rapid presses.
   useEffect(() => {
-    if (!record || record.completedAt || !current || editing || loading) return;
+    if (
+      !can('attendance.update') ||
+      !record ||
+      record.completedAt ||
+      !current ||
+      editing ||
+      loading
+    )
+      return;
     const onKey = (event: KeyboardEvent) => {
       if (pendingRef.current || ignoresAttendanceShortcut(event)) return;
       const key = event.key.toLowerCase();
@@ -337,25 +350,29 @@ export function AttendanceSession({
                     </p>
                   </div>
                   <div className="attendance-mark-actions">
-                    <Button
-                      type="primary"
-                      disabled={pending}
-                      onClick={() => void saveEntry(current.id, { status: 'present' }, true)}
-                      aria-label={t('attendance:presentY')}
-                    >
-                      <Check size={20} />
-                      {t('attendance:present')}
-                      <kbd>Y</kbd>
-                    </Button>
-                    <Button
-                      disabled={pending}
-                      onClick={() => void saveEntry(current.id, { status: 'absent' }, true)}
-                      aria-label={t('attendance:absentN')}
-                    >
-                      <X size={20} />
-                      {t('attendance:absent')}
-                      <kbd>N</kbd>
-                    </Button>
+                    <Access action="attendance.update" preserveIcon>
+                      <Button
+                        icon={<Check size={20} />}
+                        type="primary"
+                        disabled={pending}
+                        onClick={() => void saveEntry(current.id, { status: 'present' }, true)}
+                        aria-label={t('attendance:presentY')}
+                      >
+                        {t('attendance:present')}
+                        <kbd>Y</kbd>
+                      </Button>
+                    </Access>
+                    <Access action="attendance.update" preserveIcon>
+                      <Button
+                        icon={<X size={20} />}
+                        disabled={pending}
+                        onClick={() => void saveEntry(current.id, { status: 'absent' }, true)}
+                        aria-label={t('attendance:absentN')}
+                      >
+                        {t('attendance:absent')}
+                        <kbd>N</kbd>
+                      </Button>
+                    </Access>
                   </div>
                   {pending && (
                     <p className="attendance-saving" role="status">
@@ -370,12 +387,14 @@ export function AttendanceSession({
                 </div>
               )}
               <div className="attendance-complete">
-                <Button
-                  disabled={pending || record.pendingCount > 0}
-                  onClick={() => void complete()}
-                >
-                  {t('attendance:completeAttendance')}
-                </Button>
+                <Access action="attendance.complete">
+                  <Button
+                    disabled={pending || record.pendingCount > 0}
+                    onClick={() => void complete()}
+                  >
+                    {t('attendance:completeAttendance')}
+                  </Button>
+                </Access>
               </div>
             </section>
           )}
@@ -475,44 +494,49 @@ export function AttendanceSession({
                   render: (_, entry) => (
                     <div className="row-actions">
                       {entry.status === 'pending' ? (
-                        <Button
-                          type="text"
-                          size="small"
-                          disabled={pending}
-                          aria-label={t('attendance:recordAttendanceFor', { v0: entry.name })}
-                          onClick={() => {
-                            setCurrentId(entry.id);
-                            setFailure(null);
-                            cardRef.current?.focus();
-                            cardRef.current?.scrollIntoView({ block: 'nearest' });
-                          }}
-                        >
-                          {t('attendance:recordAttendance')}
-                        </Button>
+                        <Access action="attendance.update">
+                          {' '}
+                          <Button
+                            type="text"
+                            size="small"
+                            disabled={pending}
+                            aria-label={t('attendance:recordAttendanceFor', { v0: entry.name })}
+                            onClick={() => {
+                              setCurrentId(entry.id);
+                              setFailure(null);
+                              cardRef.current?.focus();
+                              cardRef.current?.scrollIntoView({ block: 'nearest' });
+                            }}
+                          >
+                            {t('attendance:recordAttendance')}
+                          </Button>
+                        </Access>
                       ) : (
-                        <Button
-                          type="text"
-                          size="small"
-                          disabled={pending}
-                          aria-label={
-                            entry.status === 'absent'
-                              ? t('attendance:absenceReasonFor', {
-                                  v0: entry.absenceReason
-                                    ? t('attendance:edit')
-                                    : t('attendance:add'),
-                                  v1: entry.name,
-                                })
-                              : t('attendance:editAttendanceFor', { v0: entry.name })
-                          }
-                          onClick={() => edit(entry)}
-                        >
-                          <Pencil size={14} />
-                          {entry.status === 'absent'
-                            ? entry.absenceReason
-                              ? t('attendance:editRecord')
-                              : t('attendance:addReason')
-                            : t('attendance:correctRecord')}
-                        </Button>
+                        <Access action="attendance.update">
+                          <Button
+                            icon={<Pencil size={14} />}
+                            type="text"
+                            size="small"
+                            disabled={pending}
+                            aria-label={
+                              entry.status === 'absent'
+                                ? t('attendance:absenceReasonFor', {
+                                    v0: entry.absenceReason
+                                      ? t('attendance:edit')
+                                      : t('attendance:add'),
+                                    v1: entry.name,
+                                  })
+                                : t('attendance:editAttendanceFor', { v0: entry.name })
+                            }
+                            onClick={() => edit(entry)}
+                          >
+                            {entry.status === 'absent'
+                              ? entry.absenceReason
+                                ? t('attendance:editRecord')
+                                : t('attendance:addReason')
+                              : t('attendance:correctRecord')}
+                          </Button>
+                        </Access>
                       )}
                     </div>
                   ),
@@ -524,7 +548,7 @@ export function AttendanceSession({
       )}
       <AppModal
         title={t('attendance:editAttendanceRecord')}
-        open={editing !== null}
+        open={editing !== null && can('attendance.update')}
         onClose={closeEditor}
         busy={pending}
         description={

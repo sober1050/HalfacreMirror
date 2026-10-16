@@ -21,6 +21,10 @@
 
 使用 `LoadingPage` 表示整个应用尚未准备好；列表局部加载使用 `DataTable.loading`，避免替换掉可继续操作的全页内容。使用 `EmptyState` 表示真正的空结果，以“暂无班级”“无匹配结果”等短语区分未创建与查询无匹配；不附操作教程或权限解释。错误提示不能被空状态掩盖。
 
+页内提示直接使用 Ant `Alert`，错误使用 `ErrorNotice`；两者通过[公共样式](../../apps/web/src/styles/antd-overrides.css)共享 `--glass-control` 半透明中性底与 `--glass-border` 低对比边线，不再按类型铺整块实色背景。保留状态图标颜色、错误内容、`role="alert"` 及补齐/重试操作；长标题和描述允许换行，720px 及以下的带描述提示将操作放在正文下方，避免英文按钮挤窄内容。它们嵌套在面板或弹层中，不额外叠加模糊和阴影。普通状态标签和出勤统计也沿用玻璃底，语义色用于图标、文字或数字。
+
+顶部成功/失败消息继续通过 `App.useApp().message` 发出。Ant 6 的实际表面节点是 `.ant-message-notice`，公共样式在这一层使用 `--glass-elevated`、`--glass-blur` 和单层柔和阴影。反馈表面与其他控件一起遵守减少透明度、高对比及无模糊支持的降级变量，不能在业务页面写死状态背景。
+
 ## 使用示例
 
 实际接入见[ClassesPage](../../apps/web/src/pages/classes/ClassesPage.tsx)：useRemoteList 提供 items/loading/error，error 非空时传给 ErrorNotice，retry 调用 reload；没有错误且读取完成的空数组才显示 EmptyState。组件参数表给出完整输入，查询与清错仍由页面负责。此处引用可构建消费者，不另提供独立执行示例。
@@ -37,6 +41,7 @@
 - [ApplicationRoutes](../../apps/web/src/routes/index.tsx)仅在初次会话加载使用 `LoadingPage`。
 - [`DataTable/index.tsx`](../../apps/web/src/components/DataTable/index.tsx)、[`AppShell.tsx`](../../apps/web/src/layouts/AppLayout/AppShell.tsx) 和 [`LoginPage.tsx`](../../apps/web/src/pages/login/LoginPage.tsx) 呈现 `ErrorNotice`。
 - [`ClassesPage.tsx`](../../apps/web/src/pages/classes/ClassesPage.tsx)、[`ClassStudents.tsx`](../../apps/web/src/pages/classes/components/ClassStudents.tsx) 与 [`AttendanceSession.tsx`](../../apps/web/src/pages/attendance/components/AttendanceSession.tsx) 组合空结果、请求失败与重试。
+- [`RoleResourcesDrawer.tsx`](../../apps/web/src/pages/roles/RoleResourcesDrawer.tsx) 的失效资源、缺少上级与功能配置缺项使用 warning Alert；[`StudentImportModal.tsx`](../../apps/web/src/pages/classes/components/StudentImportModal.tsx) 的预览校验列表使用 error Alert，保留行号、前十条错误和额外错误数量。
 
 ## 验证方式
 
@@ -52,3 +57,4 @@
 2. 检查有/无重试按钮、长错误文案和窄屏换行。
 3. 保留 `alert` / `status` 等可访问语义；生命周期修改同步核对[会话与 HTTP](session-http.md)。
 4. 让调用者继续负责清错、重试、取消与写入锁，不把业务请求移入反馈组件。
+5. 桌面与窄屏检查授权警告、列表/表单错误、导入多行错误和成功/失败消息；检查背景与边线的实际计算值、三语换行及透明度/对比度降级。Ant 升级时重新确认消息的实际表面节点，不能仅凭 CSS 选择器存在认定已适配。

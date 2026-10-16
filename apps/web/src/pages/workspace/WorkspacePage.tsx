@@ -5,18 +5,16 @@ import { useTranslation } from 'react-i18next';
 import { ArrowRight, CircleCheck, Compass, UserRound } from 'lucide-react';
 import { Avatar, Card, Tag } from 'antd';
 import { Link } from 'react-router-dom';
-import { MENU_DEFINITIONS } from '@halfacre/contracts';
-import { menuIcons } from '../../components/index';
+import { pageResources } from '../../common/access';
+import { resourceName } from '../../common/resource-name';
+import { ResourceIcon } from '../../components/ResourceIcon';
 import { useSession } from '../../stores/session';
 
 export function WorkspacePage() {
   useTranslation();
   const { user } = useSession();
   if (!user) return null;
-  const entries = MENU_DEFINITIONS.filter(
-    (menu) =>
-      menu.id !== 'workspace' && (menu.adminOnly ? user.isAdmin : user.menuIds.includes(menu.id)),
-  );
+  const entries = pageResources(user.resources).filter((menu) => menu.pageKey !== 'workspace');
   return (
     <div className="workspace-page">
       <div className="section-heading">
@@ -30,13 +28,15 @@ export function WorkspacePage() {
       {entries.length ? (
         <div className="shortcut-grid">
           {entries.map((menu, index) => (
-            <Link className="shortcut-card-link" data-menu={menu.id} to={menu.path} key={menu.id}>
+            <Link className="shortcut-card-link" data-menu={menu.id} to={menu.path!} key={menu.id}>
               <Card className="surface shortcut-card" hoverable>
                 <div className="shortcut-top">
-                  <span className="shortcut-icon">{menuIcons[menu.id]}</span>
+                  <span className="shortcut-icon">
+                    <ResourceIcon resource={menu} size={22} />
+                  </span>
                   <span className="shortcut-index">{String(index + 1).padStart(2, '0')}</span>
                 </div>
-                <h3>{t(menu.label)}</h3>
+                <h3>{resourceName(menu)}</h3>
                 <span className="shortcut-link">
                   {t('workspace:openFeature')}
                   <ArrowRight size={15} aria-hidden="true" />
@@ -81,9 +81,7 @@ export function WorkspacePage() {
           </div>
           <div className="profile-row">
             <span>{t('workspace:availableMenus')}</span>
-            <strong>
-              {t('workspace:items', { v0: new Set(['workspace', ...user.menuIds]).size })}
-            </strong>
+            <strong>{t('workspace:items', { v0: pageResources(user.resources).length })}</strong>
           </div>
         </Card>
       </div>

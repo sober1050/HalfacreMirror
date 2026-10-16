@@ -1,8 +1,9 @@
 import { entityId } from '../../../platform/database/columns.js';
 import { sql } from 'drizzle-orm';
-import type { MenuId } from '@halfacre/contracts';
+import type { ResourceType, PageKey, ActionKey, HttpMethod, IconKey } from '@halfacre/contracts';
 import {
   pgTable,
+  integer,
   varchar,
   text,
   timestamp,
@@ -49,19 +50,47 @@ export const accountRoles = pgTable(
     index('account_roles_role_idx').on(table.roleId),
   ],
 );
-export const roleMenus = pgTable(
-  'role_menus',
+export const resources = pgTable(
+  'resources',
+  {
+    id: entityId('id').primaryKey(),
+    code: varchar('code', { length: 100 }).notNull().unique(),
+    name: varchar('name', { length: 100 }).notNull(),
+    iconKey: varchar('icon_key', { length: 40 }).$type<IconKey>(),
+    type: varchar('type', { length: 10 }).$type<ResourceType>().notNull(),
+    parentId: entityId('parent_id'),
+    sortOrder: integer('sort_order').notNull().default(0),
+    pageKey: varchar('page_key', { length: 40 }).$type<PageKey>(),
+    path: varchar('path', { length: 240 }),
+    actionKey: varchar('action_key', { length: 100 }).$type<ActionKey>(),
+    method: varchar('method', { length: 10 }).$type<HttpMethod>(),
+    url: varchar('url', { length: 240 }),
+  },
+  (table) => [
+    index('resources_parent_idx').on(table.parentId),
+    uniqueIndex('resources_page_key_idx')
+      .on(table.pageKey)
+      .where(sql`${table.pageKey} IS NOT NULL`),
+    uniqueIndex('resources_path_idx')
+      .on(table.path)
+      .where(sql`${table.path} IS NOT NULL`),
+    uniqueIndex('resources_action_key_idx')
+      .on(table.actionKey)
+      .where(sql`${table.actionKey} IS NOT NULL`),
+    check('resources_type_check', sql`${table.type} IN ('group','menu','button','api')`),
+    check('resources_api_icon_check', sql`${table.type} <> 'api' OR ${table.iconKey} IS NULL`),
+  ],
+);
+export const roleResources = pgTable(
+  'role_resources',
   {
     id: entityId('id').primaryKey(),
     roleId: entityId('role_id').notNull(),
-    menuId: varchar('menu_id', { length: 40 }).$type<MenuId>().notNull(),
+    resourceId: entityId('resource_id').notNull(),
   },
   (table) => [
-    uniqueIndex('role_menus_pair_idx').on(table.roleId, table.menuId),
-    check(
-      'role_menus_menu_id_check',
-      sql`${table.menuId} IN ('workspace', 'classes', 'attendance', 'random-roll-call', 'accounts', 'roles', 'authorization')`,
-    ),
+    uniqueIndex('role_resources_pair_idx').on(table.roleId, table.resourceId),
+    index('role_resources_resource_idx').on(table.resourceId),
   ],
 );
 export const sessions = pgTable(

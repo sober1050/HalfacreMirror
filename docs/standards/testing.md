@@ -41,6 +41,8 @@ pnpm test:browser:isolated
 
 运行器创建随机端口、专用管理员、全新数据库、API和Vite，等待 `/api/health/ready` 后执行测试；每个文件重启自有API进程，既避免不同文件共享登录限流窗口，也覆盖发号器重启。
 
+Vite 使用独立的 `node_modules/.cache/vite-browser-isolated` 优化缓存，与日常开发隔离；启动时预构建按需加载的 xlsx，避免首次导出触发依赖发现刷新并中断下载。
+
 [Playwright配置](../../playwright.config.ts)采用单worker、中文默认语言、上海时区及减少动效，失败保留截图和trace。英文、日文关键场景由测试显式切换；不机械复制所有业务用例。配置及所有测试都进入[测试类型检查](../../tsconfig.tests.json)。
 
 直接运行Playwright默认输出到 `test-results/browser`；隔离运行器为每个测试文件分配独立输出目录。浏览器运行不得清理整个 `test-results`，以保留 `test-results/release` 中独立发布演练的证据。

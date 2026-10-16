@@ -10,7 +10,7 @@
 
 班级持有 `owner_id`，取自服务端认证结果 `user.id`；学生没有独立 owner 字段，只经由 `class_id` 继承归属。管理员也不能读取或修改其他账户的班级、学生。写请求不能通过 payload 选择 owner、创建时间或学生所属班级。
 
-菜单 `classes` 的路径是 `/classes`，授予 `classes.read` 和 `classes.manage`。班级选择器与完整名册接口返回数组；学生表格使用独立的服务端分页查询接口。
+`classes` 页面菜单初始路径为 `/classes`，可在资源管理中调整。页面与操作按钮分别明确授权，其直属 API 随父节点派生。班级选择器与完整名册接口返回数组；学生表格使用独立的服务端分页查询接口。
 
 ## 代码入口
 
@@ -45,13 +45,13 @@
 
 ### 班级管理
 
-| 方法与路径                | 权限             | 输入                     | 成功响应           |
-| ------------------------- | ---------------- | ------------------------ | ------------------ |
-| `GET /api/classes`        | `classes.read`   | 可选 query `search`      | `200 Classroom[]`  |
-| `GET /api/classes/:id`    | `classes.read`   | 班级雪花 ID              | `200 Classroom`    |
-| `POST /api/classes`       | `classes.manage` | `{ name }`               | `201 Classroom`    |
-| `PATCH /api/classes/:id`  | `classes.manage` | `{ name }`               | `200 Classroom`    |
-| `DELETE /api/classes/:id` | `classes.manage` | 班级雪花 ID，无业务 body | `200 { ok: true }` |
+| 方法与路径                | 权限          | 输入                     | 成功响应           |
+| ------------------------- | ------------- | ------------------------ | ------------------ |
+| `GET /api/classes`        | 对应 API 资源 | 可选 query `search`      | `200 Classroom[]`  |
+| `GET /api/classes/:id`    | 对应 API 资源 | 班级雪花 ID              | `200 Classroom`    |
+| `POST /api/classes`       | 对应 API 资源 | `{ name }`               | `201 Classroom`    |
+| `PATCH /api/classes/:id`  | 对应 API 资源 | `{ name }`               | `200 Classroom`    |
+| `DELETE /api/classes/:id` | 对应 API 资源 | 班级雪花 ID，无业务 body | `200 { ok: true }` |
 
 `Classroom` 为 `{ id, name, studentCount, createdAt }`。`studentCount` 由当前名册聚合，`createdAt` 为 ISO 字符串。名称先 trim，长度 1–60，拒绝 NUL。班名不要求唯一。
 
@@ -61,15 +61,15 @@
 
 ### 学生名册
 
-| 方法与路径                                    | 权限             | 输入                                                   | 成功响应                                          |
-| --------------------------------------------- | ---------------- | ------------------------------------------------------ | ------------------------------------------------- |
-| `GET /api/classes/:id/students`               | `classes.read`   | 班级雪花 ID；可选 query `search`                       | `200 Student[]`                                   |
-| `GET /api/classes/:id/students/page`          | `classes.read`   | 班级雪花 ID；可选 `search`、`sort`、`page`、`pageSize` | `200 { items: Student[], total, page, pageSize }` |
-| `GET /api/classes/:id/students/:studentId`    | `classes.read`   | 两个雪花 ID                                            | `200 Student`                                     |
-| `POST /api/classes/:id/students`              | `classes.manage` | `{ name, studentNumber?, notes? }`                     | `201 Student`                                     |
-| `PATCH /api/classes/:id/students/:studentId`  | `classes.manage` | `{ name, studentNumber?, notes? }`                     | `200 Student`                                     |
-| `DELETE /api/classes/:id/students/:studentId` | `classes.manage` | 两个雪花 ID，无业务 body                               | `200 { ok: true }`                                |
-| `POST /api/classes/:id/students/import`       | `classes.manage` | `{ students: StudentInput[] }`，1–1000 条              | `201 { importedCount }`                           |
+| 方法与路径                                    | 权限          | 输入                                                   | 成功响应                                          |
+| --------------------------------------------- | ------------- | ------------------------------------------------------ | ------------------------------------------------- |
+| `GET /api/classes/:id/students`               | 对应 API 资源 | 班级雪花 ID；可选 query `search`                       | `200 Student[]`                                   |
+| `GET /api/classes/:id/students/page`          | 对应 API 资源 | 班级雪花 ID；可选 `search`、`sort`、`page`、`pageSize` | `200 { items: Student[], total, page, pageSize }` |
+| `GET /api/classes/:id/students/:studentId`    | 对应 API 资源 | 两个雪花 ID                                            | `200 Student`                                     |
+| `POST /api/classes/:id/students`              | 对应 API 资源 | `{ name, studentNumber?, notes? }`                     | `201 Student`                                     |
+| `PATCH /api/classes/:id/students/:studentId`  | 对应 API 资源 | `{ name, studentNumber?, notes? }`                     | `200 Student`                                     |
+| `DELETE /api/classes/:id/students/:studentId` | 对应 API 资源 | 两个雪花 ID，无业务 body                               | `200 { ok: true }`                                |
+| `POST /api/classes/:id/students/import`       | 对应 API 资源 | `{ students: StudentInput[] }`，1–1000 条              | `201 { importedCount }`                           |
 
 `Student` 返回 `id, classId, studentNumber, name, notes, createdAt`；内部 `sortOrder` 不返回。`StudentInput` 的所有字符串先 trim、拒绝 NUL：姓名必填 1–60，学号最多 40，备注最多 500；省略学号或备注会解析为空字符串。
 
@@ -111,10 +111,10 @@
 
 以下为说明性调用流程，不是独立可执行示例；HTTP 写入沿用本页的会话、权限和来源检查要求。
 
-| 场景                        | 真实调用与结果                                                                                                                                                                                                                                                  |
-| --------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 建班后添加学生              | 有 `classes.manage` 的账户向 `POST /api/classes` 提交 `{ name: '三年级一班' }`，用返回的班级 id 调用 `POST /api/classes/:id/students` 并提交 `{ name: '张三' }`。学生接口返回 `201 Student`，学号和备注为空字符串；`ClassStudents` 刷新名册并通知父页更新人数。 |
-| 学生 PATCH 不是任意部分更新 | 向 `PATCH /api/classes/:id/students/:studentId` 只提交 `{ studentNumber: '001' }` 会因缺少姓名返回 `400 VALIDATION_FAILED`。编辑器应像真实 `ClassStudents` 一样提交姓名、学号和备注；如果省略后两项，它们会按 schema 默认值清空，不能指望自动保留旧值。         |
+| 场景                        | 真实调用与结果                                                                                                                                                                                                                                               |
+| --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 建班后添加学生              | 有 对应 API 资源 的账户向 `POST /api/classes` 提交 `{ name: '三年级一班' }`，用返回的班级 id 调用 `POST /api/classes/:id/students` 并提交 `{ name: '张三' }`。学生接口返回 `201 Student`，学号和备注为空字符串；`ClassStudents` 刷新名册并通知父页更新人数。 |
+| 学生 PATCH 不是任意部分更新 | 向 `PATCH /api/classes/:id/students/:studentId` 只提交 `{ studentNumber: '001' }` 会因缺少姓名返回 `400 VALIDATION_FAILED`。编辑器应像真实 `ClassStudents` 一样提交姓名、学号和备注；如果省略后两项，它们会按 schema 默认值清空，不能指望自动保留旧值。      |
 
 ## 验证方式
 

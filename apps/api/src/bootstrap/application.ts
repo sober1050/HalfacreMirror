@@ -1,3 +1,4 @@
+import { registerAuthorization } from '../platform/http/authorization.js';
 import Fastify from 'fastify';
 import { safeDiagnostics } from '../platform/observability/diagnostics.js';
 import cookie from '@fastify/cookie';
@@ -122,6 +123,7 @@ export async function buildApp(config: AppConfig, options: { logger?: boolean } 
     );
     const audit = createAuditModule(runtime);
     const identity = createIdentityModule(runtime, audit.capability);
+    registerAuthorization(app, identity.capability);
     let attendanceCapability: AttendanceCapability;
     const classes = createClassesModule(runtime, {
       classDeleted: (...args) => attendanceCapability.classDeleted(...args),

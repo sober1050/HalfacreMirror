@@ -1,3 +1,5 @@
+import { useAccess } from '../../hooks/useAccess';
+import { Access } from '../../components/Access';
 import { localizedMessage } from '../../components/LocalizedText';
 import { classesApi, classesPath } from '../../api/classes';
 import { t } from '../../locales';
@@ -18,6 +20,7 @@ import './classes.css';
 
 export function ClassesPage() {
   useTranslation();
+  const { can } = useAccess();
   const { message } = App.useApp();
   const classes = useRemoteList<Classroom>(classesPath());
   const [params, setParams] = useSearchParams();
@@ -120,10 +123,11 @@ export function ClassesPage() {
             loading={classes.loading}
             actions={{
               create: (
-                <Button type="primary" onClick={() => edit('new')}>
-                  <Plus size={16} />
-                  {t('classes:createClass')}
-                </Button>
+                <Access action="classes.create">
+                  <Button icon={<Plus size={16} />} type="primary" onClick={() => edit('new')}>
+                    {t('classes:createClass')}
+                  </Button>
+                </Access>
               ),
             }}
           />
@@ -176,20 +180,27 @@ export function ClassesPage() {
                   <p>{t('common:studentsCount', { count: selected.studentCount })}</p>
                 </div>
                 <div className="row-actions">
-                  <Button type="default" onClick={() => edit(selected)}>
-                    <Pencil size={15} />
-                    {t('classes:editClass')}
-                  </Button>
-                  <Button
-                    danger
-                    onClick={() => {
-                      setDeleteTarget(selected);
-                      setFormError(null);
-                    }}
-                  >
-                    <Trash2 size={15} />
-                    {t('classes:deleteClass')}
-                  </Button>
+                  <Access action="classes.update">
+                    <Button
+                      icon={<Pencil size={15} />}
+                      type="default"
+                      onClick={() => edit(selected)}
+                    >
+                      {t('classes:editClass')}
+                    </Button>
+                  </Access>
+                  <Access action="classes.delete">
+                    <Button
+                      icon={<Trash2 size={15} />}
+                      danger
+                      onClick={() => {
+                        setDeleteTarget(selected);
+                        setFormError(null);
+                      }}
+                    >
+                      {t('classes:deleteClass')}
+                    </Button>
+                  </Access>
                 </div>
               </div>
               <ClassStudents key={selected.id} classroom={selected} onChanged={classes.reload} />
@@ -210,7 +221,7 @@ export function ClassesPage() {
       </div>
       <AppModal
         title={editing === 'new' ? t('classes:createClass') : t('classes:editClass')}
-        open={editing !== null}
+        open={editing !== null && can(editing === 'new' ? 'classes.create' : 'classes.update')}
         onClose={() => setEditing(null)}
         busy={pending}
       >
@@ -249,7 +260,7 @@ export function ClassesPage() {
       </AppModal>
       <AppModal
         title={t('classes:deleteClass2', { v0: deleteTarget?.name ?? '' })}
-        open={deleteTarget !== null}
+        open={deleteTarget !== null && can('classes.delete')}
         onClose={() => setDeleteTarget(null)}
         busy={pending}
         description={t('classes:theClassAndAllItsStudentsWillBeDeleted')}

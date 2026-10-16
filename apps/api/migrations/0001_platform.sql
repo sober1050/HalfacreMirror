@@ -1,3 +1,4 @@
+-- HalfacreMirror RBAC resource baseline v2; requires a new empty database.
 CREATE TABLE identifier_nodes (
   id bigint PRIMARY KEY CHECK (id > 0),
   node_id integer NOT NULL UNIQUE CHECK (node_id BETWEEN 0 AND 1023),

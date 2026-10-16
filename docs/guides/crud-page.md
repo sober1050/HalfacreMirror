@@ -8,7 +8,7 @@
 
 先读[仓库架构](../architecture/repository.md)、[前端架构](../architecture/frontend.md)、[后端架构](../architecture/backend.md)及[编码规范](../standards/coding.md)。过程中按步骤查[共享契约](../contracts/README.md)、[界面规范](../standards/ui.md)、[鉴权与事务](../backend/authorization.md)，无需先通读全部能力页。
 
-学生归属从班级和当前登录账户确定，管理员也不能读写其他账户班级。当前学生编辑使用完整 `StudentInput`：姓名必填，省略学号或备注会得到空串默认值。它不是只提交变化字段的补丁协议。该页面沿用 `classes` 菜单和 `classes.read/classes.manage`，修改已有学生能力不需要新建菜单。
+学生归属从班级和当前登录账户确定，管理员也不能读写其他账户班级。当前学生编辑使用完整 `StudentInput`：姓名必填，省略学号或备注会得到空串默认值。它不是只提交变化字段的补丁协议。该页面使用班级菜单与学生按钮/API 资源；修改已有学生能力不需要新建菜单，但新增操作应明确登记按钮及其接口依赖。
 
 ## 接入步骤
 
@@ -30,13 +30,13 @@
 
 在[路由描述符](../../apps/api/src/platform/http/contracts.ts)登记方法、路径、输入和响应，通过 [classes/routes.ts](../../apps/api/src/modules/classes/routes.ts) 的 `registerRoute` 绑定 descriptor ID。注册响应 schema 不替 handler 解析输入：handler 仍显式解析 params/query/body。
 
-读列表调用 `identity.read(requestToken(request), { anyOf: ['classes.read'] })`，用返回的 `user.id` 查询。创建、编辑和删除调用 `identity.mutate`，在回调中使用当前 `context` 与 `user.id`。新建学生的 handler 显式 `reply.status(201)`，不能指望描述符自动设置状态。事务、锁和授权入口见[权限与事务](../backend/authorization.md)，查询扩展见[接口与列表查询](api-and-list-query.md)。
+读列表由模块注册层执行该端点资源鉴权，用返回的可信 `user.id` 查询。创建、编辑和删除由注册层调用 `identity.mutate` 建立事务，handler 通过 `requestMutation` 使用当前 `context` 与 `user.id`，不能另开嵌套事务。新建学生的 handler 显式 `reply.status(201)`，不能指望描述符自动设置状态。事务、锁和授权入口见[权限与事务](../backend/authorization.md)，查询扩展见[接口与列表查询](api-and-list-query.md)。
 
 ### 4. 集中 Web 请求并接入页面
 
 [api/classes.ts](../../apps/web/src/api/classes.ts)集中路径编码与 `classesApi.saveStudent/removeStudent`；输入输出引用共享类型，页面事件不散落 URL。读取 Hook 使用路径 helper 和稳定的模块级分页 schema。
 
-页面在[路由表](../../apps/web/src/routes/index.tsx)的 `AppShell` 子路由下接入 `ProtectedRoute`；壳已经提供 `BusinessPage`，页面只放业务内容。学生管理是 [ClassesPage](../../apps/web/src/pages/classes/ClassesPage.tsx) 的子组件，父页通过 `<ClassStudents key={selected.id} ... />` 隔离班级；不为此再建独立路由。新增独立入口按[页面与权限指南](page-and-permissions.md)。
+独立页面在[页面注册表](../../apps/web/src/routes/pages.tsx)登记组件，[动态路由](../../apps/web/src/routes/index.tsx)根据会话资源生成 `AppShell` 子路由并包裹 `ProtectedRoute`；壳已经提供 `BusinessPage`，页面只放业务内容。学生管理是 [ClassesPage](../../apps/web/src/pages/classes/ClassesPage.tsx) 的子组件，父页通过 `<ClassStudents key={selected.id} ... />` 隔离班级；不为此再建独立路由。新增独立入口按[页面与权限指南](page-and-permissions.md)。
 
 ### 5. 组合查询、表格与字段表单
 

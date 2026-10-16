@@ -6,20 +6,21 @@
 
 ## 从任务找到入口
 
-| 任务                               | 模块说明                                    | 主要 Web 消费者                            | 主要数据与归属                           |
-| ---------------------------------- | ------------------------------------------- | ------------------------------------------ | ---------------------------------------- |
-| 调整工作台入口、个人概览           | [工作台](workspace.md)                      | `WorkspacePage`                            | 当前 `SessionUser`，无独立业务表         |
-| 登录、退出、改密、会话失效         | [身份认证](authentication.md)               | `LoginPage`、`SessionProvider`、`AppShell` | `accounts`、`sessions`                   |
-| 创建账户、角色分配、停用、重置密码 | [账户管理](accounts.md)                     | `AccountsPage`                             | 全局账户与 `account_roles`               |
-| 维护角色名称、删除角色             | [角色管理](roles-authorization.md#角色管理) | `RolesPage`                                | 全局 `roles`                             |
-| 授予菜单、维护权限边界             | [菜单授权](roles-authorization.md#菜单授权) | `AuthorizationPage`                        | `role_menus` + 代码中的菜单目录          |
-| 班级 CRUD 与查询                   | [班级管理](classes-students.md#班级管理)    | `ClassesPage`                              | `classes.owner_id` 为当前账户            |
-| 学生 CRUD 与查询                   | [学生名册](classes-students.md#学生名册)    | `ClassStudents`                            | 通过班级继承归属                         |
-| Excel、姓名换行导入、名册导出      | [学生文件处理](student-transfer.md)         | `StudentImportModal`、Workbook Worker      | 读取名册或调用学生批量导入接口           |
-| 开始点名、快捷键、历史、缺勤原因   | [出勤点名](attendance.md)                   | `AttendancePage`、`AttendanceSession`      | 点名归当前账户；班名与名册保留快照       |
-| 随机抽取、不重复、全屏与主题动画   | [随机点名](random-roll-call.md)             | `RandomRollCallPage`、`DrawStage`          | 当前浏览器按账户与班级保存，手动重新开始 |
+| 任务                               | 模块说明                                 | 主要 Web 消费者                            | 主要数据与归属                           |
+| ---------------------------------- | ---------------------------------------- | ------------------------------------------ | ---------------------------------------- |
+| 调整工作台入口、个人概览           | [工作台](workspace.md)                   | `WorkspacePage`                            | 当前 `SessionUser`，无独立业务表         |
+| 登录、退出、改密、会话失效         | [身份认证](authentication.md)            | `LoginPage`、`SessionProvider`、`AppShell` | `accounts`、`sessions`                   |
+| 创建账户、角色分配、停用、重置密码 | [账户管理](accounts.md)                  | `AccountsPage`                             | 全局账户与 `account_roles`               |
+| 维护角色名称、删除角色             | [角色管理](roles-authorization.md)       | `RolesPage`                                | 全局 `roles`                             |
+| 授予资源、维护权限边界             | [资源授权](roles-authorization.md)       | `RoleResourcesDrawer`                      | `role_resources` 与持久化资源树          |
+| 维护分组、菜单、按钮与接口         | [资源管理](resources.md)                 | `ResourcesPage`                            | 全局 `resources`                         |
+| 班级 CRUD 与查询                   | [班级管理](classes-students.md#班级管理) | `ClassesPage`                              | `classes.owner_id` 为当前账户            |
+| 学生 CRUD 与查询                   | [学生名册](classes-students.md#学生名册) | `ClassStudents`                            | 通过班级继承归属                         |
+| Excel、姓名换行导入、名册导出      | [学生文件处理](student-transfer.md)      | `StudentImportModal`、Workbook Worker      | 读取名册或调用学生批量导入接口           |
+| 开始点名、快捷键、历史、缺勤原因   | [出勤点名](attendance.md)                | `AttendancePage`、`AttendanceSession`      | 点名归当前账户；班名与名册保留快照       |
+| 随机抽取、不重复、全屏与主题动画   | [随机点名](random-roll-call.md)          | `RandomRollCallPage`、`DrawStage`          | 当前浏览器按账户与班级保存，手动重新开始 |
 
-审计入口：[组织管理审计](audit.md)，页面与查询 API 均仅限内建系统管理员。完成新功能时从[学生 CRUD](../guides/crud-page.md)、[接口与列表](../guides/api-and-list-query.md)或[跨模块变更](../guides/cross-module-change.md)选择对应阅读路径。
+审计入口：[组织管理审计](audit.md)，页面与查询 API 均通过可委派资源授权。完成新功能时从[学生 CRUD](../guides/crud-page.md)、[接口与列表](../guides/api-and-list-query.md)或[跨模块变更](../guides/cross-module-change.md)选择对应阅读路径。
 
 ## HTTP 契约的共同读法
 
@@ -34,7 +35,7 @@
 
 ## 修改前后的检查路径
 
-先看模块的契约、状态归属和扩展入口，再查看对应源码与测试。涉及菜单时同时检查共享契约、路由、图标、授权说明、数据库菜单 CHECK、迁移和 seed；涉及表结构时遵循 [数据库与迁移](../backend/database.md)。
+先看模块的契约、状态归属和扩展入口，再查看对应源码与测试。涉及菜单时同时检查共享契约、路由、图标、授权说明、资源模型、初始化和角色依赖；涉及表结构时遵循 [数据库与迁移](../backend/database.md)。
 
 本文档中的测试段落说明现有测试文件断言什么，不代表文档编写时运行过这些测试。执行环境、数据库清理边界和检查命令统一见 [测试指南](../standards/testing.md)。未独立运行的代码片段会标为调用示意；优先使用链接所指的真实调用和测试。
 

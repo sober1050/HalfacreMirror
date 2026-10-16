@@ -1,3 +1,5 @@
+import { ResourceIcon, resourceIcons } from '../src/components/ResourceIcon.tsx';
+import { API_NAMES, iconKeys } from '@halfacre/contracts';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { readFileSync } from 'node:fs';
@@ -8,7 +10,14 @@ import { formatDateTime } from '../src/common/date-time.ts';
 import { resolveLocale, i18n } from '../src/locales/index.ts';
 import { ErrorContent } from '../src/components/ErrorContent.tsx';
 import { contractRule } from '../src/components/form-validation.tsx';
-import { classSchema, passwordSchema } from '@halfacre/contracts';
+import {
+  auditActions,
+  PAGE_BINDINGS,
+  ACTION_BINDINGS,
+  classSchema,
+  passwordSchema,
+  resourceInputSchema,
+} from '@halfacre/contracts';
 import { isValidElement } from 'react';
 import {
   readStudentWorkbook,
@@ -133,6 +142,18 @@ test('Ant contract rules reject blank names and short passwords with live transl
   );
   await password.validator(password, ' 1234567890 ', () => {});
 });
+test('nullable resource fields preserve null and defaults without accepting invalid identifiers', async () => {
+  for (const schema of [resourceInputSchema.shape.parentId, resourceInputSchema.shape.pageKey]) {
+    const rule = contractRule(schema);
+    assert.ok(typeof rule === 'object' && 'validator' in rule && rule.validator);
+    await rule.validator(rule, null, () => {});
+    await rule.validator(rule, undefined, () => {});
+    await assert.rejects(
+      Promise.resolve(rule.validator(rule, 'invalid value', () => {})),
+      isValidElement,
+    );
+  }
+});
 test('all three Excel exports round trip independently of UI locale and alias collisions are rejected', () => {
   const rows = [
     { studentNumber: '000012345678901234567890', name: '张三 / Alex / 太郎', notes: '=1+1' },
@@ -197,4 +218,41 @@ test('Worker error transport contains only structured machine fields and survive
   assert.deepEqual(error, { code: 'WORKBOOK_FORMULA', params: { row: 2, field: 'name' } });
   assert.equal(Object.hasOwn(error, 'stack'), false);
   assert.equal(Object.hasOwn(error, 'message'), false);
+});
+
+test('registered resources and audit events have names in every supported language', () => {
+  for (const language of languages) {
+    const translated = flatten(resources[language]);
+    for (const action of auditActions)
+      assert.ok(translated[`audit.actions.${action}`], `${language}: audit ${action}`);
+    assert.ok(translated['audit.targets.resource']);
+    for (const name of Object.values(API_NAMES))
+      assert.ok(translated[name.replace(':', '.')], `${language}: ${name}`);
+    for (const icon of iconKeys)
+      assert.ok(translated[`resources.icons.${icon}`], `${language}: icon ${icon}`);
+    for (const binding of [...PAGE_BINDINGS, ...ACTION_BINDINGS])
+      assert.ok(translated[binding.name.replace(':', '.')], `${language}: ${binding.name}`);
+  }
+});
+
+test('registered resource icons render the configured symbol and API resources have no icon', () => {
+  assert.deepEqual(Object.keys(resourceIcons).sort(), [...iconKeys].sort());
+  const resource = {
+    type: 'menu' as const,
+    iconKey: 'settings' as const,
+    pageKey: 'classes' as const,
+    actionKey: null,
+  };
+  assert.match(
+    renderToStaticMarkup(createElement(ResourceIcon, { resource })),
+    /data-resource-icon="settings"/,
+  );
+  assert.equal(
+    renderToStaticMarkup(createElement(ResourceIcon, { resource: { ...resource, type: 'api' } })),
+    '',
+  );
+  assert.equal(
+    renderToStaticMarkup(createElement(ResourceIcon, { resource: { ...resource, iconKey: null } })),
+    '',
+  );
 });

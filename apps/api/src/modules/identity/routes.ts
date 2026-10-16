@@ -1,8 +1,15 @@
+import { requestActor, requestMutation } from '../../platform/http/authorization.js';
+import { endpointBindings } from './services/resources.js';
 import { registerRoute } from '../../platform/http/contracts.js';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import {
-  MENU_DEFINITIONS,
+  PAGE_BINDINGS,
+  ACTION_BINDINGS,
+  createResourceSchema,
+  updateResourceSchema,
+  updateAccountRolesSchema,
+  updateAccountStatusSchema,
   loginSchema,
   changePasswordSchema,
   createAccountSchema,
@@ -10,7 +17,7 @@ import {
   resetPasswordSchema,
   createRoleSchema,
   updateRoleSchema,
-  grantMenusSchema,
+  grantResourcesSchema,
   listAccountsQuerySchema,
   listRolesQuerySchema,
   listAccountsPageQuerySchema,
@@ -27,12 +34,17 @@ import {
   listRoles,
   listRolesPage,
   deleteSession,
+  listResources,
+  accountsWithScope,
+  roleWithScope,
+  resourceTree,
+  effectiveOwnedResourceIds,
 } from './repositories/repository.js';
 const path = z.object({ id: entityIdSchema });
 export function registerRoutes(
   app: FastifyInstance,
   runtime: Runtime,
-  identity: IdentityCapability,
+  _identity: IdentityCapability,
   service: IdentityService,
 ) {
   registerRoute(
@@ -52,7 +64,7 @@ export function registerRoutes(
       return result.user;
     },
   );
-  registerRoute(app, 'get__api_auth_me', (request) => identity.read(requestToken(request)));
+  registerRoute(app, 'get__api_auth_me', (request) => requestActor(request));
   registerRoute(app, 'post__api_auth_logout', async (request, reply) => {
     const token = requestToken(request);
     if (token) await deleteSession(runtime.transactions.connection(), token);
@@ -62,12 +74,16 @@ export function registerRoutes(
   registerRoute(
     app,
     'post__api_auth_change_password',
-    { config: { rateLimit: { max: 10, timeWindow: '1 minute' } } },
+    {
+      config: { rateLimit: { max: 10, timeWindow: '1 minute' } },
+      prepare: async (request) =>
+        hashPassword(changePasswordSchema.parse(request.body).newPassword),
+    },
     async (request, reply) => {
       const input = changePasswordSchema.parse(request.body);
-      await identity.read(requestToken(request));
-      const nextHash = await hashPassword(input.newPassword);
-      await identity.mutate(requestToken(request), {}, (context, user) =>
+      requestActor(request);
+      const nextHash = request.prepared as string;
+      await requestMutation(request, (context, user) =>
         service.changePassword(context, user, input.currentPassword, nextHash, request.id),
       );
       clearSession(reply, runtime.config.production);
@@ -75,36 +91,42 @@ export function registerRoutes(
     },
   );
   registerRoute(app, 'get__api_accounts', async (request) => {
-    await identity.read(requestToken(request), { anyOf: ['accounts.read'] });
-    return listAccounts(
-      runtime.transactions.connection(),
-      listAccountsQuerySchema.parse(request.query),
+    const connection = runtime.transactions.connection();
+    return accountsWithScope(
+      connection,
+      await listAccounts(connection, listAccountsQuerySchema.parse(request.query)),
+      requestActor(request),
     );
   });
   registerRoute(app, 'get__api_accounts_page', async (request) => {
-    await identity.read(requestToken(request), { anyOf: ['accounts.read'] });
-    return listAccountsPage(
-      runtime.transactions.connection(),
+    const connection = runtime.transactions.connection();
+    const result = await listAccountsPage(
+      connection,
       listAccountsPageQuerySchema.parse(request.query),
     );
+    return {
+      ...result,
+      items: await accountsWithScope(connection, result.items, requestActor(request)),
+    };
   });
-  registerRoute(app, 'post__api_accounts', async (request, reply) => {
-    const input = createAccountSchema.parse(request.body);
-    await identity.read(requestToken(request), { anyOf: ['accounts.manage'] });
-    const passwordHash = await hashPassword(input.password);
-    return reply
-      .status(201)
-      .send(
-        await identity.mutate(
-          requestToken(request),
-          { anyOf: ['accounts.manage'] },
-          (context, actor) =>
-            service.createAccount(context, actor, input, passwordHash, request.id),
-        ),
+  registerRoute(
+    app,
+    'post__api_accounts',
+    { prepare: async (request) => hashPassword(createAccountSchema.parse(request.body).password) },
+    async (request, reply) => {
+      const input = createAccountSchema.parse(request.body);
+      requestActor(request);
+      const passwordHash = request.prepared as string;
+      return (
+        reply.code(201),
+        await requestMutation(request, (context, actor) =>
+          service.createAccount(context, actor, input, passwordHash, request.id),
+        )
       );
-  });
+    },
+  );
   registerRoute(app, 'patch__api_accounts_id', (request) =>
-    identity.mutate(requestToken(request), { anyOf: ['accounts.manage'] }, (context, actor) =>
+    requestMutation(request, (context, actor) =>
       service.updateAccount(
         context,
         actor,
@@ -114,46 +136,52 @@ export function registerRoutes(
       ),
     ),
   );
-  registerRoute(app, 'post__api_accounts_id_reset_password', async (request) => {
-    const input = resetPasswordSchema.parse(request.body);
-    await identity.read(requestToken(request), { anyOf: ['accounts.manage'] });
-    const passwordHash = await hashPassword(input.password);
-    await identity.mutate(requestToken(request), { anyOf: ['accounts.manage'] }, (context, actor) =>
-      service.resetPassword(
-        context,
-        actor,
-        path.parse(request.params).id,
-        passwordHash,
-        request.id,
-      ),
-    );
-    return { ok: true };
-  });
-  registerRoute(app, 'get__api_roles', async (request) => {
-    await identity.read(requestToken(request), { anyOf: ['roles.read', 'accounts.manage'] });
-    return listRoles(runtime.transactions.connection(), listRolesQuerySchema.parse(request.query));
-  });
+  registerRoute(
+    app,
+    'post__api_accounts_id_reset_password',
+    { prepare: async (request) => hashPassword(resetPasswordSchema.parse(request.body).password) },
+    async (request) => {
+      requestActor(request);
+      const passwordHash = request.prepared as string;
+      await requestMutation(request, (context, actor) =>
+        service.resetPassword(
+          context,
+          actor,
+          path.parse(request.params).id,
+          passwordHash,
+          request.id,
+        ),
+      );
+      return { ok: true };
+    },
+  );
+  registerRoute(app, 'get__api_roles', async (request) =>
+    (
+      await listRoles(runtime.transactions.connection(), listRolesQuerySchema.parse(request.query))
+    ).map((role) => roleWithScope(role, requestActor(request))),
+  );
   registerRoute(app, 'get__api_roles_page', async (request) => {
-    await identity.read(requestToken(request), { anyOf: ['roles.read', 'accounts.manage'] });
-    return listRolesPage(
+    const result = await listRolesPage(
       runtime.transactions.connection(),
       listRolesPageQuerySchema.parse(request.query),
     );
+    return {
+      ...result,
+      items: result.items.map((role) => roleWithScope(role, requestActor(request))),
+    };
   });
-  registerRoute(app, 'post__api_roles', async (request, reply) =>
-    reply
-      .status(201)
-      .send(
-        await identity.mutate(
-          requestToken(request),
-          { anyOf: ['roles.manage'] },
-          (context, actor) =>
-            service.createRole(context, actor, createRoleSchema.parse(request.body), request.id),
-        ),
-      ),
+  registerRoute(
+    app,
+    'post__api_roles',
+    async (request, reply) => (
+      reply.code(201),
+      await requestMutation(request, (context, actor) =>
+        service.createRole(context, actor, createRoleSchema.parse(request.body), request.id),
+      )
+    ),
   );
   registerRoute(app, 'patch__api_roles_id', (request) =>
-    identity.mutate(requestToken(request), { anyOf: ['roles.manage'] }, (context, actor) =>
+    requestMutation(request, (context, actor) =>
       service.updateRole(
         context,
         actor,
@@ -164,24 +192,84 @@ export function registerRoutes(
     ),
   );
   registerRoute(app, 'delete__api_roles_id', async (request) => {
-    await identity.mutate(requestToken(request), { anyOf: ['roles.manage'] }, (context, actor) =>
+    await requestMutation(request, (context, actor) =>
       service.deleteRole(context, actor, path.parse(request.params).id, request.id),
     );
     return { ok: true };
   });
-  registerRoute(app, 'put__api_roles_id_menus', (request) =>
-    identity.mutate(requestToken(request), { anyOf: ['roles.grant'] }, (context, actor) =>
-      service.grantMenus(
+  registerRoute(app, 'put__api_roles_id_resources', { bodyLimit: 256 * 1024 }, (request) =>
+    requestMutation(request, (context, actor) =>
+      service.grantResources(
         context,
         actor,
         path.parse(request.params).id,
-        grantMenusSchema.parse(request.body).menuIds,
+        grantResourcesSchema.parse(request.body).resourceIds,
         request.id,
       ),
     ),
   );
-  registerRoute(app, 'get__api_menus', async (request) => {
-    const user = await identity.read(requestToken(request));
-    return MENU_DEFINITIONS.filter((menu) => !menu.adminOnly || user.isAdmin);
+  registerRoute(app, 'put__api_accounts_id_roles', (request) =>
+    requestMutation(request, (context, actor) =>
+      service.updateAccountRoles(
+        context,
+        actor,
+        path.parse(request.params).id,
+        updateAccountRolesSchema.parse(request.body),
+        request.id,
+      ),
+    ),
+  );
+  registerRoute(app, 'put__api_accounts_id_status', (request) =>
+    requestMutation(request, (context, actor) =>
+      service.updateAccountStatus(
+        context,
+        actor,
+        path.parse(request.params).id,
+        updateAccountStatusSchema.parse(request.body),
+        request.id,
+      ),
+    ),
+  );
+  registerRoute(app, 'get__api_resources', async (request) => {
+    const actor = requestActor(request);
+    const all = await listResources(runtime.transactions.connection());
+    const owned = effectiveOwnedResourceIds(actor);
+    return resourceTree(all, owned, owned, actor.isAdmin);
   });
+  registerRoute(app, 'get__api_resource_bindings', async () => ({
+    pages: PAGE_BINDINGS,
+    actions: ACTION_BINDINGS,
+    endpoints: endpointBindings(),
+  }));
+  registerRoute(app, 'post__api_resources', (request, reply) =>
+    requestMutation(
+      request,
+      async (context, actor) => (
+        reply.code(201),
+        await service.createResource(
+          context,
+          actor,
+          createResourceSchema.parse(request.body),
+          request.id,
+        )
+      ),
+    ),
+  );
+  registerRoute(app, 'patch__api_resources_id', (request) =>
+    requestMutation(request, (context, actor) =>
+      service.updateResource(
+        context,
+        actor,
+        path.parse(request.params).id,
+        updateResourceSchema.parse(request.body),
+        request.id,
+      ),
+    ),
+  );
+  registerRoute(app, 'delete__api_resources_id', (request) =>
+    requestMutation(request, async (context, actor) => {
+      await service.deleteResource(context, actor, path.parse(request.params).id, request.id);
+      return { ok: true };
+    }),
+  );
 }

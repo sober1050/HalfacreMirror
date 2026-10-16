@@ -1,51 +1,53 @@
-# 认证、授权与写入事务
+# 认证、资源授权与写入事务
 
 [文档首页](../README.md) · [后端目录](README.md) · [事务](transactions.md)
 
 ## 职责与边界
 
-[IdentityCapability](../../apps/api/src/modules/identity/capabilities/IdentityCapability.ts)拥有逐请求认证与授权执行，跨模块只依赖[公开类型](../../apps/api/src/modules/identity/public.ts)。浏览器导航与按钮仅提供展示，不构成鉴权。
+[IdentityCapability](../../apps/api/src/modules/identity/capabilities/IdentityCapability.ts)负责会话认证与资源授权，跨模块只依赖[公开类型](../../apps/api/src/modules/identity/public.ts)。模块注册接口访问策略，由 HTTP 注册层统一实施拦截。`registerAuthorization(app, capability)` 注入身份实现；`requestActor(request)` 读取已验证身份，`requestMutation(request, action)` 在注册层已建立的当前事务内执行写用例，缺少上下文时拒绝调用。菜单、页面与按钮控制浏览器展示，不能替代 API 权限及数据归属检查。
 
 ## 公开接口
 
-| 符号                                     | 参数                                               | 返回值与条件                                               |
-| ---------------------------------------- | -------------------------------------------------- | ---------------------------------------------------------- |
-| `read(tokenHash?, requirement?)`         | 已哈希的可选会话凭据；条件默认空，不加额外权限要求 | 当前 `SessionUser`，无有效会话抛 401                       |
-| `mutate(tokenHash, requirement, action)` | 条件及 `(context,user) => Promise<T>`              | 在持锁事务内重新认证授权，成功返回 T，失败回滚             |
-| `PermissionRequirement`                  | `anyOf`、`allOf`、`administrator` 都可省略         | 分别表示任一权限、全部权限、内建管理员；提供的条件同时满足 |
+身份能力提供读请求认证和写入事务入口；参数使用会话 token 摘要与当前已注册端点，返回可信 `SessionUser`。写回调接收不透明 `OperationContext` 和当前账户，在同一事务执行仓储、跨模块协作与审计。`read(tokenHash?, requirement?)` 返回当前身份；`mutate(tokenHash, requirement, action)` 在锁内重验。`PermissionRequirement` 为 `{ method, url }` 或 null，null 仅要求有效会话。
 
-`anyOf` 为非空时至少命中一项，`allOf` 中每项都要命中；省略或空数组不增加权限限制。`administrator: true` 要求内建管理员。把多个权限放进 anyOf 是 OR，不能用于必须同时具备两个权限的场景。read 只进行当前请求认证与授权，不创建写事务，也不保证后续写入时权限仍有效。
+[注册层](../../apps/api/src/platform/http/contracts.ts)与[HTTP 授权适配](../../apps/api/src/platform/http/authorization.ts)要求每条路由声明公开、登录或资源授权策略。普通账户的资源授权按 HTTP 方法与已解析路由模板匹配由已授权菜单/按钮派生的直属 API 资源；未匹配授权默认拒绝，不能回退成登录可访问。后台输入 method/url 只定义授权目标，不创建接口，也不能改变代码中公开或登录接口的策略。
 
-[Cookie 适配](../../apps/api/src/platform/http/session.ts)验证 64 位十六进制 token 后 SHA-256；[密码能力](../../apps/api/src/platform/security/password.ts)使用带随机盐的 scrypt。会话 token 保持密码学随机值，雪花 ID 不作为登录凭据。
+同一端点可对应多个 API 叶子，任一叶子的直属菜单/按钮已获授即可执行；它们的树位置不产生不同的服务端操作。编辑、启停等需要独立权限的动作使用独立端点，不能靠隐藏按钮区分同一请求协议的能力。
 
 ## 使用示例
 
-[学生创建路由](../../apps/api/src/modules/classes/routes.ts)调用 `identity.mutate`，在 `classes.manage` 授权后把不透明 context 和可信 user.id 交给本模块服务。出勤和随机点名经班级 capability 读取名册，无须额外拥有 `classes.read`。具体接口前提见[模块公共能力](module-capabilities.md)。这是实际调用说明，不是独立可运行代码块。
+[班级路由](../../apps/api/src/modules/classes/routes.ts)通过模块注册声明端点访问规则，读取使用当前账户 ID，写入在身份能力的事务回调中调用本模块服务。出勤和随机点名以自身端点授权，经班级 capability 读取当前账户名册，无须取得班级页面的入口资源。具体公开协作见[模块公共能力](module-capabilities.md)。这是现有调用说明，不是独立可运行代码块。
 
-读取角色选择器的真实条件为 `anyOf: ['roles.read', 'accounts.manage']`；审计查询使用 `{ administrator: true }`。现有业务路由通过 `requestToken(request)` 传入 token 摘要，不能把原始 Cookie 或用户提供的 owner 当作身份。
+[Cookie 适配](../../apps/api/src/platform/http/session.ts)验证 64 位十六进制凭据后执行 SHA-256；资源 code、雪花 ID 与页面路径均不能当作身份凭据。
 
 ## 状态与副作用
 
-固定顺序为建立事务、取得 `(184371,1)` 安全锁、读取最新会话/权限、执行业务和审计、提交。锁覆盖账户/角色及教师业务写入，撤权发生后，等待锁的旧请求必须重新鉴权。登录与 seed 使用同一把锁；退出只删除当前会话。
+读鉴权通过 REPEATABLE READ READ ONLY 事务，在一个一致快照内装配账户、角色关联和资源定义，避免并发撤权与改绑拼出旧关联加新能力。它只保证当前认证读取一致，不能替代后续写事务的重验。
 
-[身份仓储](../../apps/api/src/modules/identity/repositories/repository.ts)实时合并角色菜单。工作台始终可见，内建 admin 拥有全部功能；审计要求角色同时满足 `code=admin` 和 `builtIn=true`。`audit` 不可通过普通角色菜单授权。多个权限的 OR/AND 显式区分。
+写入使用 READ COMMITTED，顺序保持事务、取得 `(184371,1)` 安全锁、读取最新会话与权限、执行业务及审计、提交。入口拦截不能替代锁内重新鉴权；撤权后才取得锁的旧写请求必须失败。登录和初始化使用同一把锁；退出删除当前会话。
 
-教师资源始终使用可信 user.id 作为 owner，管理员也不能越过账户边界；学生同时校验 classId 与 studentId，出勤条目同时校验 sessionId 与 entryId。越界资源返回 404。账户和角色属于组织管理对象，使用可管理范围校验：禁止向上授权、禁止修改当前超出范围的账户，更新后至少保留一个启用管理员。
+[身份仓储](../../apps/api/src/modules/identity/repositories/repository.ts)合并账户角色的明确资源关联。普通账户的 SessionUser.resourceIds 保留原始 ID（含失效与历史 API ID），resources/actionKeys 与接口授权仅使用仍存在的定义；历史 API 自身关联不授予调用权限，API 必须由明确获授的直属菜单/按钮派生。角色/账户管理范围使用原始 ID 与当前派生资源 ID 的并集比较，避免删除定义后把自身残留授权误判为超范围。保存角色授权只接受分组/菜单/按钮并检查父链与页面入口，不保存 API ID，同时检查选中功能的必需接口定义存在；资源定义变化不自动调整关联，也不阻止既有不完整授权继续展示定义仍存在的页面和按钮。在已授父节点下新增 API 会即时取得派生权限，不修改关联；删除或移动 API 后按当前直属父节点重新判断，没有其他已授权匹配 API 时返回 403。
 
-[身份路由](../../apps/api/src/modules/identity/routes.ts)对创建账户、改密和重置密码先认证，再在事务外派生新密码摘要；随后进入 mutate，在锁内重新认证授权并调用[身份服务](../../apps/api/src/modules/identity/services/service.ts)。改密、重置和停用撤销相应会话；密码摘要不会进入审计。
+内建管理员具有全量能力：会话资源 ID 为当前全部定义，资源树全部获授，actionKeys 包含代码登记的全部按钮；接口鉴权与资源范围检查保留管理员例外，使其在目录误配时仍可通过固定修复入口恢复。该例外不跳过业务 owner 检查或最后启用管理员保护。
+
+资源维护与审计查询均可委派。资源改绑检查操作者原有能力、拟绑定能力及受影响角色范围；API 新增/移动/改绑还检查原/新父节点对应授权角色，API 自身的维护范围按派生能力计算；资源删除只要求删除 API，以及普通节点的原始目标资源关系或 API 的当前直属父节点派生关系，不额外检查角色授权 API 或其他引用角色范围。删除共享定义使所有引用角色的有效聚合失去该资源，关联原样保留。角色和账户管理继续禁止向上授权。最后启用管理员保护与内建角色约束继续保留，不能通过资源维护绕过。资源权限与业务数据权限分别检查：班级、学生、点名的 owner 来自可信 user.id，管理员也不能跨账户；越界资源返回 404。
+
+创建账户、改密和重置密码先认证，事务外派生新密码摘要后，在锁内重新认证并写入。改密、重置和停用撤销相应会话；密码与摘要不进入审计。
 
 ## 真实消费者
 
-[身份路由](../../apps/api/src/modules/identity/routes.ts)、[班级路由](../../apps/api/src/modules/classes/routes.ts)、[出勤模块](../../apps/api/src/modules/attendance/module.ts)、[随机模块](../../apps/api/src/modules/random-roll-call/module.ts)使用该能力；[bootstrap](../../apps/api/src/bootstrap/application.ts)负责注入实例，不允许模块导入另一模块实现。
+[身份路由](../../apps/api/src/modules/identity/routes.ts)、[班级路由](../../apps/api/src/modules/classes/routes.ts)、[出勤模块](../../apps/api/src/modules/attendance/module.ts)、[随机模块](../../apps/api/src/modules/random-roll-call/module.ts)和[审计模块](../../apps/api/src/modules/audit/module.ts)注册接口并消费身份能力；[bootstrap](../../apps/api/src/bootstrap/application.ts)注入实例，不允许业务模块导入其他模块私有实现。
 
 ## 验证方式
 
-验证入口：[平台测试](../../apps/api/test/platform.test.ts)、[PostgreSQL 集成测试](../../apps/api/test/integration.test.ts)。
+[平台测试](../../apps/api/test/platform.test.ts)检查 HTTP 注册与契约；[PostgreSQL 集成测试](../../apps/api/test/integration.test.ts)检查真实请求权限、范围、事务和账户隔离。运行 `pnpm test:integration` 使用独立测试库，缺少环境不能视为验收通过。
 
-`pnpm test:integration` 覆盖真实权限组合、账户隔离、最后管理员并发保护、撤权等待、会话撤销、随机点名单权限与审计管理员边界。测试必须使用独立库，不以缺环境跳过视为通过。
+权限修改必须覆盖直接访问 API、保留会话但撤销权限、注册模板与方法不匹配、资源修改后旧角色缺依赖、委派资源与审计、锁内再次鉴权及最后管理员并发保护。浏览器菜单隐藏不能作为这些场景的服务器证据。
 
 ## 维护清单
 
-- 权限、资源归属、可管理范围分别检查，不把数组误认为 AND。
-- 新写入经 mutate，不在 capability 内私自提交或使用全局连接替换事务。
-- 新菜单同步共享契约和授权规则；审计不进入可授予菜单集合。
+- 模块新增端点同时登记访问策略，验证缺失资源默认拒绝及实际模板匹配。
+- 写入保留安全锁和锁内鉴权，不把入口认证快照当成写权限。
+- 区分角色保存依赖校验、运行时资源展示和 API 授权，不自动补齐旧角色。
+- 资源维护、角色授予、账户管理分别验证可管理范围，审计按普通资源授权。
+- 数据归属与历史快照规则继续独立执行，并同步业务与共享契约文档。

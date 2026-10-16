@@ -17,13 +17,13 @@ API 是 Fastify 与 PostgreSQL 组成的模块化单体。[进程入口](../../a
 
 ## 模块与数据所有权
 
-| 模块             | 拥有的业务与数据                                 | 其他模块如何协作                                                       |
-| ---------------- | ------------------------------------------------ | ---------------------------------------------------------------------- |
-| identity         | 账户、角色、菜单关联、会话、授权与最后管理员约束 | 提供 `IdentityCapability.read/mutate`；注入审计记录能力                |
-| classes          | 班级、学生、完整名册与批量导入                   | 提供 `ClassesCapability`；声明 `ClassDeletionEffects` 接收删除影响实现 |
-| attendance       | 点名记录、条目快照、开始请求映射、完成规则       | 注入班级能力读取完整名册；提供历史来源引用清理能力                     |
-| random-roll-call | 使用自身权限读取班级和精简完整名册               | 只组合班级能力，无服务端随机历史表                                     |
-| audit            | 管理操作快照、事件记录与管理员查询               | 提供当前事务内的 `record`，不读取身份模块表                            |
+| 模块             | 拥有的业务与数据                                             | 其他模块如何协作                                                       |
+| ---------------- | ------------------------------------------------------------ | ---------------------------------------------------------------------- |
+| identity         | 账户、角色、资源树、角色资源关联、会话、授权与最后管理员约束 | 提供 `IdentityCapability.read/mutate`；注入审计记录能力                |
+| classes          | 班级、学生、完整名册与批量导入                               | 提供 `ClassesCapability`；声明 `ClassDeletionEffects` 接收删除影响实现 |
+| attendance       | 点名记录、条目快照、开始请求映射、完成规则                   | 注入班级能力读取完整名册；提供历史来源引用清理能力                     |
+| random-roll-call | 使用自身权限读取班级和精简完整名册                           | 只组合班级能力，无服务端随机历史表                                     |
+| audit            | 管理操作快照、事件记录与获授账户查询                         | 提供当前事务内的 `record`，不读取身份模块表                            |
 
 仓储只访问所属模块模型。班级、学生和点名按可信账户 ID 隔离，管理员也不能跨账户；账户、角色和审计使用组织管理授权规则。详细输入、状态和删除语义见[业务模块](../modules/README.md)。
 
@@ -31,10 +31,10 @@ API 是 Fastify 与 PostgreSQL 组成的模块化单体。[进程入口](../../a
 
 路由负责描述符注册、HTTP 参数解析、身份入口和响应状态。当前简单读取或修改可以在路由中直接调用本模块仓储；需要组织多个操作、审计、快照或跨模块影响时使用 service。不要为一个转发操作机械增加层，也不要把已有业务不变量搬到页面。
 
-- **学生分页读取：** [班级路由](../../apps/api/src/modules/classes/routes.ts)调用 `identity.read`，解析共享查询 schema，再把 `user.id` 和父班级 ID 传给本模块仓储。仓储检查归属，对完整匹配集计数、排序并分页。
-- **学生修改：** 同一路由在 `identity.mutate` 回调内使用 `transactions.connection(context)` 调仓储；回调外不能持有已认证用户快照代替锁内验证。
+- **学生分页读取：** [班级路由](../../apps/api/src/modules/classes/routes.ts)通过注册层的资源鉴权，使用 `requestActor` 取得当前账户，解析共享查询 schema，再把 `user.id` 和父班级 ID 传给本模块仓储。仓储检查归属，对完整匹配集计数、排序并分页。
+- **学生修改：** 同一路由由注册层创建 `identity.mutate` 写事务，在 `requestMutation` 回调内使用 `transactions.connection(context)` 调仓储；回调外不能持有已认证用户快照代替锁内验证。
 - **删除学生：** [ClassesService](../../apps/api/src/modules/classes/services/service.ts)先确认归属，调用删除影响端口，再删除学生。历史来源引用和当前实体共同提交或回滚。
-- **开始出勤：** [AttendanceService](../../apps/api/src/modules/attendance/services/service.ts)在当前 context 读取完整名册，创建快照并保存幂等请求映射；该调用不额外要求 `classes.read`。
+- **开始出勤：** [AttendanceService](../../apps/api/src/modules/attendance/services/service.ts)在当前 context 读取完整名册，创建快照并保存幂等请求映射；该调用不额外要求班级管理页面授权。
 
 [HTTP 契约能力](../backend/errors.md)负责响应校验与统一错误；handler 仍需显式执行共享 schema 的 `parse`。具体接入步骤见[接口与列表查询](../guides/api-and-list-query.md)。
 

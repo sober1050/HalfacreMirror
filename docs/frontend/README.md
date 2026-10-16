@@ -10,7 +10,7 @@
 | --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | [应用壳与路由](app-shell.md)            | Application 连接路由表；ApplicationRoutes 分流登录与业务页；AppShell 提供导航、账户操作和 Outlet；ProtectedRoute 控制展示 | [App](../../apps/web/src/App.tsx)、[路由表](../../apps/web/src/routes/index.tsx)、[路由保护](../../apps/web/src/routes/ProtectedRoute.tsx)、[AppShell](../../apps/web/src/layouts/AppLayout/AppShell.tsx)       |
 | [业务容器与页脚](business-page.md)      | BusinessPage 由壳挂载一次；Copyright 与 SidebarFooter 提供页脚                                                            | [BusinessPage](../../apps/web/src/layouts/AppLayout/BusinessPage.tsx)、[Copyright](../../apps/web/src/layouts/AppLayout/Copyright.tsx)、[SidebarFooter](../../apps/web/src/layouts/AppLayout/SidebarFooter.tsx) |
-| [品牌与菜单图标](branding.md)           | Brand、menuIcons 提供显示内容，不判断权限                                                                                 | [公共组件入口](../../apps/web/src/components/index.tsx)                                                                                                                                                         |
+| [品牌与资源图标](branding.md)           | Brand、ResourceIcon 提供显示内容，不判断权限                                                                              | [公共组件入口](../../apps/web/src/components/index.tsx)                                                                                                                                                         |
 | [主题与表面接入](app-shell.md#使用示例) | designTokens、cssVariables、theme 统一数值、CSS 变量和 Ant 主题                                                           | [tokens](../../apps/web/src/styles/tokens.ts)、[main](../../apps/web/src/main.tsx)                                                                                                                              |
 
 ## 列表、表单与反馈
@@ -45,7 +45,8 @@
 | [`LoginPage`](../../apps/web/src/pages/login/LoginPage.tsx)                                                                                                                               | [认证与会话](../modules/authentication.md)          |
 | [`WorkspacePage`](../../apps/web/src/pages/workspace/WorkspacePage.tsx)                                                                                                                   | [工作台](../modules/workspace.md)                   |
 | [`AccountsPage`](../../apps/web/src/pages/accounts/AccountsPage.tsx)                                                                                                                      | [账户管理](../modules/accounts.md)                  |
-| [`RolesPage`](../../apps/web/src/pages/roles/RolesPage.tsx)、[`AuthorizationPage`](../../apps/web/src/pages/authorization/AuthorizationPage.tsx)                                          | [角色与菜单授权](../modules/roles-authorization.md) |
+| [`RolesPage`](../../apps/web/src/pages/roles/RolesPage.tsx)、[`RoleResourcesDrawer`](../../apps/web/src/pages/roles/RoleResourcesDrawer.tsx)                                              | [角色与资源授权](../modules/roles-authorization.md) |
+| [`ResourcesPage`](../../apps/web/src/pages/resources/ResourcesPage.tsx)                                                                                                                   | [资源树管理](../modules/resources.md)               |
 | [`ClassesPage`](../../apps/web/src/pages/classes/ClassesPage.tsx)、[`ClassStudents`](../../apps/web/src/pages/classes/components/ClassStudents.tsx)                                       | [班级与学生](../modules/classes-students.md)        |
 | [`AttendancePage`](../../apps/web/src/pages/attendance/AttendancePage.tsx)、[`AttendanceSession`、`attendanceTime`](../../apps/web/src/pages/attendance/components/AttendanceSession.tsx) | [出勤点名](../modules/attendance.md)                |
 | [`StudentImportModal`](../../apps/web/src/pages/classes/components/StudentImportModal.tsx)                                                                                                | [学生导入导出](../modules/student-transfer.md)      |
@@ -60,3 +61,5 @@
 ## 修改与验证
 
 修改公共能力从[公共能力修改指南](../guides/shared-capability-change.md)进入，核对所有消费者及失败边界。每篇能力页保留真实源码和测试入口；测试文件存在不等于本次执行通过。独立片段未执行时明确标注，浏览器、数据库与视觉验收的证据按[测试规范](../standards/testing.md)分别报告。
+
+资源展示与按钮判断：[资源能力](access.md)，包括 useAccess、Access、页面/导航投影和资源名称适配。

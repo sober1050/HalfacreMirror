@@ -8,19 +8,19 @@
 
 ## 公开接口
 
-| 符号                                               | 参数                             | 行为                                                |
-| -------------------------------------------------- | -------------------------------- | --------------------------------------------------- |
-| `ApiFailure(status,code,params?)`                  | HTTP 状态、稳定码、机器参数      | Error 子类，公共错误处理归一化                      |
-| `forbidden()`                                      | 无参数                           | 抛 403 FORBIDDEN                                    |
-| `notFound(resource)`                               | 稳定资源标识                     | 抛 404 NOT_FOUND 与资源参数                         |
-| `registerRoute(app,descriptorId,options?,handler)` | 同源描述符 ID 与 Fastify handler | method/url/成功和错误响应 schema 从描述符取         |
-| `routeContracts` / `contractId(descriptor)`        | 路由描述列表；描述符生成稳定 ID  | 登记方法、路径、输入、响应和成功状态；ID 供模块注册 |
-| `registerResponseContracts(app)`                   | Fastify 实例                     | 仅由 bootstrap 安装注册检查与响应校验钩子           |
-| `openApiDocument()`                                | 无参数                           | 由同一描述符及共享 Zod schema 生成 OpenAPI          |
+| 符号                                               | 参数                             | 行为                                                          |
+| -------------------------------------------------- | -------------------------------- | ------------------------------------------------------------- |
+| `ApiFailure(status,code,params?)`                  | HTTP 状态、稳定码、机器参数      | Error 子类，公共错误处理归一化                                |
+| `forbidden()`                                      | 无参数                           | 抛 403 FORBIDDEN                                              |
+| `notFound(resource)`                               | 稳定资源标识                     | 抛 404 NOT_FOUND 与资源参数                                   |
+| `registerRoute(app,descriptorId,options?,handler)` | 同源描述符 ID 与 Fastify handler | 从描述符取得协议与访问策略，统一执行认证授权                  |
+| `routeContracts` / `contractId(descriptor)`        | 路由描述列表；描述符生成稳定 ID  | 登记方法、路径、输入、响应、访问策略与成功状态；ID 供模块注册 |
+| `registerResponseContracts(app)`                   | Fastify 实例                     | 仅由 bootstrap 安装注册检查与响应校验钩子                     |
+| `openApiDocument()`                                | 无参数                           | 由同一描述符及共享 Zod schema 生成 OpenAPI                    |
 
 ## 使用示例
 
-新增接口先在 `routeContracts` 登记，再把 `contractId` 对应的 ID 交给 `registerRoute`；可选 options 用于 bodyLimit 或路由级配置。handler 显式解析输入；创建响应显式设置 `reply.status(201)`。描述符不会自动完成这两步。
+新增接口先在 `routeContracts` 登记，再把 `contractId` 对应的 ID 交给 `registerRoute`；可选 options 用于 bodyLimit、路由级配置或 prepare；prepare 先经过读鉴权，再于写事务外完成密码摘要等准备，handler 执行前仍在事务内重新鉴权。handler 显式解析输入；创建响应显式设置 `reply.status(201)`。描述符不会自动完成这两步。
 
 [身份路由](../../apps/api/src/modules/identity/routes.ts)按描述符 ID 注册，用共享 schema 解析输入；错误转换为 `{code,params?,issues?,traceId}`，traceId 必填。实际路由中的响应会执行共享 Zod schema 检查，再由 Fastify 序列化。完整步骤与学生创建片段见[接口与列表指南](../guides/api-and-list-query.md)。这里描述真实调用，不是独立示例执行结果。
 

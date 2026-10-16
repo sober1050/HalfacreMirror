@@ -3,12 +3,11 @@ import test from 'node:test';
 import { z } from 'zod';
 import {
   MAX_ENTITY_ID,
-  MENU_DEFINITIONS,
   accountSchema,
   apiErrorSchema,
   auditEventsResultSchema,
   entityIdSchema,
-  grantMenusSchema,
+  grantResourcesSchema,
   listAuditEventsQuerySchema,
   loginSchema,
   sessionUserSchema,
@@ -89,10 +88,12 @@ test('validation issues are machine data and never contain Zod messages or submi
   if (!empty.success) assert.equal(validationIssues(empty.error)[0]?.code, 'EMPTY_UPDATE');
 });
 
-test('the audit menu cannot be granted to an ordinary role', () => {
-  assert.equal(MENU_DEFINITIONS.find((menu) => menu.id === 'audit')?.adminOnly, true);
-  assert.equal(grantMenusSchema.safeParse({ menuIds: ['audit'] }).success, false);
-  assert.deepEqual(grantMenusSchema.parse({ menuIds: ['classes'] }), { menuIds: ['classes'] });
+test('resource grants use explicit entity IDs and reject duplicate or legacy menu grants', () => {
+  assert.deepEqual(grantResourcesSchema.parse({ resourceIds: ['1', '2'] }), {
+    resourceIds: ['1', '2'],
+  });
+  assert.equal(grantResourcesSchema.safeParse({ resourceIds: ['1', '1'] }).success, false);
+  assert.equal(grantResourcesSchema.safeParse({ menuIds: ['audit'] }).success, false);
 });
 
 test('audit queries have bounded pagination and require ordered timezone-qualified instants', () => {
@@ -126,6 +127,7 @@ test('response schemas enforce stable role identity and UTC while stripping inte
     roleIds: ['2'],
     roles: [role],
     createdAt: '2026-10-14T00:00:00.000Z',
+    manageable: true,
   };
   assert.deepEqual(accountSchema.parse({ ...account, passwordHash: 'secret' }), account);
   assert.equal(
@@ -138,8 +140,8 @@ test('response schemas enforce stable role identity and UTC while stripping inte
       username: 'a',
       displayName: 'A',
       roles: [{ id: '2', code: 'admin', name: '管理员' }],
-      menuIds: [],
-      permissions: [],
+      resources: [],
+      actionKeys: [],
       isAdmin: true,
     }).success,
     false,

@@ -16,7 +16,7 @@
 
 服务端路由位于 [路由入口](../../apps/api/src/modules/attendance/module.ts)，事务内用例位于 [点名服务](../../apps/api/src/modules/attendance/services/service.ts)，持久化由 [点名仓储](../../apps/api/src/modules/attendance/repositories/repository.ts)负责，共享接口位于 [contracts](../../packages/contracts/src/index.ts)。`attendance_sessions.owner_id` 独立持有当前账户归属；删除原班级后仍能查询历史。管理员没有跨账户特例。
 
-`attendance` 菜单路径 `/attendance`，授予 `attendance.read` / `attendance.manage`。点名有自己的班级选择 API，不要求另有 `classes.read`；仅具备点名菜单的账户可以使用自己的既有班级。
+`attendance` 页面菜单初始路径为 `/attendance`，可在资源管理中调整。页面与操作按钮分别明确授权，查询和写入 API 从各自直属父节点派生。点名有自己的班级选择 API，无须授予班级管理菜单或其 API；仅具备点名菜单的账户可以读取自己的既有班级与点名历史，写操作仍需对应按钮能力。
 
 [AttendanceService](../../apps/api/src/modules/attendance/services/service.ts) 通过班级公开能力取得完整名册，再在当前事务保存快照；[点名模型](../../apps/api/src/modules/attendance/models/schema.ts) 不定义外键。页面使用[集中 API](../../apps/web/src/api/attendance.ts)与[局部样式](../../apps/web/src/pages/attendance/attendance.css)。
 
@@ -63,16 +63,16 @@
 
 ### 完整 API
 
-| 方法与路径                                   | 权限                | 输入                                                                 | 成功响应                                                   |
-| -------------------------------------------- | ------------------- | -------------------------------------------------------------------- | ---------------------------------------------------------- |
-| `GET /api/attendance/classes`                | `attendance.read`   | 可选 query `search`，规则同班级查询                                  | `200 Classroom[]`                                          |
-| `GET /api/attendance`                        | `attendance.read`   | 可选 query `classId: EntityId`、`status=in_progress\|completed`      | `200 AttendanceRecord[]`                                   |
-| `GET /api/attendance/page`                   | `attendance.read`   | 可选 `classId`、`status`、`search`、`sort`、`page`、`pageSize`       | `200 { items: AttendanceRecord[], total, page, pageSize }` |
-| `POST /api/attendance`                       | `attendance.manage` | `{ classId: EntityId, requestId: UUID }`                             | `201 AttendanceDetail`，复用时也是 201                     |
-| `GET /api/attendance/:id`                    | `attendance.read`   | 点名记录雪花 ID                                                      | `200 AttendanceDetail`                                     |
-| `GET /api/attendance/:id/entries/page`       | `attendance.read`   | 点名记录 ID；可选 `search`、`status`、`sort`、`page`、`pageSize`     | `200 { items: AttendanceEntry[], total, page, pageSize }`  |
-| `PATCH /api/attendance/:id/entries/:entryId` | `attendance.manage` | `{ status?: 'present'\|'absent', absenceReason?: string }`，至少一项 | `200 AttendanceDetail`                                     |
-| `POST /api/attendance/:id/complete`          | `attendance.manage` | 无 body 或空对象；拒绝额外字段                                       | `200 AttendanceDetail`                                     |
+| 方法与路径                                   | 权限          | 输入                                                                 | 成功响应                                                   |
+| -------------------------------------------- | ------------- | -------------------------------------------------------------------- | ---------------------------------------------------------- |
+| `GET /api/attendance/classes`                | 对应 API 资源 | 可选 query `search`，规则同班级查询                                  | `200 Classroom[]`                                          |
+| `GET /api/attendance`                        | 对应 API 资源 | 可选 query `classId: EntityId`、`status=in_progress\|completed`      | `200 AttendanceRecord[]`                                   |
+| `GET /api/attendance/page`                   | 对应 API 资源 | 可选 `classId`、`status`、`search`、`sort`、`page`、`pageSize`       | `200 { items: AttendanceRecord[], total, page, pageSize }` |
+| `POST /api/attendance`                       | 对应 API 资源 | `{ classId: EntityId, requestId: UUID }`                             | `201 AttendanceDetail`，复用时也是 201                     |
+| `GET /api/attendance/:id`                    | 对应 API 资源 | 点名记录雪花 ID                                                      | `200 AttendanceDetail`                                     |
+| `GET /api/attendance/:id/entries/page`       | 对应 API 资源 | 点名记录 ID；可选 `search`、`status`、`sort`、`page`、`pageSize`     | `200 { items: AttendanceEntry[], total, page, pageSize }`  |
+| `PATCH /api/attendance/:id/entries/:entryId` | 对应 API 资源 | `{ status?: 'present'\|'absent', absenceReason?: string }`，至少一项 | `200 AttendanceDetail`                                     |
+| `POST /api/attendance/:id/complete`          | 对应 API 资源 | 无 body 或空对象；拒绝额外字段                                       | `200 AttendanceDetail`                                     |
 
 所有实体 ID 路径均校验正十进制雪花 ID。开始、修改 body 和记录列表 query 是严格 schema，不能指定 owner、时间、名册或未知字段。缺勤原因先 trim、拒绝 NUL、最多 500 字符；允许空字符串。不存在点名、访问他人记录、条目与记录不匹配均为 `404 NOT_FOUND`。
 
@@ -97,7 +97,7 @@
 
 ## 权限与异常
 
-所有点名 API 分别要求 `attendance.read` 或 `attendance.manage`，不以 `classes.read` 作为点名入口前置权限。服务端按记录 owner 隔离，并对条目同时匹配记录和条目 ID，管理员也无例外；错误、未知或不匹配的资源返回 404。
+所有点名 API 分别要求对应端点资源，不要求开放班级管理页面。服务端按记录 owner 隔离，并对条目同时匹配记录和条目 ID，管理员也无例外；错误、未知或不匹配的资源返回 404。
 
 开始空班、无效原因、未点完完成、请求 key 复用于其他班级分别使用 `EMPTY_CLASS`、`INVALID_ABSENCE_REASON`、`ATTENDANCE_INCOMPLETE`、`ATTENDANCE_REQUEST_CONFLICT`，精确状态和触发规则见上面的业务流程。公共认证、来源和输入错误见[后端运行时](../backend/runtime.md#错误与响应)。取消或离开页面只影响客户端读取/回包处理，不能保证已提交写入被撤销。
 

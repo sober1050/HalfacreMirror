@@ -7,7 +7,7 @@ import {
   sortQuerySchema,
   utcInstantSchema,
 } from './common.js';
-import { menuIds, permissionIds } from './access.js';
+import { actionKeys, resourceNodeSchema } from './access.js';
 
 export const passwordSchema = z.string().min(12).max(128);
 export const usernameSchema = z
@@ -39,10 +39,14 @@ export const createAccountSchema = z.object({
   password: passwordSchema,
   roleIds: z.array(entityIdSchema).max(30),
 });
-export const updateAccountSchema = z.object({
+export const updateAccountSchema = z.strictObject({
   displayName: z.string().trim().min(1).max(60),
-  status: z.enum(['active', 'disabled']),
+});
+export const updateAccountRolesSchema = z.strictObject({
   roleIds: z.array(entityIdSchema).max(30),
+});
+export const updateAccountStatusSchema = z.strictObject({
+  status: z.enum(['active', 'disabled']),
 });
 export const createRoleSchema = z.object({
   code: z
@@ -68,8 +72,10 @@ export const roleSummarySchema = z.object({
 });
 export const roleSchema = roleSummarySchema.extend({
   description: z.string(),
-  menuIds: z.array(z.enum(menuIds)),
+  resourceIds: z.array(entityIdSchema),
   accountCount: z.number().int().nonnegative(),
+  manageable: z.boolean(),
+  assignable: z.boolean(),
 });
 export const accountSchema = z.object({
   id: entityIdSchema,
@@ -79,6 +85,7 @@ export const accountSchema = z.object({
   roleIds: z.array(entityIdSchema),
   roles: z.array(roleSummarySchema),
   createdAt: utcInstantSchema,
+  manageable: z.boolean(),
 });
 export const accountsPageSchema = pageResultSchema(accountSchema);
 export const rolesPageSchema = pageResultSchema(roleSchema);
@@ -87,11 +94,14 @@ export const sessionUserSchema = z.object({
   username: z.string(),
   displayName: z.string(),
   roles: z.array(roleSummarySchema),
-  menuIds: z.array(z.enum(menuIds)),
-  permissions: z.array(z.enum(permissionIds)),
+  resourceIds: z.array(entityIdSchema),
+  resources: z.array(resourceNodeSchema),
+  actionKeys: z.array(z.enum(actionKeys)),
   isAdmin: z.boolean(),
 });
 export type CreateAccountInput = z.infer<typeof createAccountSchema>;
+export type UpdateAccountRolesInput = z.infer<typeof updateAccountRolesSchema>;
+export type UpdateAccountStatusInput = z.infer<typeof updateAccountStatusSchema>;
 export type UpdateAccountInput = z.infer<typeof updateAccountSchema>;
 export type ListAccountsQuery = z.infer<typeof listAccountsQuerySchema>;
 export type ListRolesQuery = z.infer<typeof listRolesQuerySchema>;

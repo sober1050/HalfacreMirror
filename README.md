@@ -1,6 +1,6 @@
 # 半亩方塘 · HalfacreMirror
 
-面向单个学校或团队的教师工具箱，账户由管理员创建。提供账户与角色管理、个人班级和学生名册、Excel 导入导出、出勤点名与历史、全屏随机点名及组织管理审计，界面支持简体中文、英文和日语。
+面向单个学校或团队的教师工具箱，账户由管理员创建。提供账户、角色与资源树管理、个人班级和学生名册、Excel 导入导出、出勤点名与历史、全屏随机点名及组织管理审计，界面支持简体中文、英文和日语。
 
 前端使用 React、Ant Design 与原生 CSS；后端使用 Fastify、Zod、Drizzle 和 PostgreSQL，前后端共享 `@halfacre/contracts`。教师业务数据按账户隔离，管理员没有跨账户访问例外。产品范围和依赖方向见[系统与仓库架构](docs/architecture/repository.md)。
 
@@ -25,7 +25,7 @@
 
 使用冻结锁文件安装依赖：`pnpm install --frozen-lockfile`。按[启动步骤](docs/guides/getting-started.md)另建未跟踪的 `.env.modernized`，设置管理员密码，明确指向新开发库，执行迁移和 seed 后运行 `pnpm dev`。
 
-默认 Web 为 `http://localhost:5173`、API 为 3001、PostgreSQL 为 55437，数据库名为 `halfacre_modernized`。当前基线不提供旧 UUID 数据升级；原数据库与数据卷不自动清理。不要直接对未知环境执行迁移或测试。
+默认 Web 为 `http://localhost:5173`、API 为 3001、PostgreSQL 为 55437，数据库名为 `halfacre_modernized`。当前 RBAC 基线不提供旧菜单数据库或旧 UUID 数据升级；原数据库与数据卷不自动清理。不要直接对未知环境执行迁移或测试。
 
 ## 验证与部署
 

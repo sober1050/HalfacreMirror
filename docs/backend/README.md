@@ -14,7 +14,7 @@
 | 事件时间与测试时钟             | [Clock](clock.md)                  | UTC 时间点、明确来源                  |
 | 错误码、响应校验、OpenAPI      | [错误协议](errors.md)              | 同源描述符，前端本地化                |
 | 跨模块名册和删除影响           | [模块能力](module-capabilities.md) | 可信 owner、当前事务与 bootstrap 注入 |
-| 组织管理变更追溯               | [审计](audit.md)                   | 同事务落库，内建管理员查询            |
+| 组织管理变更追溯               | [审计](audit.md)                   | 同事务落库，审计资源授权查询          |
 
 入门调用路径见[后端架构](../architecture/backend.md)；实际接入见[接口与列表](../guides/api-and-list-query.md)和[跨模块变更](../guides/cross-module-change.md)。能力页区分平台资源接口和业务公开能力：前者由入口/装配或本模块适配使用，后者才是跨模块调用边界。
 

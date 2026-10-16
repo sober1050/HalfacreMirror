@@ -13,7 +13,9 @@ export function contractRule(schema: FieldSchema, required = false): FormRule {
   return {
     required,
     validator: (_rule, value: unknown) => {
-      const parsed = schema.safeParse(value ?? '');
+      let parsed = schema.safeParse(value);
+      // Preserve nullable/default contracts; empty text still gets the string rule's error.
+      if (!parsed.success && value == null) parsed = schema.safeParse('');
       return parsed.success
         ? Promise.resolve()
         : Promise.reject(<ErrorContent error={validationError(parsed.error)} />);

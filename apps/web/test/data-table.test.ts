@@ -385,3 +385,11 @@ test('cache keys isolate accounts; reset only removes its own key; denied storag
     else Reflect.deleteProperty(globalThis, 'localStorage');
   }
 });
+
+test('unsorted resource tree rows retain their children for the native table expansion', () => {
+  const leaf = { id: 'api', children: [] };
+  const rows = [{ id: 'group', children: [{ id: 'menu', children: [leaf] }] }];
+  const projected = projectRows(rows, [{ key: 'name', title: 'Name' }]);
+  assert.equal(projected[0]?.children[0]?.children[0], leaf);
+  assert.equal(projected[0], rows[0]);
+});

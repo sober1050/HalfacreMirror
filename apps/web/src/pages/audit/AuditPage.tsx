@@ -232,7 +232,15 @@ function AuditChanges({ changes }: { changes: Record<string, unknown> }) {
     'code',
     'name',
     'description',
-    'menuIds',
+    'resourceIds',
+    'parentId',
+    'type',
+    'sortOrder',
+    'pageKey',
+    'path',
+    'actionKey',
+    'method',
+    'url',
   ] as const;
   const groups = (['before', 'after'] as const).flatMap((group) => {
     const value = changes[group];
@@ -254,16 +262,9 @@ function AuditChanges({ changes }: { changes: Record<string, unknown> }) {
                 field === 'status' && (raw === 'active' || raw === 'disabled')
                   ? t('status.' + raw)
                   : Array.isArray(raw)
-                    ? raw
-                        .filter((entry): entry is string => typeof entry === 'string')
-                        .map((entry) =>
-                          field === 'menuIds'
-                            ? t('navigation:' + entry, { defaultValue: entry })
-                            : entry,
-                        )
-                        .join(', ')
-                    : typeof raw === 'string'
-                      ? raw
+                    ? raw.filter((entry): entry is string => typeof entry === 'string').join(', ')
+                    : typeof raw === 'string' || typeof raw === 'number' || typeof raw === 'boolean'
+                      ? String(raw)
                       : '';
               return (
                 <div key={field}>

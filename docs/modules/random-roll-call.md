@@ -18,7 +18,7 @@
 | 主题舞台       | [DrawStage.tsx](../../apps/web/src/pages/random-roll-call/components/DrawStage.tsx)、[stage.css](../../apps/web/src/pages/random-roll-call/components/stage.css)                                       | 根据页面已经确定的结果呈现主题动画，不自行决定抽中谁                   |
 | 契约和访问入口 | [共享契约](../../packages/contracts/src/index.ts)、[ApplicationRoutes](../../apps/web/src/routes/index.tsx)                                                                                            | `RandomRollCallStudent`、菜单与权限，及按账户重新挂载的受保护路由      |
 | 名册 API       | [路由入口](../../apps/api/src/modules/random-roll-call/module.ts)、[班级能力](../../apps/api/src/modules/classes/public.ts)、[班级仓储](../../apps/api/src/modules/classes/repositories/repository.ts) | 每次请求校验权限，复用班级和学生的账户归属查询，显式投影名册响应       |
-| 菜单升级       | [schema.ts](../../apps/api/src/modules/identity/models/schema.ts)、[seed.ts](../../apps/api/src/bootstrap/seed.ts)、[业务基线](../../apps/api/migrations/0002_business.sql)                            | 菜单 CHECK、新基线与首次默认授权，不新增随机记录表                     |
+| 资源初始化     | [schema.ts](../../apps/api/src/modules/identity/models/schema.ts)、[seed.ts](../../apps/api/src/bootstrap/seed.ts)、[业务基线](../../apps/api/migrations/0002_business.sql)                            | 资源目录、新基线与首次默认授权，不新增随机记录表                       |
 
 [精简响应公开类型](../../apps/api/src/modules/random-roll-call/public.ts) 来自共享契约；Web 使用[随机点名 API](../../apps/web/src/api/random-roll-call.ts)，完整候选不受列表分页影响。读取经过注入的 ClassesCapability，随机模块不直接调用班级仓储；参数前提见[模块公共能力](../backend/module-capabilities.md)。
 
@@ -90,25 +90,25 @@
 
 ### HTTP 读取
 
-| 方法与路径                                            | 权限                   | 请求及校验                                                     | 成功响应                      |
-| ----------------------------------------------------- | ---------------------- | -------------------------------------------------------------- | ----------------------------- |
-| `GET /api/random-roll-call/classes`                   | `random-roll-call.use` | 可选 `search`，复用 `listClassesQuerySchema`，拒绝其他查询参数 | `200 Classroom[]`             |
-| `GET /api/random-roll-call/classes/:classId/students` | `random-roll-call.use` | `classId` 必须为雪花 ID 字符串；query 必须为空                 | `200 RandomRollCallStudent[]` |
+| 方法与路径                                            | 权限          | 请求及校验                                                     | 成功响应                      |
+| ----------------------------------------------------- | ------------- | -------------------------------------------------------------- | ----------------------------- |
+| `GET /api/random-roll-call/classes`                   | 对应 API 资源 | 可选 `search`，复用 `listClassesQuerySchema`，拒绝其他查询参数 | `200 Classroom[]`             |
+| `GET /api/random-roll-call/classes/:classId/students` | 对应 API 资源 | `classId` 必须为雪花 ID 字符串；query 必须为空                 | `200 RandomRollCallStudent[]` |
 
 `Classroom` 沿用班级的 `id/name/studentCount/createdAt`。`RandomRollCallStudent` 仅有 `id/name/studentNumber`，不返回备注、创建时间或 owner。接口返回完整数组，无服务器分页；班级按创建时间和 ID 排序，学生沿用名册创建时间和导入行序。学生端点不支持筛选，避免把部分名册误当成全班候选。
 
-没有保存、删除或查询随机历史的 HTTP API，也没有随机记录数据库表。[业务基线](../../apps/api/migrations/0002_business.sql)建立菜单 CHECK。首次 seed 创建 teacher 时默认授予 `random-roll-call`；之后撤权，重复 seed 不恢复已撤销权限。当前基线不支持旧 UUID 开发库升级。部署前仍须执行 `pnpm db:migrate`，详见[数据库](../backend/database.md)。
+没有保存、删除或查询随机历史的 HTTP API，也没有随机记录数据库表。[业务基线](../../apps/api/migrations/0002_business.sql)建立资源目录与角色关联表。首次 seed 创建 teacher 时默认授予随机点名菜单与按钮，直属 API 从父节点授权派生；之后撤权，重复 seed 不恢复已撤销权限。当前基线不支持旧 UUID 开发库升级。部署前仍须执行 `pnpm db:migrate`，详见[数据库](../backend/database.md)。
 
 ## 权限与异常
 
-菜单 `random-roll-call` 对应 `random-roll-call.use`，可以独立授权，无须同时授予班级管理或出勤点名。服务端通过 `IdentityCapability.read` 在每次名册读取中重新认证和检查权限，owner 只从会话取得。管理员和普通账户一样，不能读取他人班级；伪造他人班级 ID 与不存在班级均返回 404。
+随机点名页面、抽取与重置按钮分别明确授权，查询 API 从已授页面派生，无须同时授予班级管理或出勤点名。服务端通过 `IdentityCapability.read` 在每次名册读取中重新认证和检查权限，owner 只从会话取得。管理员和普通账户一样，不能读取他人班级；伪造他人班级 ID 与不存在班级均返回 404。
 
 前端路由按账户 ID 重新挂载，切班按班级 ID 重新挂载名册会话；`useRemoteList` 和公共请求层负责取消旧读取与身份隔离。浏览器中的账户/班级键是应用状态分区，不是服务端授权机制：已经下载并保存在本机的历史不会因后台撤权被远程删除，单次本地抽取也不重新请求服务器。重新读取名册时会应用最新权限，公共会话刷新后会更新页面入口。
 
 | 场景                               | 错误或反馈              | 状态影响与恢复                                               |
 | ---------------------------------- | ----------------------- | ------------------------------------------------------------ |
 | 未登录、会话失效                   | `401 UNAUTHENTICATED`   | 公共会话逻辑处理失效，旧身份不能继续读取名册                 |
-| 没有菜单权限或权限已撤销           | `403 FORBIDDEN`         | 读取失败；管理员重新授权后可重试                             |
+| 没有对应 API 权限或权限已撤销      | `403 FORBIDDEN`         | 读取失败；管理员重新授权后可重试                             |
 | 他人班级或班级已删除               | `404 NOT_FOUND`         | 不泄漏目标名册；刷新班级列表并重新选择                       |
 | 非法实体 ID 或查询参数             | `400 VALIDATION_FAILED` | 不读取或保存随机结果                                         |
 | 空班级、唯一候选耗尽               | 空状态或已全部点过提示  | 不生成结果，可更新名册、重开或切换模式                       |
@@ -145,6 +145,6 @@ API 与浏览器验收使用表中的隔离入口，由运行器创建临时库�
 - 名册字段或排序变更同步共享 `RandomRollCallStudent`、API 显式投影、状态快照、主题和测试；保持备注等无关字段不进入本地随机记录。
 - 修改本地版本、键、清空策略、模式或主题时同步校验、恢复、重开、跨标签处理和本文，保留用户主动控制历史生命周期的规则。
 - 维持先保存后动画和同步重复提交保护；改并发方式时验证多标签读改写、卸载、存储失败以及无 Web Locks 的降级边界。
-- 菜单变化同步共享目录、路由、图标、授权说明、数据库 CHECK、新迁移及首次 seed；保留已应用迁移和既有撤权。
+- 代码能力变化同步共享绑定、页面注册、图标、三语、授权说明与首次 seed；目录变化通过资源管理保存，持久化结构变化另增顺序迁移，保留已应用迁移和既有撤权。
 - UI 复用页面框架、Ant Design、公共表格/分页与弹窗，核对桌面名单侧栏、移动端名单切换、低高度全屏滚动、减少动画、原生/降级全屏中的模式下拉和重开确认、键盘焦点。
 - 交付同步上述真实消费者、状态/API/浏览器测试、模块导航及本文，运行 `pnpm docs:check`，如实报告实际执行、跳过项和迁移要求。

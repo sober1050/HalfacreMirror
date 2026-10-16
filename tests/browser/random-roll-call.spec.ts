@@ -124,10 +124,14 @@ test('真实名册、三种主题、不重复耗尽、完全随机、刷新与�
   await expect(history(page).getByRole('row')).toHaveCount(5);
   await page.getByRole('button', { name: '重新开始本班点名', exact: true }).click();
   await page.getByRole('button', { name: '确认重新开始', exact: true }).click();
-  await expect(history(page)).toContainText('还没有点名记录');
+  await expect(history(page).getByText('暂无抽取记录', { exact: true })).toBeVisible();
+  await expect(history(page).locator('time')).toHaveCount(0);
   await page.reload();
-  await expect(history(page)).toContainText('还没有点名记录');
+  await expect(history(page).getByText('暂无抽取记录', { exact: true })).toBeVisible();
+  await expect(history(page).locator('time')).toHaveCount(0);
   await expect(page.locator('.random-field .ant-select')).toContainText('完全随机');
+  await expect(drawButton(page)).toBeEnabled();
+  await pick(page, 1);
   expect(writes).toEqual([]);
   expect(errors).toEqual([]);
 });

@@ -90,16 +90,8 @@
   color: var(--foreground);
   font-variant-numeric: tabular-nums;
 }
-.attendance-counts > .present {
-  border-color: rgb(8 127 104 / 13%);
-  background: #f0faf6;
-}
 .attendance-counts .present strong {
   color: var(--success);
-}
-.attendance-counts > .absent {
-  border-color: rgb(197 54 67 / 13%);
-  background: #fff5f5;
 }
 .attendance-counts .absent strong {
   color: var(--danger);
@@ -160,11 +152,11 @@
 .attendance-mark-actions .ant-btn-default:not(:disabled) {
   color: var(--danger);
   border-color: rgb(197 54 67 / 24%);
-  background: #fff5f5;
+  background: var(--glass-control);
 }
 .attendance-mark-actions .ant-btn-default:not(:disabled):hover {
   border-color: var(--danger);
-  background: #ffecee;
+  background: var(--glass-control-hover);
 }
 .attendance-mark-actions kbd {
   font: inherit;

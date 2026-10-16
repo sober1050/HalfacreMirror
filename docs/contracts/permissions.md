@@ -1,46 +1,38 @@
-# 菜单、权限与角色身份
+# 资源、权限与角色身份
 
-[共享契约](README.md) · [认证与授权](../backend/authorization.md) · [角色与菜单业务](../modules/roles-authorization.md)
+[共享契约](README.md) · [认证与授权](../backend/authorization.md) · [角色与资源业务](../modules/roles-authorization.md)
 
-## 稳定目录与显示
+## 资源目录与显示
 
-[access.ts](../../packages/contracts/src/access.ts)定义 `menuIds`、`grantableMenuIds`、`permissionIds`、`MENU_DEFINITIONS`、`menuDefinitionSchema` 和 `grantMenusSchema`。菜单 ID、权限码、角色 code 和 URL 是稳定机器标识，不能随语言改变。
+[access.ts](../../packages/contracts/src/access.ts)定义资源输入、响应及依赖规则。资源目录持久化在服务端，由后台维护分组、菜单、按钮和 API；不再通过固定菜单枚举派生整页读写权限。资源 ID、code、pageKey、actionKey 与 HTTP method/url 是机器标识，显示名称与机器标识分离。
 
-`MenuDefinition` 包含 `id/label/description/path/group/permissions/adminOnly?`；label 和 description 是翻译 key，group 为 `workspace` 或 `administration`。目录含 description 不表示后台页面可以显示功能说明；界面仍遵守[文案规范](../standards/ui.md)。
+资源树包含 `group/menu/button/api` 四类节点。分组组织导航，菜单可绑定页面也可仅作为目录；菜单可以包含菜单、按钮和 API，按钮下挂执行该动作必需的 API。API 节点保存方法与已注册路由模板，例如 `GET /api/classes/:id`，参数实例和查询字符串不进入匹配键。相同端点可以在不同菜单或按钮下出现，任一对应 API 的直属菜单或按钮已获授，即可通过端点权限检查。API 权限在运行时派生，不能靠 API 自身的历史角色关联独立取得。
 
-| 菜单               | 路径                | 赋予的权限                             |
-| ------------------ | ------------------- | -------------------------------------- |
-| `workspace`        | `/`                 | 无额外权限，已登录账户始终拥有         |
-| `classes`          | `/classes`          | `classes.read`、`classes.manage`       |
-| `attendance`       | `/attendance`       | `attendance.read`、`attendance.manage` |
-| `random-roll-call` | `/random-roll-call` | `random-roll-call.use`                 |
-| `accounts`         | `/accounts`         | `accounts.read`、`accounts.manage`     |
-| `roles`            | `/roles`            | `roles.read`、`roles.manage`           |
-| `authorization`    | `/authorization`    | `roles.read`、`roles.grant`            |
-| `audit`            | `/audit`            | 无可授予权限码；`adminOnly: true`      |
+页面路径可在后台配置，pageKey 必须引用前端登记的页面组件；actionKey 必须引用已实现的按钮能力。配置不能下载任意代码、生成未知页面或创建新的后端接口。后台仍遵守[界面文案规范](../standards/ui.md)，不显示实现机制或操作教程。
 
-`grantableMenuIds` 不含 audit，`grantMenusSchema` 只接受该集合中的菜单，长度不超过集合大小。多个角色的菜单与权限由服务端实时合并；浏览器菜单和按钮只能反映服务器结果。
+## 角色集合与依赖
 
-## 身份与业务授权
+普通角色新保存的 `Role.resourceIds` 只包含明确授予的分组、菜单和按钮 ID，多个角色在账户会话中合并。内建 admin 角色不可修改授权，其响应中的 resourceIds 始终投影为当前全部资源 ID，不代表原始关联表。历史 API ID 关联可以保留，但不产生独立调用权限，新授权请求不得提交 API ID。普通账户的 `SessionUser.resourceIds` 保留角色授权的原始 ID 并集，包括已删除定义的失效 ID；`SessionUser.resources` 是过滤失效 ID 后的当前账户资源树，`actionKeys` 仅来自仍存在的按钮定义；内建管理员是全量能力例外：其 `resourceIds` 为当前全部资源 ID，资源树按全部已授予构建，`actionKeys` 为代码登记的全部按钮能力；服务端允许其执行已注册接口，即使对应 API 定义缺失也能使用固定修复入口恢复目录。普通账户不享有此例外；管理员仍受业务 owner 校验和最后启用管理员保护。直属 API 随已授菜单/按钮在服务端派生；子菜单和按钮仍需明确授予，不能因为祖先获授就取得全部后代能力。
 
-`SessionUser.roles` 和账户响应中的角色摘要包含 `id/code/name/builtIn`。内建角色按 code 翻译，自定义名称与描述保持用户原文；不能用中文名称判断管理员。服务器的内建管理员条件为角色同时满足 `code === 'admin'` 和 `builtIn === true`。
+角色授权在角色管理抽屉中完成，只显示分组、菜单和按钮，不显示 API 节点、方法或路径。联动模式批选当前可授予后代并补父链，非联动只调整目标；服务端保存时要求所有 ID 有效且为可选类型，并校验页面入口与父链。目录不必须包含全部子菜单，菜单不必须包含全部按钮。保存前还校验已选功能要求的接口定义已配置；缺项仅显示菜单或按钮功能名，不暴露接口地址。API 无须勾选或写入角色关联：直属菜单/按钮已获授时，其下现有与以后新增的 API 在运行时自动生效。
 
-IdentityCapability 的 `PermissionRequirement` 区分 `anyOf`、`allOf` 和 `administrator`，同时提供的条件同时成立。审计查询要求内建管理员，不可借 accounts.manage 或 roles.grant 取得。教师班级/学生/点名的 owner 边界独立于权限，管理员同样受限。
+资源新增、移动、修改绑定或删除都不会自动增删既有角色关联；有子节点的资源禁止删除，没有子节点的资源即使被角色引用也允许删除。删除只移除定义，失效 ID 在普通角色与普通账户会话的原始集合中保留，但不产生菜单、按钮或 API 权限。资源变化不隐藏定义仍存在且已授予的页面和按钮。删除 API 定义或把它移动到未授权父节点后，普通账户在没有其他已授权匹配 API 时收到 403；在已授权父节点下新增 API 则立即派生有效权限，不修改角色关联。仍存在的历史 API ID 在授权界面隐藏，显式保存时用可选资源集合替换；它不被误判为失效。授权抽屉仅显示定义已删除的失效 ID，并提供显式清理操作；只有保存时才替换关联集合，且要求 ID 全部有效、依赖完整，不能把运行时过滤与授权清理混为一谈。
 
-菜单决定工具权限，不意味着必须同时开放被复用模块的界面：出勤和随机点名可仅持有自身权限，经过[班级公共能力](../backend/module-capabilities.md)读自己的名册，不要求 classes.read。
+## 身份、委派与数据归属
 
-## 新增或调整菜单的接入点
+`SessionUser.roles` 和账户响应中的角色摘要包含 `id/code/name/builtIn`。内建角色按 code 翻译，自定义名称与描述保留原文；不能用显示名称判断身份。内建管理员仍受最后启用管理员保护，但资源定义维护和审计查询都可通过普通角色资源授权委派。
 
-按现有消费者同步以下位置；只修改显示文字时不修改机器标识。
+委派者必须拥有相应管理 API，并且只能操作自己能力范围内的资源、角色和账户。资源改绑的检查覆盖原能力、新绑定能力及受影响角色，不能通过改写 method/url、移动节点或复制资源向上授权。删除共享资源定义要求删除 API；普通节点按操作者的原始目标 ID 关系判断，API 按当前直属父节点派生关系判断，不额外要求角色授权 API 或其他引用角色可管理；所有引用角色的有效聚合随定义删除而失效，原始关联不变。服务端模块注册的访问策略不能由资源配置改成公开接口。普通委派者创建分组、菜单或按钮不会自动取得新 ID，后续管理与转授需管理员先明确授予。API 不单独分配，在已授直属父节点下新建 API 后即可取得派生能力；创建仍受端点与角色范围约束。
 
-1. 在共享目录添加菜单与必要权限，并保持 schema 和类型一致。
-2. 在 [Application 路由](../../apps/web/src/routes/index.tsx)、[ProtectedRoute](../../apps/web/src/routes/ProtectedRoute.tsx)、[menuIcons](../../apps/web/src/components/index.tsx)及三语资源接入；AppShell 和工作台由目录生成入口。
-3. 在相应 HTTP handler 使用明确的服务器权限条件，仓储继续检查资源归属和管理范围。
-4. 同步 [role_menus 模型 CHECK](../../apps/api/src/modules/identity/models/schema.ts)、新增顺序迁移，以及[身份 seed](../../apps/api/src/modules/identity/repositories/seed.ts)的首次默认授权。
-5. 明确既有角色的授权变化；重复 seed 不恢复既有 teacher 已撤销的工具权限，不改已有账户密码、状态和角色。
+教师班级、学生和点名的 owner 边界独立于 RBAC，管理员同样受限。出勤和随机点名可通过自身接口资源读取名册，不必开放班级管理页面；跨模块读取沿[班级公共能力](../backend/module-capabilities.md)执行。
 
-角色编辑、授权范围、最后管理员约束和失败行为由[角色与菜单业务](../modules/roles-authorization.md)说明。新增权限不绕过这些边界。
+## 新增或调整能力
+
+1. 实现业务页面或按钮能力，登记 pageKey/actionKey；后端模块登记真实 method/url 与访问策略。
+2. 使用资源管理页录入目录、页面路径、按钮和接口节点。仅改变显示文字时保留机器标识。
+3. 在角色授权抽屉明确勾选所需资源并满足依赖；直接请求 API 验证权限，继续核对数据归属和可管理范围。
+4. 同步[资源模型](../../apps/api/src/modules/identity/models/schema.ts)、初始化资源策略及模块文档。当前采用新 RBAC 数据库基线，旧菜单表、协议和路由不保留兼容层，使用新库初始化。
 
 ## 验证
 
-`pnpm test:contracts` 检查共享目录和不可授予的 audit；`pnpm test:integration` 检查多角色并集、立即撤权、受委派管理者不能向上授权、最后管理员、工具独立授权以及 seed 保留撤权。导航、路由和三语行为使用 `pnpm test:browser:isolated`，按[测试规范](../standards/testing.md)保留真实服务端与模拟界面的证据区别。
+共享契约测试验证资源字段和依赖规则；`pnpm test:integration` 验证端点精确匹配、多角色合并、立即撤权、受委派管理者不能向上授权、最后管理员及资源变更保留关联。`pnpm test:browser:isolated` 验证资源树、动态路径、角色抽屉、按钮显隐和三语。环境与证据区别遵循[测试规范](../standards/testing.md)，模拟会话不能证明真实服务端鉴权。

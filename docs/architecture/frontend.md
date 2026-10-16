@@ -4,7 +4,7 @@
 
 ## 启动、路由与页面
 
-Web 是 React 单页应用。浏览器通过同源 `/api` 访问 Fastify；业务输入与响应来自 `@halfacre/contracts`。启动链如下，路由登记在 `routes/index.tsx`，不在 `App.tsx`：
+Web 是 React 单页应用。浏览器通过同源 `/api` 访问 Fastify；业务输入与响应来自 `@halfacre/contracts`。启动链如下，页面组件登记在 `routes/pages.tsx`，`routes/index.tsx` 根据会话资源生成路由，`App.tsx` 只委托路由入口：
 
 ```text
 main.tsx
@@ -18,7 +18,7 @@ main.tsx
 
 [main.tsx](../../apps/web/src/main.tsx)初始化三语资源、CSS 变量和 Ant locale/theme/message 上下文；[App.tsx](../../apps/web/src/App.tsx)只委托[ApplicationRoutes](../../apps/web/src/routes/index.tsx)。首次会话读取期间显示全页加载；无身份且连接失败时显示重连入口；登录后会话刷新失败保留页面，由壳显示错误。
 
-[AppShell](../../apps/web/src/layouts/AppLayout/AppShell.tsx)根据共享菜单定义和当前会话组织导航，提供一次性的 [BusinessPage](../../apps/web/src/layouts/AppLayout/BusinessPage.tsx)。业务页只输出自己的内容，不重复安装 Provider、主滚动区、导航或版权。`ProtectedRoute` 控制路由展示；服务端仍逐请求验证权限和账户归属。审计仅向内建管理员开放。
+[AppShell](../../apps/web/src/layouts/AppLayout/AppShell.tsx)根据当前会话的资源树组织导航与页面入口，提供一次性的 [BusinessPage](../../apps/web/src/layouts/AppLayout/BusinessPage.tsx)。业务页只输出自己的内容，不重复安装 Provider、主滚动区、导航或版权。`ProtectedRoute` 控制路由展示；服务端仍逐请求验证权限和账户归属。审计和资源维护都通过普通资源授权展示。
 
 ## 目录与依赖职责
 
@@ -46,7 +46,7 @@ main.tsx
 - **查询草稿归页面。** 输入、清空输入不自动请求；查询和重置才提交条件。服务器表格使用 `usePagedList`，完整数组选择器使用 `useRemoteList`；单对象详情仍由业务实现读取生命周期。
 - **已提交列表状态归 Hook。** Hook 管取消、代数、加载、失败和重试；`DataTable` 管表格呈现、列偏好和交互。服务器返回的当前页不再排序或切片，本地随机历史才对完整记录处理后分页。
 - **写操作归页面。** 页面持有同步 ref 锁、pending、目标和错误；成功后确认当前组件/资源仍有效，再关闭弹窗、提示并刷新。失败保留可修改草稿。取消请求不能证明服务器事务未提交。
-- **身份与资源隔离。** 路由以账户 ID 为 key，学生子页以班级 ID 为 key；切换时销毁旧页面状态。请求层的会话代数只避免旧 401 清除新身份，业务仍需取消旧读取并隔离迟到成功响应。
+- **身份与资源隔离。** 路由以账户 ID 为 key，学生子页以班级 ID 为 key；切换时销毁旧页面状态。请求层的会话代数避免旧 401 清除新身份、旧 403 触发新身份权限刷新，业务仍需取消旧读取并隔离迟到成功响应。
 
 完整接口和状态约定分别见[会话与 HTTP](../frontend/session-http.md)、[远程列表](../frontend/remote-list.md)、[表格](../frontend/data-table.md)与[弹窗](../frontend/modal.md)。
 

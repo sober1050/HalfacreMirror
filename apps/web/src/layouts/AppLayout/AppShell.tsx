@@ -1,16 +1,19 @@
+import { ResourceIcon } from '../../components/ResourceIcon';
 import { ChangePassword } from '../../pages/login/ChangePassword';
 import { authenticationApi } from '../../api/authentication';
 import { ErrorContent } from '../../components/ErrorContent';
 import { LanguageSelector } from '../../stores/preferences';
 import { t } from '../../locales';
 import { useTranslation } from 'react-i18next';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { App, Avatar, Button, Drawer, Dropdown, Menu, type MenuProps } from 'antd';
 import { ChevronDown, LockKeyhole, LogOut, Menu as MenuIcon } from 'lucide-react';
-import { MENU_DEFINITIONS } from '@halfacre/contracts';
+import type { ResourceNode } from '@halfacre/contracts';
+import { navigationResources, pageResources, resourceAncestors } from '../../common/access';
+import { resourceName } from '../../common/resource-name';
 import { Link, Navigate, Outlet, useLocation } from 'react-router-dom';
 import { normalizeError } from '../../api/client';
-import { Brand, ErrorNotice, menuIcons } from '../../components/index';
+import { Brand, ErrorNotice } from '../../components/index';
 import { useSession } from '../../stores/session';
 import { BusinessPage } from './BusinessPage';
 import { SidebarFooter } from './SidebarFooter';
@@ -24,36 +27,57 @@ export function AppShell() {
   const [passwordOpen, setPasswordOpen] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
   const logoutPending = useRef(false);
+  const active = useRef(false);
+  const logoutController = useRef<AbortController | null>(null);
+  useEffect(() => {
+    active.current = true;
+    return () => {
+      active.current = false;
+      logoutController.current?.abort();
+    };
+  }, []);
   if (!user) return <Navigate to="/login" replace />;
-  const visibleMenus = MENU_DEFINITIONS.filter((menu) =>
-    menu.adminOnly ? user.isAdmin : menu.id === 'workspace' || user.menuIds.includes(menu.id),
-  );
-  const current = MENU_DEFINITIONS.find((menu) => menu.path === location.pathname);
-  const items: MenuProps['items'] = (['workspace', 'administration'] as const).flatMap((group) => {
-    const entries = visibleMenus.filter((menu) => menu.group === group);
-    return entries.length
-      ? [
-          {
-            key: group,
-            type: 'group' as const,
-            label: t(`navigation:groups.${group}`),
-            children: entries.map((menu) => ({
-              key: menu.id,
-              icon: menuIcons[menu.id],
-              label: (
-                <Link
-                  to={menu.path}
-                  onClick={() => setDrawerOpen(false)}
-                  aria-current={current?.id === menu.id ? 'page' : undefined}
-                >
-                  {t(menu.label)}
-                </Link>
-              ),
-            })),
-          },
-        ]
-      : [];
-  });
+  const current = pageResources(user.resources).find((menu) => menu.path === location.pathname);
+  function navigationItems(resources: ResourceNode[]): MenuProps['items'] {
+    return resources.map((resource) => {
+      const label =
+        resource.granted && resource.pageKey && resource.path ? (
+          <Link
+            to={resource.path}
+            onClick={(event) => {
+              event.stopPropagation();
+              setDrawerOpen(false);
+            }}
+            aria-current={current?.id === resource.id ? 'page' : undefined}
+          >
+            {resourceName(resource)}
+          </Link>
+        ) : (
+          resourceName(resource)
+        );
+      const item = {
+        key: resource.id,
+        label,
+        icon: <ResourceIcon resource={resource} />,
+      };
+      if (resource.type === 'group')
+        return {
+          ...item,
+          type: 'group' as const,
+          label: (
+            <span className="resource-navigation-group">
+              <ResourceIcon resource={resource} size={15} />
+              {label}
+            </span>
+          ),
+          children: navigationItems(resource.children),
+        };
+      if (resource.children.length)
+        return { ...item, children: navigationItems(resource.children) ?? [] };
+      return item;
+    });
+  }
+  const items = navigationItems(navigationResources(user.resources));
   const sidebar = (
     <>
       <Link
@@ -65,7 +89,13 @@ export function AppShell() {
         <Brand compact />
       </Link>
       <nav aria-label={t('navigation:mainNavigation')} className="main-nav">
-        <Menu mode="inline" selectedKeys={current ? [current.id] : []} items={items} />
+        <Menu
+          key={location.pathname}
+          mode="inline"
+          selectedKeys={current ? [current.id] : []}
+          defaultOpenKeys={current ? resourceAncestors(user.resources, current.id) : []}
+          items={items}
+        />
       </nav>
       <SidebarFooter />
     </>
@@ -74,15 +104,18 @@ export function AppShell() {
   async function logout() {
     if (logoutPending.current) return;
     logoutPending.current = true;
+    const abort = new AbortController();
+    logoutController.current = abort;
     setLoggingOut(true);
     try {
-      await authenticationApi.logout();
-      clear();
+      await authenticationApi.logout(abort.signal);
+      if (active.current) clear();
     } catch (cause) {
-      void message.error(<ErrorContent error={normalizeError(cause)} />);
+      if (active.current) void message.error(<ErrorContent error={normalizeError(cause)} />);
     } finally {
       logoutPending.current = false;
-      setLoggingOut(false);
+      logoutController.current = null;
+      if (active.current) setLoggingOut(false);
     }
   }
 
@@ -93,10 +126,11 @@ export function AppShell() {
       </a>
       <aside className="sidebar">{sidebar}</aside>
       <Drawer
+        rootClassName="app-drawer-root"
         title={t('navigation:navigationMenu')}
         aria-label={t('navigation:navigationMenu')}
         placement="left"
-        width={288}
+        size={288}
         open={drawerOpen}
         onClose={() => setDrawerOpen(false)}
         className="navigation-drawer"
@@ -117,7 +151,7 @@ export function AppShell() {
             <span className="topbar-product">{t('navigation:teacherWorkspace')}</span>
             <span className="breadcrumb-slash">/</span>
             <span className="topbar-current">
-              {current ? t(current.label) : t('navigation:page')}
+              {current ? resourceName(current) : t('navigation:page')}
             </span>
           </div>
           <div className="topbar-right">
@@ -137,6 +171,14 @@ export function AppShell() {
                     label: t('navigation:changePassword'),
                     icon: <LockKeyhole size={16} />,
                   },
+                  ...(user.isAdmin
+                    ? [
+                        {
+                          key: 'resources',
+                          label: <Link to="/_system/resources">{t('navigation:resources')}</Link>,
+                        },
+                      ]
+                    : []),
                   { type: 'divider' },
                   { key: 'logout', label: t('navigation:signOut'), icon: <LogOut size={16} /> },
                 ],

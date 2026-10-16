@@ -2,9 +2,9 @@
 import { expect, test, type BrowserContext, type Locator, type Page } from '@playwright/test';
 import { writeFile } from 'node:fs/promises';
 import { accountsPageFixture, pageFixture } from './paged-fixtures';
+import { fixtureAccess, fixtureResourceBindings, resourceIdsForPages } from './rbac-fixtures';
 test.use({ locale: 'zh-CN' });
 import {
-  MENU_DEFINITIONS,
   type Account,
   type AttendanceDetail,
   type AttendanceRecord,
@@ -35,7 +35,9 @@ const roles: Role[] = [
     name: '班主任',
     description: '管理班级名册，记录出勤，开展课堂互动。',
     builtIn: false,
-    menuIds: ['workspace', 'classes', 'attendance', 'random-roll-call'],
+    resourceIds: resourceIdsForPages(['workspace', 'classes', 'attendance', 'random-roll-call']),
+    manageable: true,
+    assignable: true,
     accountCount: 12,
   },
   {
@@ -44,7 +46,9 @@ const roles: Role[] = [
     name: '系统管理员',
     description: '维护账户、角色与菜单授权。',
     builtIn: true,
-    menuIds: MENU_DEFINITIONS.map((menu) => menu.id),
+    resourceIds: resourceIdsForPages(),
+    manageable: true,
+    assignable: true,
     accountCount: 1,
   },
 ];
@@ -56,6 +60,7 @@ const accounts: Account[] = [
     status: 'active',
     roleIds: [roles[0]!.id],
     roles: [roles[0]!],
+    manageable: true,
     createdAt: classroom.createdAt,
   },
   {
@@ -66,6 +71,7 @@ const accounts: Account[] = [
     roleIds: [],
     roles: [],
     createdAt: classroom.createdAt,
+    manageable: true,
   },
 ];
 const records: AttendanceRecord[] = [
@@ -97,8 +103,7 @@ const user: SessionUser = {
   username: 'lin.teacher',
   displayName: '林老师',
   roles: [{ id: '910000000000000003', code: 'admin', name: '系统管理员', builtIn: true }],
-  menuIds: MENU_DEFINITIONS.map((menu) => menu.id),
-  permissions: [...new Set(MENU_DEFINITIONS.flatMap((menu) => menu.permissions))],
+  ...fixtureAccess(),
   isAdmin: true,
 };
 
@@ -197,7 +202,8 @@ async function mockApi(context: BrowserContext, signedIn = true) {
               absenceReason: (row) => row.absenceReason,
             },
           ),
-        '/api/menus': MENU_DEFINITIONS,
+        '/api/resources': fixtureAccess().resources,
+        '/api/resource-bindings': fixtureResourceBindings,
         '/api/audit/events': { items: [], total: 0, page: 1, pageSize: 20 },
       };
       if (request.method() === 'GET' && path in responses) {
@@ -551,9 +557,9 @@ for (const viewport of [
           ready: () => page.getByRole('table').getByText('班主任', { exact: true }),
         },
         {
-          path: '/authorization',
-          name: 'authorization',
-          ready: () => page.getByRole('heading', { name: '班主任', exact: true }),
+          path: '/resources',
+          name: 'resources',
+          ready: () => page.getByRole('table', { name: '资源管理', exact: true }),
         },
         {
           path: '/audit',
@@ -682,11 +688,11 @@ for (const width of [1440, 390]) {
           following: '.class-picker-list, .ant-table thead',
         },
         {
-          name: 'role-picker',
-          path: '/authorization',
-          search: '搜索待授权角色',
-          ready: '.role-choice',
-          following: '.role-picker-list, .authorization-header',
+          name: 'roles',
+          path: '/roles',
+          search: '搜索角色',
+          ready: '.ant-table tbody tr[data-row-key]',
+          following: '.ant-table thead',
         },
       ];
       const measurements: Record<string, unknown> = {};
@@ -2077,6 +2083,22 @@ for (const feature of [
     });
     await page.keyboard.press('Escape');
     await expect(dialog).not.toBeVisible();
+    await page.setViewportSize({ width: 390, height: 1000 });
+    await page.getByRole('button', { name: '打开导航菜单', exact: true }).click();
+    const drawer = page.locator('.navigation-drawer.ant-drawer-section');
+    await expect(drawer).toBeVisible();
+    await expect(drawer).toHaveCSS('background-color', 'rgb(255, 255, 255)');
+    await expect(drawer).toHaveCSS('backdrop-filter', 'none');
+    await expect(page.locator('.app-drawer-root .ant-drawer-mask')).toHaveCSS(
+      'backdrop-filter',
+      'none',
+    );
+    await page.screenshot({
+      path: testInfo.outputPath(`${feature.name}-drawer.png`),
+      animations: 'disabled',
+    });
+    await page.keyboard.press('Escape');
+    await expect(drawer).not.toBeVisible();
     await client.detach();
   });
 }

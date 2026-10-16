@@ -7,6 +7,8 @@ export function ErrorContent({ error }: { error: AppError }) {
   const params = { ...(issue?.params ?? error.params ?? {}) };
   if (typeof params.field === 'string')
     params.field = t(`fields.${params.field}`, { defaultValue: t('input') });
+  if (error.code === 'INVALID_RESOURCE' && typeof params.reason === 'string')
+    params.reason = t(`resourceReasons.${params.reason}`, { defaultValue: t('input') });
   const text = i18n.exists(`errors:${key}`) ? t(key, params) : t('REQUEST_FAILED');
   const field = issue?.path.at(-1);
   return (

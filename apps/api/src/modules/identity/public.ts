@@ -1,10 +1,6 @@
-import type { Permission, SessionUser } from '@halfacre/contracts';
+import type { SessionUser } from '@halfacre/contracts';
 import type { OperationContext } from '../../platform/database/context.js';
-export interface PermissionRequirement {
-  anyOf?: Permission[];
-  allOf?: Permission[];
-  administrator?: boolean;
-}
+export type PermissionRequirement = { method: string; url: string } | null;
 export interface IdentityCapability {
   read(tokenHash?: string, requirement?: PermissionRequirement): Promise<SessionUser>;
   mutate<T>(

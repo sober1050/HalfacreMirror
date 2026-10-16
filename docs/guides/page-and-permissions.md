@@ -1,66 +1,43 @@
-# 接入页面、菜单与权限
+# 接入页面、资源与权限
 
 [文档导航](../README.md) · [场景指南](README.md) · [前端架构](../architecture/frontend.md)
 
 ## 适用场景与前置阅读
 
-用于增加独立业务入口，或调整已有页面的布局与可访问范围。先读[共享菜单与权限](../contracts/permissions.md)、[应用壳](../frontend/app-shell.md)、[业务容器](../frontend/business-page.md)及[界面规范](../standards/ui.md)。只修改已有班级中的学生表单时，沿用现有 `classes` 菜单，无需创建新权限体系。
+用于新增页面、按钮和接口，或调整资源树、页面路径和授权范围。先读[共享资源契约](../contracts/permissions.md)、[资源管理](../modules/resources.md)、[角色授权](../modules/roles-authorization.md)与[应用壳](../frontend/app-shell.md)。菜单可见、路由可见、按钮可见与 API 可执行分别验证；审计和资源维护也可通过普通角色委派。
 
-本指南以当前 `/classes` 为普通入口，`/audit` 为仅内建管理员入口的对照。菜单可见、路由可见与 API 可执行是不同检查点；成功标准是三处与既定业务授权一致。
+## 1. 登记代码实现的能力
 
-## 接入步骤
+在[资源契约](../../packages/contracts/src/access.ts)登记 pageKey/actionKey 及业务接口绑定。pageKey 对应[页面组件注册](../../apps/web/src/routes/pages.tsx)，actionKey 对应业务页面中的按钮能力检查。后台可以配置页面路径、目录和绑定，但不能生成任意组件或执行外部代码。
 
-### 1. 定义稳定菜单与权限
+后端所属模块使用[路由注册](../../apps/api/src/platform/http/contracts.ts)声明 method、URL 模板和访问策略；资源接口无匹配授权时默认拒绝。不同动作需要独立鉴权时使用独立端点，例如账户资料编辑、角色绑定和启停分别拥有自己的请求协议。
 
-[access.ts](../../packages/contracts/src/access.ts)拥有 `menuIds`、`grantableMenuIds`、`permissionIds`、`MENU_DEFINITIONS` 和授权输入 schema。普通菜单登记稳定 ID、路径、分组、三语标题 key 和对应权限；只在确有独立能力时新增权限。菜单定义中的 description key 不授权把说明文案展示到后台页面。
+## 2. 组合资源树
 
-审计的既定边界是 `adminOnly: true`，不在 `grantableMenuIds`，不可通过给普通角色授菜单取得访问。不要将此例外机械复制到普通业务。
+在资源管理页创建分组和菜单，菜单可以嵌套菜单，也可以不链接页面。页面初始化接口直接放在菜单下；按钮下放执行动作必需的 API。同一端点可在不同页面或按钮下登记多个叶子，任一叶子的直属菜单/按钮已获授即可执行同一个接口。
 
-新增可授予菜单需同步[角色菜单模型 CHECK](../../apps/api/src/modules/identity/models/schema.ts)、新的顺序迁移和[种子策略](../../apps/api/src/modules/identity/repositories/seed.ts)。显式规定已有角色如何升级，并保留之后的主动撤权；修改 seed 不等于已升级存量数据库。完整规则见[角色授权模块](../modules/roles-authorization.md)与[数据库](../backend/database.md)。
+名称保存为单个字符串：初始化资源可使用已有三语翻译 key，自建名称保留录入原文。系统按钮、字段、错误和状态仍同步简中、英文和日文。后台页面只显示必要字段与操作，不添加功能说明、机制介绍或教程。
 
-### 2. 先落实服务端访问边界
+## 3. 保存角色授权
 
-各路由按[身份能力](../backend/authorization.md)执行 `identity.read` 或 `identity.mutate`，明确 anyOf/allOf。owner 取当前认证用户，不接受请求体指定归属。班级、学生和点名按账户隔离，内建管理员也无跨账户例外。
+从角色管理的行操作打开资源授权抽屉。授权树只展示分组、菜单和按钮。联动模式批选并补父链，非联动逐项调整；两者保存时都校验页面入口和父链。API 不参与勾选或角色保存，始终随直属已授菜单/按钮在运行时派生；新增子菜单和按钮仍需明确授权。
 
-验证直接访问 API、会话保留但权限已撤销、他人资源 ID 三种路径。接口开发接法见[接口与列表查询](api-and-list-query.md)，公共能力调用见[跨模块修改](cross-module-change.md)。
+资源定义修改保留已有角色关联。已授父节点下新增 API 即时生效；删除或移动 API 后按当前父节点重新鉴权；普通账户没有其他已授权匹配 API 时返回 403。历史独立 API 关联不能绕过父节点授权。角色再保存时只保留明确选择的分组/菜单/按钮，未知失效 ID 仍需显式手动清理。
 
-### 3. 把页面放入现有路由壳
+## 4. 接入页面与展示
 
-业务组件放在 `apps/web/src/pages/<业务>/`，在[ApplicationRoutes](../../apps/web/src/routes/index.tsx)的 `AppShell` 子路由中登记。[App.tsx](../../apps/web/src/App.tsx)仅委托路由表；无需向其中加入路由或创建新的 Provider。
+[动态路由](../../apps/web/src/routes/index.tsx)按会话资源的 path/pageKey 生成页面，以当前账户 ID 隔离业务状态；[ProtectedRoute](../../apps/web/src/routes/ProtectedRoute.tsx)检查资源是否明确获授。导航、工作台和标题共用账户资源树，不重新维护一份静态菜单目录。
 
-当前班级入口的接线节选如下，已有 `user`、组件 import 和上层 `Routes` 上下文，未独立执行：
+`AppShell` 已经提供 `BusinessPage`、滚动区和页脚。页面只组合现有业务面板、表格、工具栏和表单。按钮根据会话 actionKeys 控制展示，不用 API 是否当前可调用推断按钮显隐；资源改动造成缺依赖的既有按钮也应保留并呈现请求错误。
 
-```tsx
-<Route
-  path="classes"
-  element={
-    <ProtectedRoute menuId="classes">
-      <ClassesPage key={user?.id} />
-    </ProtectedRoute>
-  }
-/>
-```
+## 5. 服务端范围和失败检查
 
-[`ProtectedRoute`](../../apps/web/src/routes/ProtectedRoute.tsx)检查菜单快照，并对 audit 单独检查 `isAdmin`；没有访问范围时显示简短状态和返回工作台操作。以账户 ID 为 key 隔离旧页面状态，不能以语言为 key。
+角色授权与资源改绑必须验证当前操作 API、目标原能力、新能力及受影响角色范围，不能通过移动节点或改写 method/url 向上授权。资源删除按删除 API 及普通节点的原始目标关系或 API 的当前直属父节点派生关系执行，影响共享定义的所有引用角色但不改变任何授权关联，具体边界见[资源管理](../modules/resources.md)。班级、学生、点名继续使用可信账户 ID 检查归属，管理员也不例外；菜单和 API 授权不替代 owner 校验。
 
-[AppShell](../../apps/web/src/layouts/AppLayout/AppShell.tsx)已经安装 `BusinessPage`、主滚动区和页脚。页面只组合业务面板；不要重新包主框架、设置整页最大宽度或重复添加页面大标题。列表直接组合公共 DataTable/工具栏/分页，间距使用公共变量。
-
-### 4. 让导航、图标与三语一致
-
-[menuIcons](../../apps/web/src/components/index.tsx)按 `MenuId` 提供图标；壳与[工作台](../../apps/web/src/pages/workspace/WorkspacePage.tsx)共同消费菜单目录，不另建页面专属导航表。标题同时维护[中文](../../apps/web/src/locales/zh-CN/messages.json)、[英文](../../apps/web/src/locales/en-US/messages.json)和[日文](../../apps/web/src/locales/ja-JP/messages.json)。普通图标无需进入菜单映射。
-
-壳通过 `menu.path === location.pathname` 选取当前标题；新增嵌套路径时必须同步核对匹配，不能假设任意子路径会自动继承标题。移动导航与桌面侧栏共用内容，选择链接后关闭抽屉；完整行为见[应用壳参考](../frontend/app-shell.md)。
-
-## 失败与边界
-
-- 无登录访问业务页跳转登录；已登录访问 `/login` 返回工作台；未知路径显示未找到状态。
-- 菜单隐藏或路由拒绝不替代 API 403/归属检查；后台撤权后服务端立即按最新授权处理，会话展示在后续刷新更新。
-- 首次会话连接失败可重试，已登录刷新失败保留内容并显示错误；旧身份 401 不清除新登录，业务旧成功响应另行隔离。
-- 文案只放标题、必要操作和状态，不添加页面介绍、权限机制解释、Tooltip 教学。登录品牌区例外不扩展到业务页面。
-- 换语不重挂载页面；桌面/移动导航都保留可访问名称和键盘操作。
+未登录跳登录页，无资源路径显示简短状态，未知页面绑定不能加载；接口分别返回 401、403 或目标归属不匹配的 404。读请求取消、旧身份响应隔离、写入防重与换语遵循[异步规则](../standards/coding.md#请求查询与异步状态)。
 
 ## 验收与文档同步
 
-参考[工作空间浏览器测试](../../tests/browser/workspace.spec.ts)检查菜单、移动抽屉与登录状态，[UI 测试](../../tests/browser/ui.spec.ts)检查桌面/手机布局、横向溢出和弹窗，[三语测试](../../tests/browser/modernization.spec.ts)检查语言与状态保留。真实权限、撤权和资源隔离通过[API 集成测试](../../apps/api/test/integration.test.ts)验证；执行入口见[测试规范](../standards/testing.md)。
+运行共享契约检查、真实独立数据库集成测试及[浏览器工作流](../../tests/browser/workspace.spec.ts)。至少覆盖菜单嵌套、动态路径、只读页面、按钮独立授权、非联动缺依赖、旧角色缺 API 的 403、资源/审计委派、直接 API 访问和撤权。桌面与手机都检查导航和抽屉，切换三语确认状态保留。
 
-同步共享菜单/权限、消费者、业务模块说明及导航。新增业务按[模块模板](../templates/module.md)完成文档，授权与迁移要求写明当前行为；交付如实报告实际检查和跳过项。
+同步对应业务模块、资源契约、后端权限与前端能力索引。当前 RBAC 基线使用新库初始化，不保留旧菜单协议和独立授权页；迁移与环境说明见[数据库](../backend/database.md)。

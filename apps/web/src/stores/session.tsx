@@ -62,6 +62,15 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     void refresh();
     window.addEventListener('session-expired', clear);
+    let refreshingAccess = false;
+    const onAccessChanged = () => {
+      if (refreshingAccess) return;
+      refreshingAccess = true;
+      void refresh().finally(() => {
+        refreshingAccess = false;
+      });
+    };
+    window.addEventListener('access-changed', onAccessChanged);
     const onFocus = () => {
       void refresh();
     };
@@ -69,6 +78,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     return () => {
       revision.current += 1;
       window.removeEventListener('session-expired', clear);
+      window.removeEventListener('access-changed', onAccessChanged);
       window.removeEventListener('focus', onFocus);
     };
   }, [clear, refresh]);

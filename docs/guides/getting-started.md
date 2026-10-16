@@ -12,7 +12,7 @@
 pnpm install --frozen-lockfile
 ```
 
-当前使用独立数据库基线，不升级旧UUID库。已有 `.env`、数据库和卷全部保留，另建未跟踪的 `.env.modernized`：
+当前使用独立 RBAC 数据库基线，不升级旧菜单数据库或旧 UUID 库。已有 `.env`、数据库和卷全部保留，另建未跟踪的 `.env.modernized`：
 
 ```bash
 cp .env.example .env.modernized

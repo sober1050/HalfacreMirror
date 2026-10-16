@@ -1,6 +1,7 @@
 // Existing end-to-end business flows use the primary language.
 import { expect, test, type BrowserContext, type Page } from '@playwright/test';
 test.use({ locale: 'zh-CN' });
+import { fixtureAccess } from './rbac-fixtures';
 import type {
   Classroom,
   RandomRollCallStudent,
@@ -41,8 +42,7 @@ function user(id = '910000000000000000'): SessionUser {
     username: id,
     displayName: id === '910000000000000000' ? '边界教师甲' : '边界教师乙',
     roles: [{ id: '910000000000000009', code: 'teacher', name: '教师', builtIn: true }],
-    menuIds: ['workspace', 'random-roll-call'],
-    permissions: ['random-roll-call.use'],
+    ...fixtureAccess(['workspace', 'random-roll-call']),
     isAdmin: false,
   };
 }

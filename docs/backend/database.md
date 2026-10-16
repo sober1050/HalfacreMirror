@@ -4,16 +4,16 @@
 
 ## 职责与边界
 
-[数据库连接](../../apps/api/src/platform/database/client.ts)提供 UTC 连接池和 Drizzle；[基线验证](../../apps/api/src/platform/database/baseline.ts)拒绝旧库、错误 lineage 与外键。仅支持当前雪花 ID 数据库基线，不提供旧 UUID 数据、旧 URL 或旧浏览器进度兼容。现有本地库不会自动删除或迁移，开发和验收使用新库。
+[数据库连接](../../apps/api/src/platform/database/client.ts)提供 UTC 连接池和 Drizzle；[基线验证](../../apps/api/src/platform/database/baseline.ts)拒绝旧库、错误 lineage 与外键。仅支持当前 RBAC 雪花 ID 数据库基线，不提供旧菜单数据库、UUID 数据、旧授权 URL 或旧浏览器进度兼容。不兼容的旧本地库不会自动删除或迁移；已有当前 RBAC 基线的数据库通过新增顺序迁移升级，开发与验收环境分别隔离。
 
 ## 公开接口
 
-| 符号                                              | 参数/返回值                             | 生命周期                                   |
-| ------------------------------------------------- | --------------------------------------- | ------------------------------------------ |
-| `createDatabase(databaseUrl, reportIdleError?)`   | 返回 db 和 pool；可选回调只接收安全诊断 | 始终监听池 error，调用者最终 `pool.end()`  |
-| `migrateDatabase(databaseUrl, directory?)`        | Promise<void>，默认源码迁移目录         | 拥有迁移锁、连接与迁移发号节点             |
-| `assertCurrentDatabase(client)`                   | 接受可 query 的连接/池                  | 核对基线固定 SHA、必需三条基线记录和零外键 |
-| `seedDatabase(databaseUrl, username?, password?)` | 默认用户名 admin；返回 created/existing | 自有连接、节点 2、持锁事务；拒绝不兼容库   |
+| 符号                                              | 参数/返回值                             | 生命周期                                  |
+| ------------------------------------------------- | --------------------------------------- | ----------------------------------------- |
+| `createDatabase(databaseUrl, reportIdleError?)`   | 返回 db 和 pool；可选回调只接收安全诊断 | 始终监听池 error，调用者最终 `pool.end()` |
+| `migrateDatabase(databaseUrl, directory?)`        | Promise<void>，默认源码迁移目录         | 拥有迁移锁、连接与迁移发号节点            |
+| `assertCurrentDatabase(client)`                   | 接受可 query 的连接/池                  | 核对基线固定 SHA、必需迁移记录和零外键    |
+| `seedDatabase(databaseUrl, username?, password?)` | 默认用户名 admin；返回 created/existing | 自有连接、节点 2、持锁事务；拒绝不兼容库  |
 
 这些接口由 bootstrap、迁移/seed CLI 或测试环境拥有，业务模块通过注入 Runtime 工作，不为一个请求另建连接池。`assertCurrentDatabase` 验证当前必需基线，逐文件 checksum 检查由迁移器负责，不能把启动检查当成迁移执行。
 
@@ -21,13 +21,13 @@
 
 ## 使用示例
 
-[迁移 CLI](../../apps/api/scripts/migrate.ts)先加载显式环境再迁移，[seed CLI](../../apps/api/scripts/seed.ts)只在兼容新库上初始化；生产构建提供 `dist/migrate.js`、`dist/seed.js` 和 `dist/migrations/`。命令本身会改配置指向的新库，不能用运行库替代测试库。本页不声称命令示例已独立执行。
+[迁移 CLI](../../apps/api/scripts/migrate.ts)先加载显式环境再迁移，[seed CLI](../../apps/api/scripts/seed.ts)只在兼容新库上初始化；生产构建提供 `dist/migrate.js`、`dist/seed.js` 和 `dist/migrations/`。运行进程、迁移及 seed 重新取得发号节点时，都会按[发号水位](identifiers.md#状态与副作用)等待墙钟越过旧预留范围；每次定时器唤醒重算剩余等待，提前唤醒不当作回拨，原有 2000ms 差距/单调预算及墙钟倒退保护保持。命令本身会改配置指向的新库，不能用运行库替代测试库。本页不声称命令示例已独立执行。
 
 ## 状态与副作用
 
 ### 新基线
 
-[0001_platform.sql](../../apps/api/migrations/0001_platform.sql)创建发号状态和迁移登记；[0002_business.sql](../../apps/api/migrations/0002_business.sql)创建身份、班级、出勤表；[0003_audit.sql](../../apps/api/migrations/0003_audit.sql)创建审计。全部 13 张表以雪花 BIGINT 为主键，保留关系组合唯一性、token_hash 唯一性和请求幂等唯一性。`request_id` 仍为客户端 UUID，学生 `sort_order` 仍为排序 identity。
+[0001_platform.sql](../../apps/api/migrations/0001_platform.sql)创建发号状态和迁移登记；[0002_business.sql](../../apps/api/migrations/0002_business.sql)创建身份、班级、出勤表；[0003_audit.sql](../../apps/api/migrations/0003_audit.sql)创建审计；[0004_resource_presentation.sql](../../apps/api/migrations/0004_resource_presentation.sql)为已有 RBAC 资源补充 icon_key，并仅把自动生成的接口地址名称替换为功能翻译 key，保留自定义名称、角色关联和业务历史。所有表以雪花 BIGINT 为主键，保留关系组合唯一性、token_hash 唯一性和请求幂等唯一性。`request_id` 仍为客户端 UUID，学生 `sort_order` 仍为排序 identity。
 
 所有模块内及跨模块均禁止 FOREIGN KEY、REFERENCES、数据库级联、SET NULL 与模拟级联触发器。只保留主键、唯一约束、普通索引和业务 CHECK。模型分别由[身份](../../apps/api/src/modules/identity/models/schema.ts)、[班级](../../apps/api/src/modules/classes/models/schema.ts)、[出勤](../../apps/api/src/modules/attendance/models/schema.ts)、[审计](../../apps/api/src/modules/audit/models/schema.ts)拥有。
 
@@ -41,13 +41,13 @@
 
 ### 应用维护关系
 
-班级删除在同一安全锁事务内通知出勤能力，将历史 classId、studentId 置空，再删除本班学生和班级；学生删除先置空历史 studentId。历史姓名、学号、班名、时间和结果保留。start request 的原 classId 始终保留，保证删除班级后重试仍定位原记录。角色被账户引用时拒绝删除；允许删除时先清理 role_menus。
+班级删除在同一安全锁事务内通知出勤能力，将历史 classId、studentId 置空，再删除本班学生和班级；学生删除先置空历史 studentId。历史姓名、学号、班名、时间和结果保留。start request 的原 classId 始终保留，保证删除班级后重试仍定位原记录。角色被账户引用时拒绝删除；删除角色时先清理该角色的 role_resources。删除资源定义则不同：仅有子节点时拒绝，允许删除被角色引用的叶子，只删除 resources 行并保留 role_resources 原始关联，直到显式保存角色授权清理。
 
 所有写入先检查身份与父资源存在性、归属；全局安全锁串行父删除与子创建，避免没有数据库外键时的检查/写入竞态。当前无账户删除或出勤记录删除 API，不增加隐含清理路径。直接 SQL 绕过应用不保证这些关系，运维不得随意删业务记录。
 
 ### Seed
 
-[seed 装配](../../apps/api/src/bootstrap/seed.ts)在基线验证后调用[身份初始化](../../apps/api/src/modules/identity/repositories/seed.ts)。只创建缺失的内建角色，admin 补齐可授予菜单；新 teacher 授予班级/出勤/随机功能，既有 teacher 不恢复已撤销的工具权限。已有同名账户保留密码、状态及角色，首次创建要求显式有效管理员密码，无默认密码。
+[seed 装配](../../apps/api/src/bootstrap/seed.ts)在基线验证后调用[身份初始化](../../apps/api/src/modules/identity/repositories/seed.ts)。新库创建资源目录、内建角色及初始资源关联；重复初始化不改写现有资源目录或补回已撤销的授权。已有同名账户保留密码、状态及角色，首次创建要求显式有效管理员密码，无默认密码。
 
 ## 真实消费者
 

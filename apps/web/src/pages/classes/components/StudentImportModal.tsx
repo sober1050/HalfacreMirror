@@ -6,7 +6,7 @@ import { t } from '../../../locales';
 import { useTranslation } from 'react-i18next';
 import { type AppError } from '../../../common/errors';
 import { useEffect, useRef, useState } from 'react';
-import { App, Button, Input, Spin, Table } from 'antd';
+import { Alert, App, Button, Input, Spin, Table } from 'antd';
 import { Download, FileSpreadsheet, List, Upload } from 'lucide-react';
 import type { Classroom } from '@halfacre/contracts';
 import { normalizeError } from '../../../api/client';
@@ -191,19 +191,27 @@ export function StudentImportModal({
       {preview && (
         <div className="student-import-preview">
           {preview.errors.length > 0 ? (
-            <div className="student-import-errors" role="alert">
-              <strong>{t('classes:correctTheseIssuesBeforeImportingNoStudentsWillBe')}</strong>
-              <ul>
-                {preview.errors.slice(0, 10).map((message, index) => (
-                  <li key={index}>
-                    <ErrorContent error={message} />
-                  </li>
-                ))}
-              </ul>
-              {preview.errors.length > 10 && (
-                <p>{t('classes:additionalErrors', { v0: preview.errors.length - 10 })}</p>
-              )}
-            </div>
+            <Alert
+              className="student-import-errors error-notice"
+              role="alert"
+              type="error"
+              showIcon
+              title={t('classes:correctTheseIssuesBeforeImportingNoStudentsWillBe')}
+              description={
+                <>
+                  <ul>
+                    {preview.errors.slice(0, 10).map((message, index) => (
+                      <li key={index}>
+                        <ErrorContent error={message} />
+                      </li>
+                    ))}
+                  </ul>
+                  {preview.errors.length > 10 && (
+                    <p>{t('classes:additionalErrors', { v0: preview.errors.length - 10 })}</p>
+                  )}
+                </>
+              }
+            />
           ) : (
             <p
               className="student-import-summary"

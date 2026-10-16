@@ -1,3 +1,5 @@
+import { flattenResources, type Resource } from '@halfacre/contracts';
+import { pageResourceIds } from './resource-fixtures.js';
 import assert from 'node:assert/strict';
 import { after, afterEach, before, beforeEach, describe, it } from 'node:test';
 import pg from 'pg';
@@ -33,6 +35,7 @@ describe(
     let pool: pg.Pool;
     let adminCookie: string;
     let adminId: string;
+    let catalog: Resource[];
     let teacherRoleId: string;
     let sequence = 810000000000000000n;
     const nextId = () => String(sequence++);
@@ -162,7 +165,7 @@ describe(
     });
     beforeEach(async () => {
       await pool.query(
-        'TRUNCATE audit_events, attendance_start_requests, attendance_entries, attendance_sessions, students, classes, sessions, account_roles, role_menus, accounts, roles',
+        'TRUNCATE audit_events, attendance_start_requests, attendance_entries, attendance_sessions, students, classes, sessions, account_roles, role_resources, resources, accounts, roles',
       );
       await seedDatabase(databaseUrl!, 'admin', password);
       app = await buildApp({
@@ -176,6 +179,7 @@ describe(
       const admin = await login('admin');
       adminCookie = admin.cookie;
       adminId = admin.user.id;
+      catalog = flattenResources(admin.user.resources);
       teacherRoleId = (
         await pool.query<{ id: string }>("SELECT id FROM roles WHERE code='teacher'")
       ).rows[0]!.id;
@@ -298,14 +302,19 @@ describe(
       const managerRole = await createRole('accounts_only', 'Account manager');
       const grant = await app.inject({
         method: 'PUT',
-        url: `/api/roles/${managerRole.id}/menus`,
+        url: `/api/roles/${managerRole.id}/resources`,
         headers: { ...writeHeaders, cookie: adminCookie },
-        payload: { menuIds: ['accounts'] },
+        payload: { resourceIds: pageResourceIds(catalog, ['accounts']) },
       });
       assert.equal(grant.statusCode, 200, grant.body);
       const manager = await createAccount('role_manager', 'Manager', [managerRole.id]);
       const managerCookie = (await login(manager.username)).cookie;
-      assert.ok((await page<Role>('/api/roles/page', {}, managerCookie)).total > 0);
+      assert.ok((await get<Role[]>('/api/roles', managerCookie)).length > 0);
+      assert.equal(
+        (await app.inject({ url: '/api/roles/page', headers: { cookie: managerCookie } }))
+          .statusCode,
+        403,
+      );
       for (const cookie of [teacherCookie, managerCookie])
         assert.equal(
           (await app.inject({ url: '/api/audit/events?sort=actor:asc', headers: { cookie } }))

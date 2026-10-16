@@ -1,6 +1,46 @@
 .data-table {
   min-width: 0;
 }
+/* Retain the native expand button and its keyboard behavior, with a flat chevron. */
+.data-table .ant-table .ant-table-row-expand-icon {
+  width: 24px;
+  height: 24px;
+  margin-top: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  box-shadow: none;
+  color: var(--muted);
+  outline: none;
+  transform: none;
+}
+.data-table .ant-table .ant-table-row-expand-icon:is(:focus, :active) {
+  color: var(--muted);
+}
+.data-table .ant-table .ant-table-row-expand-icon:hover {
+  color: var(--foreground);
+  background: var(--glass-hover);
+}
+.data-table .ant-table .ant-table-row-expand-icon:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+.data-table .ant-table .ant-table-row-expand-icon::before {
+  inset: 50% auto auto 50%;
+  width: 6px;
+  height: 6px;
+  border: solid currentColor;
+  border-width: 0 1.5px 1.5px 0;
+  background: transparent;
+  transform: translate(-50%, -50%) rotate(45deg);
+}
+.data-table .ant-table .ant-table-row-expand-icon-collapsed::before {
+  transform: translate(-50%, -50%) rotate(-45deg);
+}
+.data-table .ant-table .ant-table-row-expand-icon::after {
+  display: none;
+}
 .data-table .ant-spin-container {
   transition: none;
 }

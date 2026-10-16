@@ -1,3 +1,5 @@
+import { useAccess } from '../../hooks/useAccess';
+import { Access } from '../../components/Access';
 import { localizedMessage } from '../../components/LocalizedText';
 import { useFormatters } from '../../hooks/useFormatters';
 import { rolesPath } from '../../api/roles';
@@ -14,6 +16,7 @@ import {
   accountsPageSchema,
   resetPasswordSchema,
   updateAccountSchema,
+  updateAccountRolesSchema,
   type Account,
   type CreateAccountInput,
   type Role,
@@ -27,17 +30,17 @@ import { DataTable, ListToolbar } from '../../components/DataTable/index';
 import { useRemoteList } from '../../hooks/useRemoteList';
 import { usePagedList } from '../../hooks/usePagedList';
 
-type AccountValues = CreateAccountInput & Pick<UpdateAccountInput, 'status'>;
+type AccountValues = CreateAccountInput;
 const emptyAccount: AccountValues = {
   username: '',
   displayName: '',
   password: '',
   roleIds: [],
-  status: 'active',
 };
 
 export function AccountsPage() {
   useTranslation();
+  const { can } = useAccess();
   const { dateTime } = useFormatters();
   const { message } = App.useApp();
   const active = useRef(false);
@@ -59,22 +62,37 @@ export function AccountsPage() {
   const [pending, setPending] = useState(false);
   const [formError, setFormError] = useState<AppError | null>(null);
   const accountList = usePagedList<Account>(accountsPagePath(), accountsPageSchema);
-  const roleList = useRemoteList<Role>(rolesPath());
   const accounts = accountList.items;
-  const roles = roleList.items;
-  const loading = accountList.loading || roleList.loading;
-  const error = accountList.error ?? roleList.error;
-  const load = () => Promise.all([accountList.reload(), roleList.reload()]);
-  const assignable = roles.filter(
-    (role) =>
-      user?.isAdmin ||
-      (role.code !== 'admin' &&
-        role.menuIds.every((id) => id === 'workspace' || user?.menuIds.includes(id))),
-  );
-  const canManage = (account: Account) =>
-    Boolean(
-      user?.isAdmin || account.roleIds.every((id) => assignable.some((role) => role.id === id)),
-    );
+  const loading = accountList.loading;
+  const error = accountList.error;
+  const load = accountList.reload;
+  const [rolesTarget, setRolesTarget] = useState<Account | null>(null);
+  const canManage = (account: Account) => account.manageable;
+
+  async function assignRoles(values: { roleIds: string[] }) {
+    if (!rolesTarget || submitting.current) return;
+    const parsed = updateAccountRolesSchema.safeParse(values);
+    if (!parsed.success) {
+      setFormError(validationError(parsed.error));
+      return;
+    }
+    submitting.current = true;
+    setPending(true);
+    setFormError(null);
+    try {
+      await accountsApi.roles(rolesTarget.id, parsed.data);
+      if (!active.current) return;
+      const self = rolesTarget.id === user?.id;
+      setRolesTarget(null);
+      await load();
+      if (self && active.current) await refresh();
+    } catch (cause) {
+      if (active.current) setFormError(normalizeError(cause));
+    } finally {
+      submitting.current = false;
+      if (active.current) setPending(false);
+    }
+  }
 
   function searchAccounts() {
     const filters: Record<string, string> = {};
@@ -99,7 +117,6 @@ export function AccountsPage() {
             displayName: account.displayName,
             password: '',
             roleIds: [...account.roleIds],
-            status: account.status,
           },
     );
   }
@@ -108,7 +125,7 @@ export function AccountsPage() {
     const parsed =
       editing === 'new'
         ? createAccountSchema.safeParse(submittedValues)
-        : updateAccountSchema.safeParse(submittedValues);
+        : updateAccountSchema.safeParse({ displayName: submittedValues.displayName });
     if (!parsed.success) {
       setFormError(validationError(parsed.error));
       return;
@@ -144,11 +161,9 @@ export function AccountsPage() {
     setPending(true);
     setFormError(null);
     try {
-      await accountsApi.update(statusTarget.id, {
-        displayName: statusTarget.displayName,
-        roleIds: statusTarget.roleIds,
+      await accountsApi.status(statusTarget.id, {
         status: disabling ? 'disabled' : 'active',
-      } satisfies UpdateAccountInput);
+      });
       if (!active.current) return;
       setStatusTarget(null);
       void message.success(
@@ -225,9 +240,11 @@ export function AccountsPage() {
               }
               actions={{
                 create: (
-                  <Button type="primary" icon={<Plus size={17} />} onClick={() => edit('new')}>
-                    {t('accounts:createAccount')}
-                  </Button>
+                  <Access action="accounts.create">
+                    <Button type="primary" icon={<Plus size={17} />} onClick={() => edit('new')}>
+                      {t('accounts:createAccount')}
+                    </Button>
+                  </Access>
                 ),
               }}
               onSearch={searchAccounts}
@@ -305,41 +322,60 @@ export function AccountsPage() {
               key: 'actions',
               render: (_, account) => (
                 <div className="row-actions">
-                  <Button
-                    size="small"
-                    type="text"
-                    icon={<Pencil size={14} />}
-                    disabled={!canManage(account)}
-                    onClick={() => edit(account)}
-                  >
-                    {t('accounts:edit')}
-                  </Button>
-                  <Button
-                    size="small"
-                    type="text"
-                    icon={<KeyRound size={14} />}
-                    disabled={!canManage(account)}
-                    onClick={() => {
-                      setResetTarget(account);
-                      setResetPasswordValue('');
-                      setFormError(null);
-                    }}
-                  >
-                    {t('accounts:resetPassword')}
-                  </Button>
-                  <Button
-                    size="small"
-                    danger={account.status === 'active'}
-                    disabled={!canManage(account) || account.id === user?.id}
-                    onClick={() => {
-                      setStatusTarget(account);
-                      setFormError(null);
-                    }}
-                  >
-                    {account.status === 'active'
-                      ? t('accounts:disableAccount')
-                      : t('accounts:enableAccount')}
-                  </Button>
+                  <Access action="accounts.update">
+                    <Button
+                      size="small"
+                      type="text"
+                      icon={<Pencil size={14} />}
+                      disabled={!canManage(account)}
+                      onClick={() => edit(account)}
+                    >
+                      {t('accounts:edit')}
+                    </Button>
+                  </Access>
+                  <Access action="accounts.roles">
+                    <Button
+                      type="text"
+                      size="small"
+                      disabled={!canManage(account)}
+                      onClick={() => {
+                        setRolesTarget(account);
+                        setFormError(null);
+                      }}
+                    >
+                      {t('accounts:assignRoles')}
+                    </Button>
+                  </Access>
+                  <Access action="accounts.reset-password">
+                    <Button
+                      size="small"
+                      type="text"
+                      icon={<KeyRound size={14} />}
+                      disabled={!canManage(account)}
+                      onClick={() => {
+                        setResetTarget(account);
+                        setResetPasswordValue('');
+                        setFormError(null);
+                      }}
+                    >
+                      {t('accounts:resetPassword')}
+                    </Button>
+                  </Access>
+                  <Access action="accounts.status">
+                    <Button
+                      size="small"
+                      danger={account.status === 'active'}
+                      disabled={!canManage(account) || account.id === user?.id}
+                      onClick={() => {
+                        setStatusTarget(account);
+                        setFormError(null);
+                      }}
+                    >
+                      {account.status === 'active'
+                        ? t('accounts:disableAccount')
+                        : t('accounts:enableAccount')}
+                    </Button>
+                  </Access>
                 </div>
               ),
             },
@@ -349,7 +385,7 @@ export function AccountsPage() {
 
       <AppModal
         title={editing === 'new' ? t('accounts:createTeacherAccount') : t('accounts:editAccount')}
-        open={editing !== null}
+        open={editing !== null && can(editing === 'new' ? 'accounts.create' : 'accounts.update')}
         onClose={() => {
           setEditing(null);
           setValues(emptyAccount);
@@ -418,40 +454,7 @@ export function AccountsPage() {
               />
             </Form.Item>
           )}
-          <Form.Item
-            name="roleIds"
-            label={t('accounts:assignRoles')}
-            rules={[contractRule(createAccountSchema.shape.roleIds)]}
-            extra={!assignable.length ? t('accounts:noAssignableRoles') : undefined}
-          >
-            <Checkbox.Group
-              className="chip-list"
-              aria-label={t('accounts:assignRoles')}
-              disabled={pending}
-              options={assignable.map((role) => ({ value: role.id, label: roleName(role) }))}
-            />
-          </Form.Item>
-          {editing !== 'new' && (
-            <Form.Item
-              name="status"
-              label={t('accounts:accountStatus')}
-              htmlFor="account-status"
-              rules={[contractRule(updateAccountSchema.shape.status, true)]}
-            >
-              <Select
-                id="account-status"
-                disabled={pending}
-                options={[
-                  { value: 'active', label: t('accounts:active') },
-                  {
-                    value: 'disabled',
-                    label: t('accounts:disabled'),
-                    disabled: editing?.id === user?.id,
-                  },
-                ]}
-              />
-            </Form.Item>
-          )}
+          {editing === 'new' && <AccountRolesField disabled={pending} />}
           <div className="form-actions">
             <Button
               disabled={pending}
@@ -469,8 +472,35 @@ export function AccountsPage() {
         </Form>
       </AppModal>
       <AppModal
+        open={rolesTarget !== null && can('accounts.roles')}
+        title={t('accounts:assignRoles')}
+        onClose={() => setRolesTarget(null)}
+        busy={pending}
+      >
+        {formError && <ErrorNotice message={formError} />}
+        {rolesTarget && (
+          <Form<{ roleIds: string[] }>
+            key={rolesTarget.id}
+            noValidate
+            layout="vertical"
+            initialValues={{ roleIds: rolesTarget.roleIds }}
+            onFinish={(values) => void assignRoles(values)}
+          >
+            <AccountRolesField disabled={pending} />
+            <div className="form-actions">
+              <Button disabled={pending} onClick={() => setRolesTarget(null)}>
+                {t('accounts:cancel')}
+              </Button>
+              <Button type="primary" htmlType="submit" loading={pending}>
+                {t('accounts:saveChanges')}
+              </Button>
+            </div>
+          </Form>
+        )}
+      </AppModal>
+      <AppModal
         title={t('accounts:resetPasswordFor', { v0: resetTarget?.displayName ?? '' })}
-        open={resetTarget !== null}
+        open={resetTarget !== null && can('accounts.reset-password')}
         onClose={() => {
           setResetTarget(null);
           setResetPasswordValue('');
@@ -527,7 +557,7 @@ export function AccountsPage() {
           v0: statusTarget?.status === 'active' ? t('accounts:disable') : t('accounts:enable'),
           v1: statusTarget?.displayName ?? '',
         })}
-        open={statusTarget !== null}
+        open={statusTarget !== null && can('accounts.status')}
         onClose={() => setStatusTarget(null)}
         busy={pending}
         description={
@@ -553,6 +583,28 @@ export function AccountsPage() {
           </Button>
         </div>
       </AppModal>
+    </>
+  );
+}
+
+function AccountRolesField({ disabled }: { disabled: boolean }) {
+  const list = useRemoteList<Role>(rolesPath());
+  const assignable = list.items.filter((role) => role.assignable);
+  return (
+    <>
+      {list.error && <ErrorNotice message={list.error} retry={() => void list.reload()} />}
+      <Form.Item
+        name="roleIds"
+        label={t('accounts:assignRoles')}
+        rules={[contractRule(createAccountSchema.shape.roleIds)]}
+      >
+        <Checkbox.Group
+          className="chip-list"
+          aria-label={t('accounts:assignRoles')}
+          disabled={disabled || list.loading}
+          options={assignable.map((role) => ({ value: role.id, label: roleName(role) }))}
+        />
+      </Form.Item>
     </>
   );
 }

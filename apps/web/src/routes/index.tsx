@@ -1,26 +1,40 @@
+import { useEffect, useMemo, useState } from 'react';
+import { ResourcesPage } from '../pages/resources/ResourcesPage';
 import { ProtectedRoute, PageResult } from './ProtectedRoute';
-import { AuditPage } from '../pages/audit/AuditPage';
 import { ErrorContent } from '../components/ErrorContent';
 import { t } from '../locales';
 import { useTranslation } from 'react-i18next';
 import { Button } from 'antd';
 import { Compass } from 'lucide-react';
-import { Navigate, Route, Routes } from 'react-router-dom';
+import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { Brand, LoadingPage } from '../components/index';
 import { AppShell } from '../layouts/AppLayout/AppShell';
 import { LoginPage } from '../pages/login/LoginPage';
-import { AccountsPage } from '../pages/accounts/AccountsPage';
-import { AttendancePage } from '../pages/attendance/AttendancePage';
-import { RandomRollCallPage } from '../pages/random-roll-call/RandomRollCallPage';
-import { ClassesPage } from '../pages/classes/ClassesPage';
-import { AuthorizationPage } from '../pages/authorization/AuthorizationPage';
-import { RolesPage } from '../pages/roles/RolesPage';
-import { WorkspacePage } from '../pages/workspace/WorkspacePage';
 import { useSession } from '../stores/session';
+import { pageResources } from '../common/access';
+import { pageRegistry } from './pages';
 
 export function ApplicationRoutes() {
   useTranslation();
   const { user, loading, error, refresh } = useSession();
+  const location = useLocation();
+  const pages = useMemo(() => pageResources(user?.resources ?? []), [user]);
+  const homePath = pages.find((page) => page.pageKey === 'workspace')?.path ?? pages[0]?.path;
+  const [knownPages, setKnownPages] = useState<{ accountId?: string; paths: string[] }>({
+    paths: [],
+  });
+  useEffect(() => {
+    setKnownPages((previous) => ({
+      accountId: user?.id,
+      paths: [
+        ...new Set([
+          ...(previous.accountId === user?.id ? previous.paths : []),
+          ...pages.map((page) => page.path!),
+        ]),
+      ],
+    }));
+  }, [pages, user?.id]);
+  const denied = knownPages.accountId === user?.id && knownPages.paths.includes(location.pathname);
   if (loading) return <LoadingPage />;
   if (!user && error)
     return (
@@ -43,63 +57,51 @@ export function ApplicationRoutes() {
       <Route path="/login" element={user ? <Navigate to="/" replace /> : <LoginPage />} />
       <Route element={<AppShell key={user?.id} />}>
         <Route
-          path="audit"
+          path="/_system/resources"
           element={
-            <ProtectedRoute menuId="audit">
-              <AuditPage key={user?.id} />
-            </ProtectedRoute>
+            user?.isAdmin ? (
+              <ResourcesPage />
+            ) : (
+              <PageResult title={t('common:thisFeatureIsNotAvailableToYou')} />
+            )
           }
         />
-        <Route index element={<WorkspacePage />} />
+        {pages.map((resource) => {
+          const Page = pageRegistry[resource.pageKey!];
+          return Page ? (
+            <Route
+              key={resource.id}
+              path={resource.path!}
+              element={
+                <ProtectedRoute resourceId={resource.id}>
+                  <Page key={user?.id} />
+                </ProtectedRoute>
+              }
+            />
+          ) : null;
+        })}
+        {!pages.some((resource) => resource.path === '/') && (
+          <Route
+            index
+            element={
+              homePath ? (
+                <Navigate to={homePath} replace />
+              ) : (
+                <PageResult title={t('workspace:noAvailableFeatures')} />
+              )
+            }
+          />
+        )}
         <Route
-          path="classes"
+          path="*"
           element={
-            <ProtectedRoute menuId="classes">
-              <ClassesPage key={user?.id} />
-            </ProtectedRoute>
+            <PageResult
+              title={t(
+                denied ? 'common:thisFeatureIsNotAvailableToYou' : 'common:thereIsNothingHereYet',
+              )}
+            />
           }
         />
-        <Route
-          path="attendance"
-          element={
-            <ProtectedRoute menuId="attendance">
-              <AttendancePage key={user?.id} />
-            </ProtectedRoute>
-          }
-        />
-        <Route
-          path="random-roll-call"
-          element={
-            <ProtectedRoute menuId="random-roll-call">
-              <RandomRollCallPage key={user?.id} />
-            </ProtectedRoute>
-          }
-        />
-        <Route
-          path="accounts"
-          element={
-            <ProtectedRoute menuId="accounts">
-              <AccountsPage key={user?.id} />
-            </ProtectedRoute>
-          }
-        />
-        <Route
-          path="roles"
-          element={
-            <ProtectedRoute menuId="roles">
-              <RolesPage key={user?.id} />
-            </ProtectedRoute>
-          }
-        />
-        <Route
-          path="authorization"
-          element={
-            <ProtectedRoute menuId="authorization">
-              <AuthorizationPage key={user?.id} />
-            </ProtectedRoute>
-          }
-        />
-        <Route path="*" element={<PageResult title={t('common:thereIsNothingHereYet')} />} />
       </Route>
     </Routes>
   );

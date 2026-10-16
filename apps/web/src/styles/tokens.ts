@@ -38,7 +38,7 @@ export const cssVariables = {
   '--glass-control': 'rgba(255, 255, 255, 0.56)',
   '--glass-control-hover': 'rgba(255, 255, 255, 0.84)',
   '--glass-inset': 'rgba(236, 243, 252, 0.54)',
-  '--glass-fixed': 'rgba(247, 251, 255, 0.96)',
+  '--glass-fixed': '#f7fbff',
   '--glass-selected': 'rgba(218, 233, 255, 0.84)',
   '--glass-hover': 'rgba(232, 242, 255, 0.72)',
   '--glass-border': 'rgba(40, 64, 96, 0.08)',
@@ -135,12 +135,13 @@ export const theme: ThemeConfig = {
       headerBg: 'transparent',
       colorBgMask: cssVariables['--glass-mask'],
     },
+    Drawer: { colorBgMask: cssVariables['--glass-mask'] },
     Select: {
       selectorBg: cssVariables['--glass-control'],
       optionSelectedBg: cssVariables['--glass-selected'],
       optionActiveBg: cssVariables['--glass-hover'],
       controlItemBgActiveHover: cssVariables['--glass-selected'],
     },
-    Tag: { defaultBg: '#f1f5f9', defaultColor: '#475569' },
+    Tag: { defaultBg: cssVariables['--glass-control'], defaultColor: '#475569' },
   },
 };

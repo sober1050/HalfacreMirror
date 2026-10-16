@@ -20,12 +20,30 @@ CREATE TABLE account_roles (
   UNIQUE (account_id, role_id)
 );
 CREATE INDEX account_roles_role_idx ON account_roles(role_id);
-CREATE TABLE role_menus (
+CREATE TABLE resources (
+  id bigint PRIMARY KEY CHECK (id > 0),
+  code varchar(100) NOT NULL UNIQUE,
+  name varchar(100) NOT NULL,
+  type varchar(10) NOT NULL CHECK (type IN ('group','menu','button','api')),
+  parent_id bigint,
+  sort_order integer NOT NULL DEFAULT 0,
+  page_key varchar(40),
+  path varchar(240),
+  action_key varchar(100),
+  method varchar(10),
+  url varchar(240)
+);
+CREATE INDEX resources_parent_idx ON resources(parent_id);
+CREATE UNIQUE INDEX resources_page_key_idx ON resources(page_key) WHERE page_key IS NOT NULL;
+CREATE UNIQUE INDEX resources_path_idx ON resources(path) WHERE path IS NOT NULL;
+CREATE UNIQUE INDEX resources_action_key_idx ON resources(action_key) WHERE action_key IS NOT NULL;
+CREATE TABLE role_resources (
   id bigint PRIMARY KEY CHECK (id > 0),
   role_id bigint NOT NULL,
-  menu_id varchar(40) NOT NULL CHECK (menu_id IN ('workspace', 'classes', 'attendance', 'random-roll-call', 'accounts', 'roles', 'authorization')),
-  UNIQUE (role_id, menu_id)
+  resource_id bigint NOT NULL,
+  UNIQUE (role_id, resource_id)
 );
+CREATE INDEX role_resources_resource_idx ON role_resources(resource_id);
 CREATE TABLE sessions (
   id bigint PRIMARY KEY CHECK (id > 0),
   token_hash varchar(64) NOT NULL UNIQUE,

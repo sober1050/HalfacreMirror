@@ -1,12 +1,12 @@
 # 账户管理
 
-[文档首页](../README.md) · [模块目录](README.md) · [角色与菜单授权](roles-authorization.md)
+[文档首页](../README.md) · [模块目录](README.md) · [角色与资源授权](roles-authorization.md)
 
 ## 职责与边界
 
 ### 职责和归属
 
-账户是全局管理资源，由管理员或具备 `accounts.manage` 的受委派账户创建；没有公开注册和删除账户接口。停用是当前撤销账户访问的操作。`accounts` 保存身份、密码摘要和状态，`account_roles` 保存角色关联；教师的班级和点名另按账户归属隔离。
+账户是全局管理资源，由管理员或具备账户创建 API 资源的受委派账户创建；没有公开注册和删除账户接口。停用是当前撤销账户访问的操作。`accounts` 保存身份、密码摘要和状态，`account_roles` 保存角色关联；教师的班级和点名另按账户归属隔离。
 
 真实入口为 [AccountsPage](../../apps/web/src/pages/accounts/AccountsPage.tsx)、[路由入口](../../apps/api/src/modules/identity/routes.ts) 的 `/api/accounts` 路由、[身份仓储](../../apps/api/src/modules/identity/repositories/repository.ts) 的账户查询和可管理范围检查，以及 [共享契约](../../packages/contracts/src/index.ts)。
 
@@ -29,32 +29,34 @@
 
 `AccountsPage` 通过 [usePagedList](../../apps/web/src/hooks/usePagedList.ts) 读取并校验账户分页结果，角色选择器仍读取完整角色列表；搜索/状态只更新草稿，提交查询或重置才请求。排序与翻页沿用最近提交的查询条件，由服务器返回当前页和匹配总数，不对当前页再次本地排序或切片。创建、修改和重置密码表单使用 Ant Design `Form` / `Form.Item`，通过公共 `contractRule` 复用共享 schema，在字段下展示随当前界面语言变化的校验错误；`noValidate` 禁用浏览器默认提示。保存前仍解析完整输入，服务端错误通过 `ErrorNotice` 保留。保存后重查最近提交条件，修改当前账户后刷新 SessionProvider。
 
-表单字段由 `Form` 管理，页面持有初始化草稿、编辑目标、错误和同步提交锁；关闭或切换目标时重新建立表单，避免沿用旧字段错误。角色选择提交完整数组，修改账户同时提交当前状态。
+表单字段由 `Form` 管理，页面持有初始化草稿、编辑目标、错误和同步提交锁；关闭或切换目标时重新建立表单，避免沿用旧字段错误。角色选择使用独立接口提交完整数组，资料编辑只提交显示名。
 
 编辑表单将登录名作为只读业务字段展示；不在导语、表尾或字段旁显示开户、授权或密码规则教程。角色选择保留用户自填描述，内建角色功能说明不展示。
 
-停用/启用确认框使用当前目标的显示名和完整角色数组提交 PATCH；密码重置使用独立确认表单。`assignable` / `canManage` 仅用于前端可操作提示，服务端仍执行相同边界。
+停用/启用确认框使用独立状态接口提交目标状态；密码重置使用独立确认表单。Role.assignable 与 Account.manageable 仅用于前端可操作提示，服务端仍执行相同边界。
 
 ## 数据与接口
 
 ### API
 
-| 方法与路径                              | 权限                                     | 输入                                           | 成功响应                                          |
-| --------------------------------------- | ---------------------------------------- | ---------------------------------------------- | ------------------------------------------------- |
-| `GET /api/accounts`                     | `accounts.read`                          | 可选 `search`、`status=active\|disabled`       | `200 Account[]`                                   |
-| `GET /api/accounts/page`                | `accounts.read`                          | `search`、`status`、`page`、`pageSize`、`sort` | `200 { items: Account[], total, page, pageSize }` |
-| `POST /api/accounts`                    | `accounts.manage`                        | `{ username, displayName, password, roleIds }` | `201 Account`                                     |
-| `PATCH /api/accounts/:id`               | `accounts.manage`，另检查目标/所分配角色 | `{ displayName, status, roleIds }`，三项均必填 | `200 Account`                                     |
-| `POST /api/accounts/:id/reset-password` | `accounts.manage`，另检查目标            | `{ password }`                                 | `200 { ok: true }`                                |
-| `GET /api/roles`                        | `roles.read` **或** `accounts.manage`    | 可选 `search`                                  | `200 Role[]`，供账户角色选择器消费                |
+| 方法与路径                              | 权限                               | 输入                                           | 成功响应                                          |
+| --------------------------------------- | ---------------------------------- | ---------------------------------------------- | ------------------------------------------------- |
+| `GET /api/accounts`                     | 对应查询 API 资源                  | 可选 `search`、`status=active\|disabled`       | `200 Account[]`                                   |
+| `GET /api/accounts/page`                | 对应查询 API 资源                  | `search`、`status`、`page`、`pageSize`、`sort` | `200 { items: Account[], total, page, pageSize }` |
+| `POST /api/accounts`                    | 对应操作 API 资源                  | `{ username, displayName, password, roleIds }` | `201 Account`                                     |
+| `PATCH /api/accounts/:id`               | 资料编辑 API 资源与目标范围        | `{ displayName }`                              | `200 Account`                                     |
+| `PUT /api/accounts/:id/roles`           | 角色绑定 API 资源与目标/新角色范围 | `{ roleIds }`                                  | `200 Account`                                     |
+| `PUT /api/accounts/:id/status`          | 状态 API 资源与目标范围            | `{ status }`                                   | `200 Account`                                     |
+| `POST /api/accounts/:id/reset-password` | 对应操作 API 资源，另检查目标      | `{ password }`                                 | `200 { ok: true }`                                |
+| `GET /api/roles`                        | 对应角色查询 API 资源              | 可选 `search`                                  | `200 Role[]`，供账户角色选择器消费                |
 
-`Account` 包含 `id, username, displayName, status, roleIds, roles, createdAt`；`roles` 包含稳定的 `id/code/name/builtIn`；`createdAt` 为 UTC ISO 字符串，由[公共 formatter](../frontend/date-time.md)按客户端时区展示完整创建时间，所有语言使用同一格式且不显示时区标签。返回不包含 `passwordHash`。`Role` 结构见 [角色管理](roles-authorization.md#角色管理)。
+`Account` 包含 `id, username, displayName, status, roleIds, roles, createdAt, manageable`；`roles` 包含稳定的 `id/code/name/builtIn`；`createdAt` 为 UTC ISO 字符串，由[公共 formatter](../frontend/date-time.md)按客户端时区展示完整创建时间，所有语言使用同一格式且不显示时区标签。返回不包含 `passwordHash`。`Role` 结构见 [角色管理](roles-authorization.md)。
 
 ### 输入与查询语义
 
 - `username` trim 后为 3–40 位，只允许英文字母、数字、点、下划线、短横线，保存前转小写；创建后无修改登录名接口。
 - `displayName` trim 后 1–60 位；新建/重置密码 12–128 位且不 trim；`roleIds` 是最多 30 个雪花 ID 字符串，可为空，持久化时去重。
-- 账户 body 使用 `z.object`，未知键在解析结果中被移除；PATCH 不是任意字段补丁，必须提交显示名、状态和完整角色数组。
+- 创建 body 使用 `z.object`；资料、角色、状态更新使用独立严格 schema，未知字段被拒绝，不能把角色或状态塞进资料 PATCH 绕过独立授权。
 - 列表 query 使用严格 schema：拒绝未知键、重复成数组的键、非法 status。`search` trim、最多 200 位、拒绝 NUL；空字符串等同不筛选。完整数组端点只接收 `search/status`，分页字段仅属于 `/api/accounts/page`。
 - 搜索在 PostgreSQL 对登录名和显示名的拼接文本执行不区分大小写的字面子串匹配，转义 `%`、`_`、`!`；`status` 与搜索取交集。
 - 分页 query 使用[身份契约](../../packages/contracts/src/identity.ts)的 `listAccountsPageQuerySchema`；`page` 默认 1、上限 1000000，`pageSize` 默认 10、上限 100，均为正整数。`sort` 为按优先级排列的逗号分隔条件，例如 `status:asc,teacher:desc`，方向只能为 `asc/desc`，最多 5 个不重复字段；未知字段、非法方向及重复字段返回 `400 VALIDATION_FAILED`。
@@ -67,9 +69,9 @@
 
 创建/重置在计算密码摘要前先认证权限，摘要计算完成后仍通过 `mutate` 重新认证。`mutate` 在事务内取得 [安全锁](../backend/authorization.md)，然后执行角色和目标账户校验。
 
-非管理员只能操作当前菜单集合不超过自己的角色，且不能操作 `admin` 角色。更改账户或重置密码前，`assertManageableAccount` 会检查目标现有全部角色；创建/重新分配时，`assertAssignableRoles` 也检查新角色。账户列表的读取本身没有按“能否编辑”缩小范围，不能把页面按钮的可用状态理解为列表行过滤。
+非管理员只能操作当前资源能力不超过自己的角色，且不能操作 `admin` 角色。更改账户或重置密码前，`assertManageableAccount` 会检查目标现有全部角色；创建/重新分配时，`assertAssignableRoles` 也检查新角色。账户列表的读取本身没有按“能否编辑”缩小范围，不能把页面按钮的可用状态理解为列表行过滤。
 
-更新事务替换完整角色集合，然后确认至少还有一个 `active` 的管理员；若没有则 `409 LAST_ADMIN` 回滚，包含此前的账户更新及角色替换。停用和密码重置同时删除该账户全部会话；重新启用不复活旧会话。
+角色绑定或状态更新事务确认至少还有一个 `active` 的管理员；若没有则 `409 LAST_ADMIN` 回滚，包含此前的账户更新及角色替换。停用和密码重置同时删除该账户全部会话；重新启用不复活旧会话。
 
 | 错误                    | 触发条件                                                      |
 | ----------------------- | ------------------------------------------------------------- |
@@ -86,18 +88,18 @@
 
 表格的外部边框由页面容器提供；列顺序、左右固定、宽度和显隐通过[公共列设置](../frontend/data-table.md)管理，按账户与表格用途保存到浏览器。表格查询、排序条件和分页交给 `/api/accounts/page` 执行；账户状态仍在查询区提交，表头不额外过滤当前结果。服务端返回的账户总数显示在公共分页区，零条或单页仍保留统计与禁用的翻页按钮。写入规则保持在业务页面与身份用例。
 
-增加账户字段时检查 schema、共享输入与响应、`listAccounts/listAccountsPage` 共享的 select、排序白名单、创建和更新路由，以及页面创建/修改/切换状态三条提交路径。若改变密码或会话行为，连同 [身份认证](authentication.md) 和数据库种子处理一起检查。
+增加账户字段时检查 schema、共享输入与响应、`listAccounts/listAccountsPage` 共享的 select、排序白名单、创建和更新路由，以及页面创建、资料编辑、角色分配与状态切换提交路径。若改变密码或会话行为，连同 [身份认证](authentication.md) 和数据库种子处理一起检查。
 
-内部调用账户操作时复用 mutate 回调的 OperationContext 和防越权检查；当前连接只在模块内部解析，不能经公开接口传递 tx。账户 PATCH 提交完整 `displayName/status/roleIds`，不要把只改状态的界面动作实现成丢失角色的部分 payload；真实组装方式见 `AccountsPage.changeStatus`。
+内部调用账户操作时复用 mutate 回调的 OperationContext 和防越权检查；当前连接只在模块内部解析，不能经公开接口传递 tx。账户资料 PATCH 只提交 `displayName`；角色分配和状态切换分别使用 `/roles` 与 `/status` 的 PUT，不能通过资料 PATCH 携带角色或状态绕过独立权限。真实组装方式见 `AccountsPage`。
 
 ### 成功接入与边界场景
 
 以下为说明性调用流程，不是独立可执行示例；HTTP 写入沿用本页的会话、权限和来源检查要求。
 
-| 场景               | 真实调用与结果                                                                                                                                                                                                            |
-| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 创建教师账户       | 具有 `accounts.manage` 且可分配目标角色的操作者，向 `POST /api/accounts` 提交合法的 `username/displayName/password/roleIds`。收到 `201 Account` 后，`AccountsPage` 关闭创建表单并重查账户和角色列表；响应不包含密码摘要。 |
-| 不能停用最后管理员 | 向 `PATCH /api/accounts/:id` 提交完整 `displayName/status/roleIds`，若 `status='disabled'` 会使系统没有启用管理员，则返回 `409 LAST_ADMIN`。账户修改与角色替换在同一事务回滚，页面应显示错误而非提前移除该管理员。        |
+| 场景               | 真实调用与结果                                                                                                                                                                                                          |
+| ------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 创建教师账户       | 具有账户创建 API 资源且可分配目标角色的操作者，向 `POST /api/accounts` 提交合法的 `username/displayName/password/roleIds`。收到 `201 Account` 后，`AccountsPage` 关闭创建表单并重查账户和角色列表；响应不包含密码摘要。 |
+| 不能停用最后管理员 | 向 `PUT /api/accounts/:id/status` 提交 `{ status: 'disabled' }`，若会使系统没有启用管理员，则返回 `409 LAST_ADMIN`。状态更新与会话撤销在同一事务回滚，页面应显示错误而非提前移除该管理员。                              |
 
 ## 验证方式
 
@@ -113,7 +115,7 @@
 
 ## 维护清单
 
-- 字段变更同步账户 schema/迁移、共享创建与更新 schema、完整/分页账户查询呈现和创建/编辑/状态切换三条提交路径。
+- 字段变更同步账户 schema/迁移、共享创建与更新 schema、完整/分页账户查询呈现和创建、资料编辑、角色分配与状态切换提交路径。
 - 授权或停用行为变化同步角色可分配检查、最后管理员保护、会话撤销和[角色授权](roles-authorization.md)/[身份认证](authentication.md)文档。
 - 搜索、排序或返回结构变化同步列表消费者和对应服务端/浏览器测试，补齐本页接口表与错误说明。
 

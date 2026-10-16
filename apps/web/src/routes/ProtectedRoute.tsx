@@ -4,7 +4,7 @@ import { ShieldCheck } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { t } from '../locales';
-import type { MenuId } from '@halfacre/contracts';
+import { flattenResources } from '../common/access';
 import { useSession } from '../stores/session';
 export function PageResult({ title }: { title: string }) {
   useTranslation();
@@ -20,12 +20,19 @@ export function PageResult({ title }: { title: string }) {
   );
 }
 
-export function ProtectedRoute({ menuId, children }: { menuId: MenuId; children: ReactNode }) {
+export function ProtectedRoute({
+  resourceId,
+  children,
+}: {
+  resourceId: string;
+  children: ReactNode;
+}) {
   useTranslation();
   const { user } = useSession();
   if (
-    (menuId === 'audit' && !user?.isAdmin) ||
-    (menuId !== 'workspace' && menuId !== 'audit' && !user?.menuIds.includes(menuId))
+    !flattenResources(user?.resources ?? []).some(
+      (resource) => resource.id === resourceId && resource.granted,
+    )
   ) {
     return <PageResult title={t('common:thisFeatureIsNotAvailableToYou')} />;
   }

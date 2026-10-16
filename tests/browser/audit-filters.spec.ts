@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { fixtureAccess } from './rbac-fixtures';
 
 for (const width of [1440, 390, 320]) {
   test(`audit dates keep incomplete input out of queries and reset it at ${width}px`, async ({
@@ -17,8 +18,7 @@ for (const width of [1440, 390, 320]) {
               username: 'teacher',
               displayName: '测试教师',
               roles: [],
-              menuIds: ['workspace', 'audit'],
-              permissions: [],
+              ...fixtureAccess(['workspace', 'audit']),
               isAdmin: true,
             },
           });

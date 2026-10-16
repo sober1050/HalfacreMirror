@@ -28,7 +28,7 @@
 
 `loadEnvironment()` 先设置进程 `TZ=UTC`，再尝试工作目录及上两级目录的 `.env`；dotenv 不覆盖已有进程变量，因此显式环境和 Node `--env-file` 优先。`readConfig()` 本身不读取文件。
 
-应用持有普通连接池和发号专用连接；构造失败关闭已创建资源，关闭时释放二者。Node 和 PostgreSQL 会话使用 UTC。默认 body 上限 16 KiB，学生导入单路由 2 MiB；请求超时 15 秒不等于数据库事务截止时间。
+应用持有普通连接池和发号专用连接；构造失败关闭已创建资源，关闭时释放二者。Node 和 PostgreSQL 会话使用 UTC。默认 body 上限 16 KiB；学生导入单路由为 2 MiB，[角色资源授权](../modules/roles-authorization.md)的 `PUT /api/roles/:id/resources` 单路由为 256 KiB；请求超时 15 秒不等于数据库事务截止时间。
 
 普通连接池始终监听 idle client 的 `error` 事件，避免连接断开成为未捕获异常。失效连接由 pg 移除，应用通过可选诊断回调记录经过 `safeDiagnostics` 处理的信息，不传递原始 SQL、参数或连接对象；没有回调时也保留监听。连接池仍由原生命周期负责关闭，就绪探测继续实际检查数据库连接。
 

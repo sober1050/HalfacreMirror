@@ -6,7 +6,7 @@
 
 `AppModal` 通过 Ant Design `Modal` 统一弹窗标题、内容、关闭入口与忙碌时的关闭限制。父组件持有开关、业务草稿、保存锁、请求及错误；复杂的导入流程和点名更正继续留在业务组件。
 
-源码：[`components/index.tsx`](../../apps/web/src/components/index.tsx)，主题与表面见[设计 token](../../apps/web/src/styles/tokens.ts)及[Ant Design 适配](../../apps/web/src/styles/antd-overrides.css)。实际消费者：[`AppShell`](../../apps/web/src/layouts/AppLayout/AppShell.tsx) 的改密，Accounts/Roles/Authorization 的管理表单与确认框，[`ClassesPage`](../../apps/web/src/pages/classes/ClassesPage.tsx)、[`ClassStudents`](../../apps/web/src/pages/classes/components/ClassStudents.tsx)、[`StudentImportModal`](../../apps/web/src/pages/classes/components/StudentImportModal.tsx)、[`AttendanceSession`](../../apps/web/src/pages/attendance/components/AttendanceSession.tsx)。
+源码：[`components/index.tsx`](../../apps/web/src/components/index.tsx)，主题与表面见[设计 token](../../apps/web/src/styles/tokens.ts)及[Ant Design 适配](../../apps/web/src/styles/antd-overrides.css)。实际消费者：[`AppShell`](../../apps/web/src/layouts/AppLayout/AppShell.tsx) 的改密，Accounts/Roles/Resources 的管理表单与确认框，[`ClassesPage`](../../apps/web/src/pages/classes/ClassesPage.tsx)、[`ClassStudents`](../../apps/web/src/pages/classes/components/ClassStudents.tsx)、[`StudentImportModal`](../../apps/web/src/pages/classes/components/StudentImportModal.tsx)、[`AttendanceSession`](../../apps/web/src/pages/attendance/components/AttendanceSession.tsx)。
 
 ## 公开接口
 
@@ -45,7 +45,7 @@
 - [`AppShell.tsx`](../../apps/web/src/layouts/AppLayout/AppShell.tsx) 的 `ChangePassword` 用 busy 保护改密提交。
 - [`ClassesPage.tsx`](../../apps/web/src/pages/classes/ClassesPage.tsx) / [`ClassStudents.tsx`](../../apps/web/src/pages/classes/components/ClassStudents.tsx) 管理班级和学生的编辑/删除弹窗。
 - [`StudentImportModal.tsx`](../../apps/web/src/pages/classes/components/StudentImportModal.tsx) 组合导入流程；[`AttendanceSession.tsx`](../../apps/web/src/pages/attendance/components/AttendanceSession.tsx) 组合出勤更正。
-- [`AccountsPage.tsx`](../../apps/web/src/pages/accounts/AccountsPage.tsx)、[`RolesPage.tsx`](../../apps/web/src/pages/roles/RolesPage.tsx)、[`AuthorizationPage.tsx`](../../apps/web/src/pages/authorization/AuthorizationPage.tsx) 管理各自的草稿与确认。
+- [`AccountsPage.tsx`](../../apps/web/src/pages/accounts/AccountsPage.tsx)、[`RolesPage.tsx`](../../apps/web/src/pages/roles/RolesPage.tsx)、[`ResourcesPage.tsx`](../../apps/web/src/pages/resources/ResourcesPage.tsx)、[`RoleResourcesDrawer.tsx`](../../apps/web/src/pages/roles/RoleResourcesDrawer.tsx) 管理各自的草稿与确认。
 - [`RandomRollCallPage.tsx`](../../apps/web/src/pages/random-roll-call/RandomRollCallPage.tsx) 管理本班点名重开确认、保存锁和本地状态；全屏时提供 `portalContainer`，使确认框在全屏容器内展示。
 
 ## 验证方式

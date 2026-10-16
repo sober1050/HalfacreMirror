@@ -10,14 +10,14 @@
 
 ## 公开接口
 
-| 符号                                | 参数                                    | 职责                                                 |
-| ----------------------------------- | --------------------------------------- | ---------------------------------------------------- |
-| Application                         | 无                                      | 应用组件入口，委托 ApplicationRoutes                 |
-| ApplicationRoutes                   | 无                                      | 首次会话加载、连接错误、登录路由、业务路由和未知路径 |
-| AppShell                            | 无                                      | 未登录跳转、菜单、移动抽屉、顶栏、账户入口和 Outlet  |
-| ProtectedRoute                      | `menuId: MenuId`、`children: ReactNode` | 检查可见菜单；工作台例外，审计额外要求 isAdmin       |
-| PageResult                          | `title: string`                         | 无权限/未知路径状态及返回工作台操作                  |
-| designTokens / cssVariables / theme | 模块导出常量                            | 统一设计数值、CSS 变量映射及 Ant 主题                |
+| 符号                                | 参数                                        | 职责                                                 |
+| ----------------------------------- | ------------------------------------------- | ---------------------------------------------------- |
+| Application                         | 无                                          | 应用组件入口，委托 ApplicationRoutes                 |
+| ApplicationRoutes                   | 无                                          | 首次会话加载、连接错误、登录路由、业务路由和未知路径 |
+| AppShell                            | 无                                          | 未登录跳转、菜单、移动抽屉、顶栏、账户入口和 Outlet  |
+| ProtectedRoute                      | `resourceId: string`、`children: ReactNode` | 检查对应资源明确获授，不推断 API 依赖                |
+| PageResult                          | `title: string`                             | 无权限/未知路径状态及返回工作台操作                  |
+| designTokens / cssVariables / theme | 模块导出常量                                | 统一设计数值、CSS 变量映射及 Ant 主题                |
 
 [ProtectedRoute / PageResult](../../apps/web/src/routes/ProtectedRoute.tsx)用于应用内部路由组合。它们依赖 Ant `ConfigProvider` / `App`、React Router 和 [SessionProvider](session-http.md)。[ChangePassword](../../apps/web/src/pages/login/ChangePassword.tsx)是壳使用的认证业务组件，参数为 `open` 与 `onClose`，业务规则归[认证模块](../modules/authentication.md)。
 
@@ -25,38 +25,41 @@
 
 入口 [main.tsx](../../apps/web/src/main.tsx)按 `StrictMode → ConfigProvider → Ant App → BrowserRouter → SessionProvider → Application` 组合。`ConfigProvider` 选取当前语言 locale 和统一 theme，`Ant App` 提供消息上下文；业务组件用 `App.useApp()` 取得 message。真实入口是完整参考，不另行复制一套启动代码。
 
-新增独立页面在路由表的 `AppShell` 子路由登记并包 `ProtectedRoute`，以当前账户 ID 为 key；具体步骤与既有班级路由节选见[页面、菜单与权限](../guides/page-and-permissions.md)。[随机点名页面](../../apps/web/src/pages/random-roll-call/RandomRollCallPage.tsx)也按账户隔离，其本地持久记录另按账户和班级分区，见[业务模块](../modules/random-roll-call.md)。
+新增独立页面在 pageRegistry 登记组件，通过会话资源生成 `AppShell` 子路由并包 `ProtectedRoute`，以当前账户 ID 为 key；具体步骤见[页面、菜单与权限](../guides/page-and-permissions.md)。[随机点名页面](../../apps/web/src/pages/random-roll-call/RandomRollCallPage.tsx)也按账户隔离，其本地持久记录另按账户和班级分区，见[业务模块](../modules/random-roll-call.md)。
 
 设计数值来自 [tokens.ts](../../apps/web/src/styles/tokens.ts)；[base.css](../../apps/web/src/styles/base.css)维护公共表面与降级，[antd-overrides.css](../../apps/web/src/styles/antd-overrides.css)集中适配 Ant 控件，[layout.css](../../apps/web/src/layouts/AppLayout/layout.css)维护壳与留白。页面调用 `.surface` 提供外层面板；DataTable 本身不提供外部卡片。
 
-| 使用位置                                    | 表面变量                                    |
-| ------------------------------------------- | ------------------------------------------- |
-| 侧栏、顶栏                                  | `--glass-surface`                           |
-| 业务内容面板                                | `--surface`                                 |
-| 嵌套输入、按钮、分页与选项                  | `--glass-control`、`--glass-inset`          |
-| Popover、Select、日期、账户菜单、消息、弹窗 | `--glass-elevated`                          |
-| 表格固定列                                  | `--glass-fixed`，提高不透明度以遮住滚动内容 |
-| 悬停与选中                                  | `--glass-hover`、`--glass-selected`         |
-| 弹窗遮罩                                    | `--glass-mask`                              |
+| 使用位置                                          | 表面变量                                      |
+| ------------------------------------------------- | --------------------------------------------- |
+| 侧栏、顶栏                                        | `--glass-surface`                             |
+| 业务内容面板                                      | `--surface`                                   |
+| 嵌套输入、按钮、分页、选项、页内提示与状态标签    | `--glass-control`、`--glass-inset`            |
+| Popover、Select、日期、账户菜单、消息、弹窗与抽屉 | `--glass-elevated`                            |
+| 表格固定列                                        | `--glass-fixed`，同色系不透明底色且不叠加模糊 |
+| 悬停与选中                                        | `--glass-hover`、`--glass-selected`           |
+| 弹窗与抽屉遮罩                                    | `--glass-mask`                                |
 
 表面共用低对比边线、柔和阴影、模糊与饱和度；普通单元格保持透明，不逐格叠加模糊。无背景模糊支持、减少透明度、高对比及强制颜色模式由公共 CSS 回退实体表面；body 上的降级变量也传给挂载在 body 的浮层。随机舞台继续保留自身场景背景。Select 选中/激活和弹窗遮罩的细节分别见[三语与偏好](internationalization.md)、[应用弹窗](modal.md)。
+
+手机导航与[角色资源授权](../modules/roles-authorization.md)的 Ant Drawer 均设置 `rootClassName="app-drawer-root"`，共享 `--glass-mask` 轻遮罩和 4px 背景模糊。内容表面使用 `--glass-elevated` 与 `--glass-blur`，仅外层内容 wrapper 使用 `--shadow-glass`，不叠加内层阴影或描边。抽屉标题区保持透明且无底部横线；授权工具条同样通过留白区分树形内容。公共降级规则同时覆盖抽屉内容与遮罩。
 
 页面留白与滚动用[业务容器](business-page.md)；色彩、文案和布局强制规则由[界面规范](../standards/ui.md)统一定义。登录左侧品牌展示是该规范的明确例外，具体视觉由[品牌能力](branding.md)和登录业务维护，不能扩展到业务页。
 
 ## 状态与副作用
 
 - `ApplicationRoutes` 初次 loading 时显示 `LoadingPage`；无身份且有连接错误时提供重试。登录后的刷新错误由壳显示，保留业务页面。
-- 已登录访问 `/login` 跳工作台；壳无身份时跳登录；未知路径显示 `PageResult`。
-- 菜单来自共享 `MENU_DEFINITIONS`。adminOnly 菜单检查 isAdmin，工作台始终显示，其他菜单检查 user.menuIds；桌面和移动导航共用同一份内容，点击链接后关闭抽屉。
-- 当前标题用 `menu.path === location.pathname` 查找；query 不影响 pathname，新增嵌套路径需核对匹配规则。
+- 已登录访问 `/login` 回根路径，根路径优先导航至当前工作台资源，再回退首个可用页面；壳无身份时跳登录。当前身份已访问过、后被撤权的路径显示无权限状态，其他未知路径显示 `PageResult`。
+- 内建管理员账户菜单另保留固定 `/_system/resources` 修复入口，避免动态目录误配导致无法恢复；该保留路径不可由资源定义占用，普通资源维护者使用自己的动态菜单入口。
+- 菜单来自 `SessionUser.resources`，按明确授予的菜单 path/pageKey 生成路由；结构祖先只提供层级，不取得页面授权。审计与资源管理都按普通资源展示。桌面和移动导航共用同一份树，点击链接后关闭抽屉。
+- 当前标题按资源 path 与 location.pathname 查找；query 不影响 pathname，新增嵌套路径需核对匹配规则。
 - 壳不提供业务草稿导航拦截或写入锁。ProtectedRoute 只控制展示，API 独立验证最新权限和归属。
-- 退出先请求认证 API，成功才 clear；失败显示机器错误并保留会话。同步 ref 锁防止重复退出。
+- 退出先请求认证 API，只有发起操作的壳仍挂载时才 clear 或显示失败；同步 ref 锁防止重复退出。AppShell 按账户 ID 挂载，切换身份或卸载时取消当前退出请求，并忽略旧成功、失败和 loading 回包。取消不代表服务端退出事务未提交。
 - 改密由 ChangePassword 持有表单、锁和错误；成功清会话，失败保留可修改状态。语言切换只重译显示，不改变页面 key。
 
 ## 真实消费者
 
 - [main.tsx](../../apps/web/src/main.tsx)安装上下文并渲染 [Application](../../apps/web/src/App.tsx)。
-- [ApplicationRoutes](../../apps/web/src/routes/index.tsx)组合 AppShell、ProtectedRoute、PageResult 和业务页。
+- [ApplicationRoutes](../../apps/web/src/routes/index.tsx)根据 [pageRegistry](../../apps/web/src/routes/pages.tsx) 组合 AppShell、ProtectedRoute、PageResult 和业务页；[资源展示 helper](../../apps/web/src/common/access.ts)计算页面和导航结构，[resourceName](../../apps/web/src/common/resource-name.ts)翻译初始化名称 key 或保留自建原文。
 - [AppShell](../../apps/web/src/layouts/AppLayout/AppShell.tsx)组合 ChangePassword、BusinessPage、导航和账户操作，业务页经 Outlet 进入。
 
 ## 验证方式

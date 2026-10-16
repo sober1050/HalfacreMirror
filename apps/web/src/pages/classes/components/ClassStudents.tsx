@@ -1,3 +1,5 @@
+import { useAccess } from '../../../hooks/useAccess';
+import { Access } from '../../../components/Access';
 import { useSession } from '../../../stores/session';
 import { localizedMessage } from '../../../components/LocalizedText';
 import { classesApi, studentsPagePath } from '../../../api/classes';
@@ -36,6 +38,7 @@ export function ClassStudents({
   onChanged: () => Promise<void>;
 }) {
   useTranslation();
+  const { can } = useAccess();
   const { message } = App.useApp();
   const { user } = useSession();
   const students = usePagedList<Student>(studentsPagePath(classroom.id), studentsPageSchema);
@@ -185,27 +188,35 @@ export function ClassStudents({
               }}
               actions={{
                 extra: (
-                  <Button
-                    type="default"
-                    loading={exporting}
-                    onClick={() => void exportStudents()}
-                    aria-label={t('classes:exportTheCompleteCurrentClassRoster')}
-                  >
-                    <Download size={16} />
-                    {t('classes:exportExcel')}
-                  </Button>
+                  <Access action="students.export">
+                    <Button
+                      icon={<Download size={16} />}
+                      type="default"
+                      loading={exporting}
+                      onClick={() => void exportStudents()}
+                      aria-label={t('classes:exportTheCompleteCurrentClassRoster')}
+                    >
+                      {t('classes:exportExcel')}
+                    </Button>
+                  </Access>
                 ),
                 import: (
-                  <Button type="default" onClick={() => setImportOpen(true)}>
-                    <Upload size={16} />
-                    {t('classes:importStudents')}
-                  </Button>
+                  <Access action="students.import">
+                    <Button
+                      icon={<Upload size={16} />}
+                      type="default"
+                      onClick={() => setImportOpen(true)}
+                    >
+                      {t('classes:importStudents')}
+                    </Button>
+                  </Access>
                 ),
                 create: (
-                  <Button type="primary" onClick={() => edit('new')}>
-                    <Plus size={16} />
-                    {t('classes:addStudent')}
-                  </Button>
+                  <Access action="students.create">
+                    <Button icon={<Plus size={16} />} type="primary" onClick={() => edit('new')}>
+                      {t('classes:addStudent')}
+                    </Button>
+                  </Access>
                 ),
               }}
               onSearch={searchStudents}
@@ -256,32 +267,38 @@ export function ClassStudents({
               key: 'actions',
               render: (_, student: Student) => (
                 <div className="row-actions">
-                  <Button
-                    size="small"
-                    type="text"
-                    aria-label={t('classes:editStudent', { v0: student.name })}
-                    onClick={() => edit(student)}
-                    icon={<Pencil size={14} />}
-                  >
-                    {t('classes:edit')}
-                  </Button>
-                  <Button
-                    size="small"
-                    danger
-                    aria-label={t('classes:deleteStudent', { v0: student.name })}
-                    onClick={() => {
-                      setDeleteTarget(student);
-                      setFormError(null);
-                    }}
-                    icon={<Trash2 size={15} />}
-                  />
+                  <Access action="students.update">
+                    <Button
+                      size="small"
+                      type="text"
+                      aria-label={t('classes:editStudent', { v0: student.name })}
+                      onClick={() => edit(student)}
+                      icon={<Pencil size={14} />}
+                    >
+                      {t('classes:edit')}
+                    </Button>
+                  </Access>
+                  <Access action="students.delete">
+                    <Button
+                      size="small"
+                      danger
+                      aria-label={t('classes:deleteStudent', { v0: student.name })}
+                      onClick={() => {
+                        setDeleteTarget(student);
+                        setFormError(null);
+                      }}
+                      icon={<Trash2 size={15} />}
+                    >
+                      {t('common:delete')}
+                    </Button>
+                  </Access>
                 </div>
               ),
             },
           ]}
         />
       </div>
-      {importOpen && (
+      {importOpen && can('students.import') && (
         <StudentImportModal
           classroom={classroom}
           onClose={() => setImportOpen(false)}
@@ -290,7 +307,7 @@ export function ClassStudents({
       )}
       <AppModal
         title={editing === 'new' ? t('classes:addStudent') : t('classes:editStudent2')}
-        open={editing !== null}
+        open={editing !== null && can(editing === 'new' ? 'students.create' : 'students.update')}
         onClose={() => setEditing(null)}
         busy={pending}
       >
@@ -350,7 +367,7 @@ export function ClassStudents({
       </AppModal>
       <AppModal
         title={t('classes:deleteStudent2', { v0: deleteTarget?.name ?? '' })}
-        open={deleteTarget !== null}
+        open={deleteTarget !== null && can('students.delete')}
         onClose={() => setDeleteTarget(null)}
         busy={pending}
         description={t('classes:theStudentDetailsCannotBeRecoveredAfterDeletion')}

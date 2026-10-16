@@ -249,37 +249,48 @@
                         "additionalProperties": false
                       }
                     },
-                    "menuIds": {
+                    "resourceIds": {
                       "type": "array",
                       "items": {
                         "type": "string",
-                        "enum": [
-                          "workspace",
-                          "classes",
-                          "attendance",
-                          "random-roll-call",
-                          "accounts",
-                          "roles",
-                          "authorization",
-                          "audit"
-                        ]
+                        "pattern": "^[1-9][0-9]{0,18}$",
+                        "description": "Positive decimal ID, at most 9223372036854775807; never a JSON number."
                       }
                     },
-                    "permissions": {
+                    "resources": {
+                      "type": "array",
+                      "items": { "$ref": "#/definitions/__schema0" }
+                    },
+                    "actionKeys": {
                       "type": "array",
                       "items": {
                         "type": "string",
                         "enum": [
-                          "classes.read",
-                          "classes.manage",
-                          "attendance.read",
-                          "attendance.manage",
-                          "random-roll-call.use",
-                          "accounts.read",
-                          "accounts.manage",
-                          "roles.read",
-                          "roles.manage",
-                          "roles.grant"
+                          "classes.create",
+                          "classes.update",
+                          "classes.delete",
+                          "students.create",
+                          "students.update",
+                          "students.delete",
+                          "students.import",
+                          "students.export",
+                          "attendance.start",
+                          "attendance.update",
+                          "attendance.complete",
+                          "random-roll-call.draw",
+                          "random-roll-call.reset",
+                          "accounts.create",
+                          "accounts.update",
+                          "accounts.roles",
+                          "accounts.status",
+                          "accounts.reset-password",
+                          "roles.create",
+                          "roles.update",
+                          "roles.delete",
+                          "roles.grant",
+                          "resources.create",
+                          "resources.update",
+                          "resources.delete"
                         ]
                       }
                     },
@@ -290,11 +301,181 @@
                     "username",
                     "displayName",
                     "roles",
-                    "menuIds",
-                    "permissions",
+                    "resourceIds",
+                    "resources",
+                    "actionKeys",
                     "isAdmin"
                   ],
-                  "additionalProperties": false
+                  "additionalProperties": false,
+                  "definitions": {
+                    "__schema0": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 100,
+                          "pattern": "^[a-z][a-z0-9_.-]*$"
+                        },
+                        "name": { "type": "string", "minLength": 1, "maxLength": 100 },
+                        "type": { "type": "string", "enum": ["group", "menu", "button", "api"] },
+                        "parentId": {
+                          "default": null,
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "pattern": "^[1-9][0-9]{0,18}$",
+                              "description": "Positive decimal ID, at most 9223372036854775807; never a JSON number."
+                            },
+                            { "type": "null" }
+                          ]
+                        },
+                        "sortOrder": {
+                          "default": 0,
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 100000
+                        },
+                        "iconKey": {
+                          "default": null,
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "enum": [
+                                "folder",
+                                "layout-grid",
+                                "graduation-cap",
+                                "users",
+                                "user-round",
+                                "shield-check",
+                                "book-open",
+                                "clipboard-check",
+                                "shuffle",
+                                "settings",
+                                "plus",
+                                "pencil",
+                                "trash-2",
+                                "upload",
+                                "download",
+                                "play",
+                                "check",
+                                "search",
+                                "list",
+                                "key-round",
+                                "power",
+                                "file-text",
+                                "building-2",
+                                "circle-check",
+                                "rotate-ccw"
+                              ]
+                            },
+                            { "type": "null" }
+                          ]
+                        },
+                        "pageKey": {
+                          "default": null,
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "enum": [
+                                "workspace",
+                                "classes",
+                                "attendance",
+                                "random-roll-call",
+                                "accounts",
+                                "roles",
+                                "resources",
+                                "audit"
+                              ]
+                            },
+                            { "type": "null" }
+                          ]
+                        },
+                        "path": {
+                          "default": null,
+                          "anyOf": [{ "type": "string", "maxLength": 240 }, { "type": "null" }]
+                        },
+                        "actionKey": {
+                          "default": null,
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "enum": [
+                                "classes.create",
+                                "classes.update",
+                                "classes.delete",
+                                "students.create",
+                                "students.update",
+                                "students.delete",
+                                "students.import",
+                                "students.export",
+                                "attendance.start",
+                                "attendance.update",
+                                "attendance.complete",
+                                "random-roll-call.draw",
+                                "random-roll-call.reset",
+                                "accounts.create",
+                                "accounts.update",
+                                "accounts.roles",
+                                "accounts.status",
+                                "accounts.reset-password",
+                                "roles.create",
+                                "roles.update",
+                                "roles.delete",
+                                "roles.grant",
+                                "resources.create",
+                                "resources.update",
+                                "resources.delete"
+                              ]
+                            },
+                            { "type": "null" }
+                          ]
+                        },
+                        "method": {
+                          "default": null,
+                          "anyOf": [
+                            { "type": "string", "enum": ["GET", "POST", "PUT", "PATCH", "DELETE"] },
+                            { "type": "null" }
+                          ]
+                        },
+                        "url": {
+                          "default": null,
+                          "anyOf": [{ "type": "string", "maxLength": 240 }, { "type": "null" }]
+                        },
+                        "id": {
+                          "type": "string",
+                          "pattern": "^[1-9][0-9]{0,18}$",
+                          "description": "Positive decimal ID, at most 9223372036854775807; never a JSON number."
+                        },
+                        "granted": { "type": "boolean" },
+                        "grantable": { "type": "boolean" },
+                        "manageable": { "type": "boolean" },
+                        "children": {
+                          "type": "array",
+                          "items": { "$ref": "#/definitions/__schema0" }
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "name",
+                        "type",
+                        "parentId",
+                        "sortOrder",
+                        "iconKey",
+                        "pageKey",
+                        "path",
+                        "actionKey",
+                        "method",
+                        "url",
+                        "id",
+                        "granted",
+                        "grantable",
+                        "manageable",
+                        "children"
+                      ],
+                      "additionalProperties": false
+                    }
+                  }
                 }
               }
             }
@@ -380,37 +561,48 @@
                         "additionalProperties": false
                       }
                     },
-                    "menuIds": {
+                    "resourceIds": {
                       "type": "array",
                       "items": {
                         "type": "string",
-                        "enum": [
-                          "workspace",
-                          "classes",
-                          "attendance",
-                          "random-roll-call",
-                          "accounts",
-                          "roles",
-                          "authorization",
-                          "audit"
-                        ]
+                        "pattern": "^[1-9][0-9]{0,18}$",
+                        "description": "Positive decimal ID, at most 9223372036854775807; never a JSON number."
                       }
                     },
-                    "permissions": {
+                    "resources": {
+                      "type": "array",
+                      "items": { "$ref": "#/definitions/__schema0" }
+                    },
+                    "actionKeys": {
                       "type": "array",
                       "items": {
                         "type": "string",
                         "enum": [
-                          "classes.read",
-                          "classes.manage",
-                          "attendance.read",
-                          "attendance.manage",
-                          "random-roll-call.use",
-                          "accounts.read",
-                          "accounts.manage",
-                          "roles.read",
-                          "roles.manage",
-                          "roles.grant"
+                          "classes.create",
+                          "classes.update",
+                          "classes.delete",
+                          "students.create",
+                          "students.update",
+                          "students.delete",
+                          "students.import",
+                          "students.export",
+                          "attendance.start",
+                          "attendance.update",
+                          "attendance.complete",
+                          "random-roll-call.draw",
+                          "random-roll-call.reset",
+                          "accounts.create",
+                          "accounts.update",
+                          "accounts.roles",
+                          "accounts.status",
+                          "accounts.reset-password",
+                          "roles.create",
+                          "roles.update",
+                          "roles.delete",
+                          "roles.grant",
+                          "resources.create",
+                          "resources.update",
+                          "resources.delete"
                         ]
                       }
                     },
@@ -421,11 +613,181 @@
                     "username",
                     "displayName",
                     "roles",
-                    "menuIds",
-                    "permissions",
+                    "resourceIds",
+                    "resources",
+                    "actionKeys",
                     "isAdmin"
                   ],
-                  "additionalProperties": false
+                  "additionalProperties": false,
+                  "definitions": {
+                    "__schema0": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 100,
+                          "pattern": "^[a-z][a-z0-9_.-]*$"
+                        },
+                        "name": { "type": "string", "minLength": 1, "maxLength": 100 },
+                        "type": { "type": "string", "enum": ["group", "menu", "button", "api"] },
+                        "parentId": {
+                          "default": null,
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "pattern": "^[1-9][0-9]{0,18}$",
+                              "description": "Positive decimal ID, at most 9223372036854775807; never a JSON number."
+                            },
+                            { "type": "null" }
+                          ]
+                        },
+                        "sortOrder": {
+                          "default": 0,
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 100000
+                        },
+                        "iconKey": {
+                          "default": null,
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "enum": [
+                                "folder",
+                                "layout-grid",
+                                "graduation-cap",
+                                "users",
+                                "user-round",
+                                "shield-check",
+                                "book-open",
+                                "clipboard-check",
+                                "shuffle",
+                                "settings",
+                                "plus",
+                                "pencil",
+                                "trash-2",
+                                "upload",
+                                "download",
+                                "play",
+                                "check",
+                                "search",
+                                "list",
+                                "key-round",
+                                "power",
+                                "file-text",
+                                "building-2",
+                                "circle-check",
+                                "rotate-ccw"
+                              ]
+                            },
+                            { "type": "null" }
+                          ]
+                        },
+                        "pageKey": {
+                          "default": null,
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "enum": [
+                                "workspace",
+                                "classes",
+                                "attendance",
+                                "random-roll-call",
+                                "accounts",
+                                "roles",
+                                "resources",
+                                "audit"
+                              ]
+                            },
+                            { "type": "null" }
+                          ]
+                        },
+                        "path": {
+                          "default": null,
+                          "anyOf": [{ "type": "string", "maxLength": 240 }, { "type": "null" }]
+                        },
+                        "actionKey": {
+                          "default": null,
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "enum": [
+                                "classes.create",
+                                "classes.update",
+                                "classes.delete",
+                                "students.create",
+                                "students.update",
+                                "students.delete",
+                                "students.import",
+                                "students.export",
+                                "attendance.start",
+                                "attendance.update",
+                                "attendance.complete",
+                                "random-roll-call.draw",
+                                "random-roll-call.reset",
+                                "accounts.create",
+                                "accounts.update",
+                                "accounts.roles",
+                                "accounts.status",
+                                "accounts.reset-password",
+                                "roles.create",
+                                "roles.update",
+                                "roles.delete",
+                                "roles.grant",
+                                "resources.create",
+                                "resources.update",
+                                "resources.delete"
+                              ]
+                            },
+                            { "type": "null" }
+                          ]
+                        },
+                        "method": {
+                          "default": null,
+                          "anyOf": [
+                            { "type": "string", "enum": ["GET", "POST", "PUT", "PATCH", "DELETE"] },
+                            { "type": "null" }
+                          ]
+                        },
+                        "url": {
+                          "default": null,
+                          "anyOf": [{ "type": "string", "maxLength": 240 }, { "type": "null" }]
+                        },
+                        "id": {
+                          "type": "string",
+                          "pattern": "^[1-9][0-9]{0,18}$",
+                          "description": "Positive decimal ID, at most 9223372036854775807; never a JSON number."
+                        },
+                        "granted": { "type": "boolean" },
+                        "grantable": { "type": "boolean" },
+                        "manageable": { "type": "boolean" },
+                        "children": {
+                          "type": "array",
+                          "items": { "$ref": "#/definitions/__schema0" }
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "name",
+                        "type",
+                        "parentId",
+                        "sortOrder",
+                        "iconKey",
+                        "pageKey",
+                        "path",
+                        "actionKey",
+                        "method",
+                        "url",
+                        "id",
+                        "granted",
+                        "grantable",
+                        "manageable",
+                        "children"
+                      ],
+                      "additionalProperties": false
+                    }
+                  }
                 }
               }
             }
@@ -476,7 +838,7 @@
     "/api/auth/logout": {
       "post": {
         "operationId": "post__api_auth_logout",
-        "security": [{ "session": [] }],
+        "security": [],
         "parameters": [],
         "responses": {
           "200": {
@@ -673,7 +1035,8 @@
                         "type": "string",
                         "format": "date-time",
                         "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
-                      }
+                      },
+                      "manageable": { "type": "boolean" }
                     },
                     "required": [
                       "id",
@@ -682,7 +1045,8 @@
                       "status",
                       "roleIds",
                       "roles",
-                      "createdAt"
+                      "createdAt",
+                      "manageable"
                     ],
                     "additionalProperties": false
                   }
@@ -812,7 +1176,8 @@
                       "type": "string",
                       "format": "date-time",
                       "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
-                    }
+                    },
+                    "manageable": { "type": "boolean" }
                   },
                   "required": [
                     "id",
@@ -821,7 +1186,8 @@
                     "status",
                     "roleIds",
                     "roles",
-                    "createdAt"
+                    "createdAt",
+                    "manageable"
                   ],
                   "additionalProperties": false
                 }
@@ -957,7 +1323,8 @@
                             "type": "string",
                             "format": "date-time",
                             "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
-                          }
+                          },
+                          "manageable": { "type": "boolean" }
                         },
                         "required": [
                           "id",
@@ -966,7 +1333,8 @@
                           "status",
                           "roleIds",
                           "roles",
-                          "createdAt"
+                          "createdAt",
+                          "manageable"
                         ],
                         "additionalProperties": false
                       }
@@ -1051,19 +1419,10 @@
               "schema": {
                 "type": "object",
                 "properties": {
-                  "displayName": { "type": "string", "minLength": 1, "maxLength": 60 },
-                  "status": { "type": "string", "enum": ["active", "disabled"] },
-                  "roleIds": {
-                    "maxItems": 30,
-                    "type": "array",
-                    "items": {
-                      "type": "string",
-                      "pattern": "^[1-9][0-9]{0,18}$",
-                      "description": "Positive decimal ID, at most 9223372036854775807; never a JSON number."
-                    }
-                  }
+                  "displayName": { "type": "string", "minLength": 1, "maxLength": 60 }
                 },
-                "required": ["displayName", "status", "roleIds"]
+                "required": ["displayName"],
+                "additionalProperties": false
               }
             }
           }
@@ -1114,7 +1473,8 @@
                       "type": "string",
                       "format": "date-time",
                       "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
-                    }
+                    },
+                    "manageable": { "type": "boolean" }
                   },
                   "required": [
                     "id",
@@ -1123,7 +1483,8 @@
                     "status",
                     "roleIds",
                     "roles",
-                    "createdAt"
+                    "createdAt",
+                    "manageable"
                   ],
                   "additionalProperties": false
                 }
@@ -1286,27 +1647,21 @@
                       "name": { "type": "string" },
                       "builtIn": { "type": "boolean" },
                       "description": { "type": "string" },
-                      "menuIds": {
+                      "resourceIds": {
                         "type": "array",
                         "items": {
                           "type": "string",
-                          "enum": [
-                            "workspace",
-                            "classes",
-                            "attendance",
-                            "random-roll-call",
-                            "accounts",
-                            "roles",
-                            "authorization",
-                            "audit"
-                          ]
+                          "pattern": "^[1-9][0-9]{0,18}$",
+                          "description": "Positive decimal ID, at most 9223372036854775807; never a JSON number."
                         }
                       },
                       "accountCount": {
                         "type": "integer",
                         "minimum": 0,
                         "maximum": 9007199254740991
-                      }
+                      },
+                      "manageable": { "type": "boolean" },
+                      "assignable": { "type": "boolean" }
                     },
                     "required": [
                       "id",
@@ -1314,8 +1669,10 @@
                       "name",
                       "builtIn",
                       "description",
-                      "menuIds",
-                      "accountCount"
+                      "resourceIds",
+                      "accountCount",
+                      "manageable",
+                      "assignable"
                     ],
                     "additionalProperties": false
                   }
@@ -1407,23 +1764,21 @@
                     "name": { "type": "string" },
                     "builtIn": { "type": "boolean" },
                     "description": { "type": "string" },
-                    "menuIds": {
+                    "resourceIds": {
                       "type": "array",
                       "items": {
                         "type": "string",
-                        "enum": [
-                          "workspace",
-                          "classes",
-                          "attendance",
-                          "random-roll-call",
-                          "accounts",
-                          "roles",
-                          "authorization",
-                          "audit"
-                        ]
+                        "pattern": "^[1-9][0-9]{0,18}$",
+                        "description": "Positive decimal ID, at most 9223372036854775807; never a JSON number."
                       }
                     },
-                    "accountCount": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 }
+                    "accountCount": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    "manageable": { "type": "boolean" },
+                    "assignable": { "type": "boolean" }
                   },
                   "required": [
                     "id",
@@ -1431,8 +1786,10 @@
                     "name",
                     "builtIn",
                     "description",
-                    "menuIds",
-                    "accountCount"
+                    "resourceIds",
+                    "accountCount",
+                    "manageable",
+                    "assignable"
                   ],
                   "additionalProperties": false
                 }
@@ -1533,27 +1890,21 @@
                           "name": { "type": "string" },
                           "builtIn": { "type": "boolean" },
                           "description": { "type": "string" },
-                          "menuIds": {
+                          "resourceIds": {
                             "type": "array",
                             "items": {
                               "type": "string",
-                              "enum": [
-                                "workspace",
-                                "classes",
-                                "attendance",
-                                "random-roll-call",
-                                "accounts",
-                                "roles",
-                                "authorization",
-                                "audit"
-                              ]
+                              "pattern": "^[1-9][0-9]{0,18}$",
+                              "description": "Positive decimal ID, at most 9223372036854775807; never a JSON number."
                             }
                           },
                           "accountCount": {
                             "type": "integer",
                             "minimum": 0,
                             "maximum": 9007199254740991
-                          }
+                          },
+                          "manageable": { "type": "boolean" },
+                          "assignable": { "type": "boolean" }
                         },
                         "required": [
                           "id",
@@ -1561,8 +1912,10 @@
                           "name",
                           "builtIn",
                           "description",
-                          "menuIds",
-                          "accountCount"
+                          "resourceIds",
+                          "accountCount",
+                          "manageable",
+                          "assignable"
                         ],
                         "additionalProperties": false
                       }
@@ -1672,23 +2025,21 @@
                     "name": { "type": "string" },
                     "builtIn": { "type": "boolean" },
                     "description": { "type": "string" },
-                    "menuIds": {
+                    "resourceIds": {
                       "type": "array",
                       "items": {
                         "type": "string",
-                        "enum": [
-                          "workspace",
-                          "classes",
-                          "attendance",
-                          "random-roll-call",
-                          "accounts",
-                          "roles",
-                          "authorization",
-                          "audit"
-                        ]
+                        "pattern": "^[1-9][0-9]{0,18}$",
+                        "description": "Positive decimal ID, at most 9223372036854775807; never a JSON number."
                       }
                     },
-                    "accountCount": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 }
+                    "accountCount": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    "manageable": { "type": "boolean" },
+                    "assignable": { "type": "boolean" }
                   },
                   "required": [
                     "id",
@@ -1696,8 +2047,10 @@
                     "name",
                     "builtIn",
                     "description",
-                    "menuIds",
-                    "accountCount"
+                    "resourceIds",
+                    "accountCount",
+                    "manageable",
+                    "assignable"
                   ],
                   "additionalProperties": false
                 }
@@ -1818,9 +2171,9 @@
         }
       }
     },
-    "/api/roles/{id}/menus": {
+    "/api/roles/{id}/resources": {
       "put": {
-        "operationId": "put__api_roles_id_menus",
+        "operationId": "put__api_roles_id_resources",
         "security": [{ "session": [] }],
         "parameters": [
           {
@@ -1841,24 +2194,18 @@
               "schema": {
                 "type": "object",
                 "properties": {
-                  "menuIds": {
-                    "maxItems": 7,
+                  "resourceIds": {
+                    "maxItems": 10000,
                     "type": "array",
                     "items": {
                       "type": "string",
-                      "enum": [
-                        "workspace",
-                        "classes",
-                        "attendance",
-                        "random-roll-call",
-                        "accounts",
-                        "roles",
-                        "authorization"
-                      ]
+                      "pattern": "^[1-9][0-9]{0,18}$",
+                      "description": "Positive decimal ID, at most 9223372036854775807; never a JSON number."
                     }
                   }
                 },
-                "required": ["menuIds"]
+                "required": ["resourceIds"],
+                "additionalProperties": false
               }
             }
           }
@@ -1880,23 +2227,21 @@
                     "name": { "type": "string" },
                     "builtIn": { "type": "boolean" },
                     "description": { "type": "string" },
-                    "menuIds": {
+                    "resourceIds": {
                       "type": "array",
                       "items": {
                         "type": "string",
-                        "enum": [
-                          "workspace",
-                          "classes",
-                          "attendance",
-                          "random-roll-call",
-                          "accounts",
-                          "roles",
-                          "authorization",
-                          "audit"
-                        ]
+                        "pattern": "^[1-9][0-9]{0,18}$",
+                        "description": "Positive decimal ID, at most 9223372036854775807; never a JSON number."
                       }
                     },
-                    "accountCount": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 }
+                    "accountCount": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    "manageable": { "type": "boolean" },
+                    "assignable": { "type": "boolean" }
                   },
                   "required": [
                     "id",
@@ -1904,8 +2249,10 @@
                     "name",
                     "builtIn",
                     "description",
-                    "menuIds",
-                    "accountCount"
+                    "resourceIds",
+                    "accountCount",
+                    "manageable",
+                    "assignable"
                   ],
                   "additionalProperties": false
                 }
@@ -1955,9 +2302,9 @@
         }
       }
     },
-    "/api/menus": {
+    "/api/resources": {
       "get": {
-        "operationId": "get__api_menus",
+        "operationId": "get__api_resources",
         "security": [{ "session": [] }],
         "parameters": [],
         "responses": {
@@ -1967,10 +2314,293 @@
               "application/json": {
                 "schema": {
                   "type": "array",
-                  "items": {
-                    "type": "object",
-                    "properties": {
-                      "id": {
+                  "items": { "$ref": "#/definitions/__schema0" },
+                  "definitions": {
+                    "__schema0": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 100,
+                          "pattern": "^[a-z][a-z0-9_.-]*$"
+                        },
+                        "name": { "type": "string", "minLength": 1, "maxLength": 100 },
+                        "type": { "type": "string", "enum": ["group", "menu", "button", "api"] },
+                        "parentId": {
+                          "default": null,
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "pattern": "^[1-9][0-9]{0,18}$",
+                              "description": "Positive decimal ID, at most 9223372036854775807; never a JSON number."
+                            },
+                            { "type": "null" }
+                          ]
+                        },
+                        "sortOrder": {
+                          "default": 0,
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 100000
+                        },
+                        "iconKey": {
+                          "default": null,
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "enum": [
+                                "folder",
+                                "layout-grid",
+                                "graduation-cap",
+                                "users",
+                                "user-round",
+                                "shield-check",
+                                "book-open",
+                                "clipboard-check",
+                                "shuffle",
+                                "settings",
+                                "plus",
+                                "pencil",
+                                "trash-2",
+                                "upload",
+                                "download",
+                                "play",
+                                "check",
+                                "search",
+                                "list",
+                                "key-round",
+                                "power",
+                                "file-text",
+                                "building-2",
+                                "circle-check",
+                                "rotate-ccw"
+                              ]
+                            },
+                            { "type": "null" }
+                          ]
+                        },
+                        "pageKey": {
+                          "default": null,
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "enum": [
+                                "workspace",
+                                "classes",
+                                "attendance",
+                                "random-roll-call",
+                                "accounts",
+                                "roles",
+                                "resources",
+                                "audit"
+                              ]
+                            },
+                            { "type": "null" }
+                          ]
+                        },
+                        "path": {
+                          "default": null,
+                          "anyOf": [{ "type": "string", "maxLength": 240 }, { "type": "null" }]
+                        },
+                        "actionKey": {
+                          "default": null,
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "enum": [
+                                "classes.create",
+                                "classes.update",
+                                "classes.delete",
+                                "students.create",
+                                "students.update",
+                                "students.delete",
+                                "students.import",
+                                "students.export",
+                                "attendance.start",
+                                "attendance.update",
+                                "attendance.complete",
+                                "random-roll-call.draw",
+                                "random-roll-call.reset",
+                                "accounts.create",
+                                "accounts.update",
+                                "accounts.roles",
+                                "accounts.status",
+                                "accounts.reset-password",
+                                "roles.create",
+                                "roles.update",
+                                "roles.delete",
+                                "roles.grant",
+                                "resources.create",
+                                "resources.update",
+                                "resources.delete"
+                              ]
+                            },
+                            { "type": "null" }
+                          ]
+                        },
+                        "method": {
+                          "default": null,
+                          "anyOf": [
+                            { "type": "string", "enum": ["GET", "POST", "PUT", "PATCH", "DELETE"] },
+                            { "type": "null" }
+                          ]
+                        },
+                        "url": {
+                          "default": null,
+                          "anyOf": [{ "type": "string", "maxLength": 240 }, { "type": "null" }]
+                        },
+                        "id": {
+                          "type": "string",
+                          "pattern": "^[1-9][0-9]{0,18}$",
+                          "description": "Positive decimal ID, at most 9223372036854775807; never a JSON number."
+                        },
+                        "granted": { "type": "boolean" },
+                        "grantable": { "type": "boolean" },
+                        "manageable": { "type": "boolean" },
+                        "children": {
+                          "type": "array",
+                          "items": { "$ref": "#/definitions/__schema0" }
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "name",
+                        "type",
+                        "parentId",
+                        "sortOrder",
+                        "iconKey",
+                        "pageKey",
+                        "path",
+                        "actionKey",
+                        "method",
+                        "url",
+                        "id",
+                        "granted",
+                        "grantable",
+                        "manageable",
+                        "children"
+                      ],
+                      "additionalProperties": false
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": { "type": "string" },
+                    "params": {
+                      "type": "object",
+                      "propertyNames": { "type": "string" },
+                      "additionalProperties": { "type": ["string", "number", "boolean", "null"] }
+                    },
+                    "issues": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "path": { "type": "array", "items": { "type": ["string", "number"] } },
+                          "code": { "type": "string" },
+                          "params": {
+                            "type": "object",
+                            "propertyNames": { "type": "string" },
+                            "additionalProperties": {
+                              "type": ["string", "number", "boolean", "null"]
+                            }
+                          }
+                        },
+                        "required": ["path", "code"],
+                        "additionalProperties": false
+                      }
+                    },
+                    "traceId": { "type": "string" }
+                  },
+                  "required": ["code", "traceId"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "post__api_resources",
+        "security": [{ "session": [] }],
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "code": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 100,
+                    "pattern": "^[a-z][a-z0-9_.-]*$"
+                  },
+                  "name": { "type": "string", "minLength": 1, "maxLength": 100 },
+                  "type": { "type": "string", "enum": ["group", "menu", "button", "api"] },
+                  "parentId": {
+                    "default": null,
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "pattern": "^[1-9][0-9]{0,18}$",
+                        "description": "Positive decimal ID, at most 9223372036854775807; never a JSON number."
+                      },
+                      { "type": "null" }
+                    ]
+                  },
+                  "sortOrder": { "default": 0, "type": "integer", "minimum": 0, "maximum": 100000 },
+                  "iconKey": {
+                    "default": null,
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "enum": [
+                          "folder",
+                          "layout-grid",
+                          "graduation-cap",
+                          "users",
+                          "user-round",
+                          "shield-check",
+                          "book-open",
+                          "clipboard-check",
+                          "shuffle",
+                          "settings",
+                          "plus",
+                          "pencil",
+                          "trash-2",
+                          "upload",
+                          "download",
+                          "play",
+                          "check",
+                          "search",
+                          "list",
+                          "key-round",
+                          "power",
+                          "file-text",
+                          "building-2",
+                          "circle-check",
+                          "rotate-ccw"
+                        ]
+                      },
+                      { "type": "null" }
+                    ]
+                  },
+                  "pageKey": {
+                    "default": null,
+                    "anyOf": [
+                      {
                         "type": "string",
                         "enum": [
                           "workspace",
@@ -1979,37 +2609,1106 @@
                           "random-roll-call",
                           "accounts",
                           "roles",
-                          "authorization",
+                          "resources",
                           "audit"
                         ]
                       },
-                      "label": { "type": "string" },
-                      "description": { "type": "string" },
-                      "path": { "type": "string" },
-                      "group": { "type": "string", "enum": ["workspace", "administration"] },
-                      "permissions": {
-                        "type": "array",
-                        "items": {
+                      { "type": "null" }
+                    ]
+                  },
+                  "path": {
+                    "default": null,
+                    "anyOf": [{ "type": "string", "maxLength": 240 }, { "type": "null" }]
+                  },
+                  "actionKey": {
+                    "default": null,
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "enum": [
+                          "classes.create",
+                          "classes.update",
+                          "classes.delete",
+                          "students.create",
+                          "students.update",
+                          "students.delete",
+                          "students.import",
+                          "students.export",
+                          "attendance.start",
+                          "attendance.update",
+                          "attendance.complete",
+                          "random-roll-call.draw",
+                          "random-roll-call.reset",
+                          "accounts.create",
+                          "accounts.update",
+                          "accounts.roles",
+                          "accounts.status",
+                          "accounts.reset-password",
+                          "roles.create",
+                          "roles.update",
+                          "roles.delete",
+                          "roles.grant",
+                          "resources.create",
+                          "resources.update",
+                          "resources.delete"
+                        ]
+                      },
+                      { "type": "null" }
+                    ]
+                  },
+                  "method": {
+                    "default": null,
+                    "anyOf": [
+                      { "type": "string", "enum": ["GET", "POST", "PUT", "PATCH", "DELETE"] },
+                      { "type": "null" }
+                    ]
+                  },
+                  "url": {
+                    "default": null,
+                    "anyOf": [{ "type": "string", "maxLength": 240 }, { "type": "null" }]
+                  }
+                },
+                "required": ["code", "name", "type"],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 100,
+                      "pattern": "^[a-z][a-z0-9_.-]*$"
+                    },
+                    "name": { "type": "string", "minLength": 1, "maxLength": 100 },
+                    "type": { "type": "string", "enum": ["group", "menu", "button", "api"] },
+                    "parentId": {
+                      "default": null,
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "pattern": "^[1-9][0-9]{0,18}$",
+                          "description": "Positive decimal ID, at most 9223372036854775807; never a JSON number."
+                        },
+                        { "type": "null" }
+                      ]
+                    },
+                    "sortOrder": {
+                      "default": 0,
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 100000
+                    },
+                    "iconKey": {
+                      "default": null,
+                      "anyOf": [
+                        {
                           "type": "string",
                           "enum": [
-                            "classes.read",
-                            "classes.manage",
-                            "attendance.read",
-                            "attendance.manage",
-                            "random-roll-call.use",
-                            "accounts.read",
-                            "accounts.manage",
-                            "roles.read",
-                            "roles.manage",
-                            "roles.grant"
+                            "folder",
+                            "layout-grid",
+                            "graduation-cap",
+                            "users",
+                            "user-round",
+                            "shield-check",
+                            "book-open",
+                            "clipboard-check",
+                            "shuffle",
+                            "settings",
+                            "plus",
+                            "pencil",
+                            "trash-2",
+                            "upload",
+                            "download",
+                            "play",
+                            "check",
+                            "search",
+                            "list",
+                            "key-round",
+                            "power",
+                            "file-text",
+                            "building-2",
+                            "circle-check",
+                            "rotate-ccw"
                           ]
-                        }
-                      },
-                      "adminOnly": { "type": "boolean" }
+                        },
+                        { "type": "null" }
+                      ]
                     },
-                    "required": ["id", "label", "description", "path", "group", "permissions"],
-                    "additionalProperties": false
+                    "pageKey": {
+                      "default": null,
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": [
+                            "workspace",
+                            "classes",
+                            "attendance",
+                            "random-roll-call",
+                            "accounts",
+                            "roles",
+                            "resources",
+                            "audit"
+                          ]
+                        },
+                        { "type": "null" }
+                      ]
+                    },
+                    "path": {
+                      "default": null,
+                      "anyOf": [{ "type": "string", "maxLength": 240 }, { "type": "null" }]
+                    },
+                    "actionKey": {
+                      "default": null,
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": [
+                            "classes.create",
+                            "classes.update",
+                            "classes.delete",
+                            "students.create",
+                            "students.update",
+                            "students.delete",
+                            "students.import",
+                            "students.export",
+                            "attendance.start",
+                            "attendance.update",
+                            "attendance.complete",
+                            "random-roll-call.draw",
+                            "random-roll-call.reset",
+                            "accounts.create",
+                            "accounts.update",
+                            "accounts.roles",
+                            "accounts.status",
+                            "accounts.reset-password",
+                            "roles.create",
+                            "roles.update",
+                            "roles.delete",
+                            "roles.grant",
+                            "resources.create",
+                            "resources.update",
+                            "resources.delete"
+                          ]
+                        },
+                        { "type": "null" }
+                      ]
+                    },
+                    "method": {
+                      "default": null,
+                      "anyOf": [
+                        { "type": "string", "enum": ["GET", "POST", "PUT", "PATCH", "DELETE"] },
+                        { "type": "null" }
+                      ]
+                    },
+                    "url": {
+                      "default": null,
+                      "anyOf": [{ "type": "string", "maxLength": 240 }, { "type": "null" }]
+                    },
+                    "id": {
+                      "type": "string",
+                      "pattern": "^[1-9][0-9]{0,18}$",
+                      "description": "Positive decimal ID, at most 9223372036854775807; never a JSON number."
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "name",
+                    "type",
+                    "parentId",
+                    "sortOrder",
+                    "iconKey",
+                    "pageKey",
+                    "path",
+                    "actionKey",
+                    "method",
+                    "url",
+                    "id"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": { "type": "string" },
+                    "params": {
+                      "type": "object",
+                      "propertyNames": { "type": "string" },
+                      "additionalProperties": { "type": ["string", "number", "boolean", "null"] }
+                    },
+                    "issues": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "path": { "type": "array", "items": { "type": ["string", "number"] } },
+                          "code": { "type": "string" },
+                          "params": {
+                            "type": "object",
+                            "propertyNames": { "type": "string" },
+                            "additionalProperties": {
+                              "type": ["string", "number", "boolean", "null"]
+                            }
+                          }
+                        },
+                        "required": ["path", "code"],
+                        "additionalProperties": false
+                      }
+                    },
+                    "traceId": { "type": "string" }
+                  },
+                  "required": ["code", "traceId"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/resource-bindings": {
+      "get": {
+        "operationId": "get__api_resource_bindings",
+        "security": [{ "session": [] }],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "pages": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "key": {
+                            "type": "string",
+                            "enum": [
+                              "workspace",
+                              "classes",
+                              "attendance",
+                              "random-roll-call",
+                              "accounts",
+                              "roles",
+                              "resources",
+                              "audit"
+                            ]
+                          },
+                          "name": { "type": "string" },
+                          "requiredApiKeys": { "type": "array", "items": { "type": "string" } }
+                        },
+                        "required": ["key", "name", "requiredApiKeys"],
+                        "additionalProperties": false
+                      }
+                    },
+                    "actions": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "key": {
+                            "type": "string",
+                            "enum": [
+                              "classes.create",
+                              "classes.update",
+                              "classes.delete",
+                              "students.create",
+                              "students.update",
+                              "students.delete",
+                              "students.import",
+                              "students.export",
+                              "attendance.start",
+                              "attendance.update",
+                              "attendance.complete",
+                              "random-roll-call.draw",
+                              "random-roll-call.reset",
+                              "accounts.create",
+                              "accounts.update",
+                              "accounts.roles",
+                              "accounts.status",
+                              "accounts.reset-password",
+                              "roles.create",
+                              "roles.update",
+                              "roles.delete",
+                              "roles.grant",
+                              "resources.create",
+                              "resources.update",
+                              "resources.delete"
+                            ]
+                          },
+                          "pageKey": {
+                            "type": "string",
+                            "enum": [
+                              "workspace",
+                              "classes",
+                              "attendance",
+                              "random-roll-call",
+                              "accounts",
+                              "roles",
+                              "resources",
+                              "audit"
+                            ]
+                          },
+                          "name": { "type": "string" },
+                          "requiredApiKeys": { "type": "array", "items": { "type": "string" } }
+                        },
+                        "required": ["key", "pageKey", "name", "requiredApiKeys"],
+                        "additionalProperties": false
+                      }
+                    },
+                    "endpoints": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "name": { "type": "string", "minLength": 1, "maxLength": 100 },
+                          "method": {
+                            "type": "string",
+                            "enum": ["GET", "POST", "PUT", "PATCH", "DELETE"]
+                          },
+                          "url": { "type": "string", "minLength": 1, "maxLength": 240 }
+                        },
+                        "required": ["name", "method", "url"],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": ["pages", "actions", "endpoints"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": { "type": "string" },
+                    "params": {
+                      "type": "object",
+                      "propertyNames": { "type": "string" },
+                      "additionalProperties": { "type": ["string", "number", "boolean", "null"] }
+                    },
+                    "issues": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "path": { "type": "array", "items": { "type": ["string", "number"] } },
+                          "code": { "type": "string" },
+                          "params": {
+                            "type": "object",
+                            "propertyNames": { "type": "string" },
+                            "additionalProperties": {
+                              "type": ["string", "number", "boolean", "null"]
+                            }
+                          }
+                        },
+                        "required": ["path", "code"],
+                        "additionalProperties": false
+                      }
+                    },
+                    "traceId": { "type": "string" }
+                  },
+                  "required": ["code", "traceId"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/resources/{id}": {
+      "patch": {
+        "operationId": "patch__api_resources_id",
+        "security": [{ "session": [] }],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[1-9][0-9]{0,18}$",
+              "description": "Positive decimal ID, at most 9223372036854775807; never a JSON number."
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "code": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 100,
+                    "pattern": "^[a-z][a-z0-9_.-]*$"
+                  },
+                  "name": { "type": "string", "minLength": 1, "maxLength": 100 },
+                  "type": { "type": "string", "enum": ["group", "menu", "button", "api"] },
+                  "parentId": {
+                    "default": null,
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "pattern": "^[1-9][0-9]{0,18}$",
+                        "description": "Positive decimal ID, at most 9223372036854775807; never a JSON number."
+                      },
+                      { "type": "null" }
+                    ]
+                  },
+                  "sortOrder": { "default": 0, "type": "integer", "minimum": 0, "maximum": 100000 },
+                  "iconKey": {
+                    "default": null,
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "enum": [
+                          "folder",
+                          "layout-grid",
+                          "graduation-cap",
+                          "users",
+                          "user-round",
+                          "shield-check",
+                          "book-open",
+                          "clipboard-check",
+                          "shuffle",
+                          "settings",
+                          "plus",
+                          "pencil",
+                          "trash-2",
+                          "upload",
+                          "download",
+                          "play",
+                          "check",
+                          "search",
+                          "list",
+                          "key-round",
+                          "power",
+                          "file-text",
+                          "building-2",
+                          "circle-check",
+                          "rotate-ccw"
+                        ]
+                      },
+                      { "type": "null" }
+                    ]
+                  },
+                  "pageKey": {
+                    "default": null,
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "enum": [
+                          "workspace",
+                          "classes",
+                          "attendance",
+                          "random-roll-call",
+                          "accounts",
+                          "roles",
+                          "resources",
+                          "audit"
+                        ]
+                      },
+                      { "type": "null" }
+                    ]
+                  },
+                  "path": {
+                    "default": null,
+                    "anyOf": [{ "type": "string", "maxLength": 240 }, { "type": "null" }]
+                  },
+                  "actionKey": {
+                    "default": null,
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "enum": [
+                          "classes.create",
+                          "classes.update",
+                          "classes.delete",
+                          "students.create",
+                          "students.update",
+                          "students.delete",
+                          "students.import",
+                          "students.export",
+                          "attendance.start",
+                          "attendance.update",
+                          "attendance.complete",
+                          "random-roll-call.draw",
+                          "random-roll-call.reset",
+                          "accounts.create",
+                          "accounts.update",
+                          "accounts.roles",
+                          "accounts.status",
+                          "accounts.reset-password",
+                          "roles.create",
+                          "roles.update",
+                          "roles.delete",
+                          "roles.grant",
+                          "resources.create",
+                          "resources.update",
+                          "resources.delete"
+                        ]
+                      },
+                      { "type": "null" }
+                    ]
+                  },
+                  "method": {
+                    "default": null,
+                    "anyOf": [
+                      { "type": "string", "enum": ["GET", "POST", "PUT", "PATCH", "DELETE"] },
+                      { "type": "null" }
+                    ]
+                  },
+                  "url": {
+                    "default": null,
+                    "anyOf": [{ "type": "string", "maxLength": 240 }, { "type": "null" }]
                   }
+                },
+                "required": ["code", "name", "type"],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 100,
+                      "pattern": "^[a-z][a-z0-9_.-]*$"
+                    },
+                    "name": { "type": "string", "minLength": 1, "maxLength": 100 },
+                    "type": { "type": "string", "enum": ["group", "menu", "button", "api"] },
+                    "parentId": {
+                      "default": null,
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "pattern": "^[1-9][0-9]{0,18}$",
+                          "description": "Positive decimal ID, at most 9223372036854775807; never a JSON number."
+                        },
+                        { "type": "null" }
+                      ]
+                    },
+                    "sortOrder": {
+                      "default": 0,
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 100000
+                    },
+                    "iconKey": {
+                      "default": null,
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": [
+                            "folder",
+                            "layout-grid",
+                            "graduation-cap",
+                            "users",
+                            "user-round",
+                            "shield-check",
+                            "book-open",
+                            "clipboard-check",
+                            "shuffle",
+                            "settings",
+                            "plus",
+                            "pencil",
+                            "trash-2",
+                            "upload",
+                            "download",
+                            "play",
+                            "check",
+                            "search",
+                            "list",
+                            "key-round",
+                            "power",
+                            "file-text",
+                            "building-2",
+                            "circle-check",
+                            "rotate-ccw"
+                          ]
+                        },
+                        { "type": "null" }
+                      ]
+                    },
+                    "pageKey": {
+                      "default": null,
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": [
+                            "workspace",
+                            "classes",
+                            "attendance",
+                            "random-roll-call",
+                            "accounts",
+                            "roles",
+                            "resources",
+                            "audit"
+                          ]
+                        },
+                        { "type": "null" }
+                      ]
+                    },
+                    "path": {
+                      "default": null,
+                      "anyOf": [{ "type": "string", "maxLength": 240 }, { "type": "null" }]
+                    },
+                    "actionKey": {
+                      "default": null,
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": [
+                            "classes.create",
+                            "classes.update",
+                            "classes.delete",
+                            "students.create",
+                            "students.update",
+                            "students.delete",
+                            "students.import",
+                            "students.export",
+                            "attendance.start",
+                            "attendance.update",
+                            "attendance.complete",
+                            "random-roll-call.draw",
+                            "random-roll-call.reset",
+                            "accounts.create",
+                            "accounts.update",
+                            "accounts.roles",
+                            "accounts.status",
+                            "accounts.reset-password",
+                            "roles.create",
+                            "roles.update",
+                            "roles.delete",
+                            "roles.grant",
+                            "resources.create",
+                            "resources.update",
+                            "resources.delete"
+                          ]
+                        },
+                        { "type": "null" }
+                      ]
+                    },
+                    "method": {
+                      "default": null,
+                      "anyOf": [
+                        { "type": "string", "enum": ["GET", "POST", "PUT", "PATCH", "DELETE"] },
+                        { "type": "null" }
+                      ]
+                    },
+                    "url": {
+                      "default": null,
+                      "anyOf": [{ "type": "string", "maxLength": 240 }, { "type": "null" }]
+                    },
+                    "id": {
+                      "type": "string",
+                      "pattern": "^[1-9][0-9]{0,18}$",
+                      "description": "Positive decimal ID, at most 9223372036854775807; never a JSON number."
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "name",
+                    "type",
+                    "parentId",
+                    "sortOrder",
+                    "iconKey",
+                    "pageKey",
+                    "path",
+                    "actionKey",
+                    "method",
+                    "url",
+                    "id"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": { "type": "string" },
+                    "params": {
+                      "type": "object",
+                      "propertyNames": { "type": "string" },
+                      "additionalProperties": { "type": ["string", "number", "boolean", "null"] }
+                    },
+                    "issues": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "path": { "type": "array", "items": { "type": ["string", "number"] } },
+                          "code": { "type": "string" },
+                          "params": {
+                            "type": "object",
+                            "propertyNames": { "type": "string" },
+                            "additionalProperties": {
+                              "type": ["string", "number", "boolean", "null"]
+                            }
+                          }
+                        },
+                        "required": ["path", "code"],
+                        "additionalProperties": false
+                      }
+                    },
+                    "traceId": { "type": "string" }
+                  },
+                  "required": ["code", "traceId"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "operationId": "delete__api_resources_id",
+        "security": [{ "session": [] }],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[1-9][0-9]{0,18}$",
+              "description": "Positive decimal ID, at most 9223372036854775807; never a JSON number."
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": { "ok": { "type": "boolean", "const": true } },
+                  "required": ["ok"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": { "type": "string" },
+                    "params": {
+                      "type": "object",
+                      "propertyNames": { "type": "string" },
+                      "additionalProperties": { "type": ["string", "number", "boolean", "null"] }
+                    },
+                    "issues": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "path": { "type": "array", "items": { "type": ["string", "number"] } },
+                          "code": { "type": "string" },
+                          "params": {
+                            "type": "object",
+                            "propertyNames": { "type": "string" },
+                            "additionalProperties": {
+                              "type": ["string", "number", "boolean", "null"]
+                            }
+                          }
+                        },
+                        "required": ["path", "code"],
+                        "additionalProperties": false
+                      }
+                    },
+                    "traceId": { "type": "string" }
+                  },
+                  "required": ["code", "traceId"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/accounts/{id}/roles": {
+      "put": {
+        "operationId": "put__api_accounts_id_roles",
+        "security": [{ "session": [] }],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[1-9][0-9]{0,18}$",
+              "description": "Positive decimal ID, at most 9223372036854775807; never a JSON number."
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "roleIds": {
+                    "maxItems": 30,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "pattern": "^[1-9][0-9]{0,18}$",
+                      "description": "Positive decimal ID, at most 9223372036854775807; never a JSON number."
+                    }
+                  }
+                },
+                "required": ["roleIds"],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "pattern": "^[1-9][0-9]{0,18}$",
+                      "description": "Positive decimal ID, at most 9223372036854775807; never a JSON number."
+                    },
+                    "username": { "type": "string" },
+                    "displayName": { "type": "string" },
+                    "status": { "type": "string", "enum": ["active", "disabled"] },
+                    "roleIds": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "pattern": "^[1-9][0-9]{0,18}$",
+                        "description": "Positive decimal ID, at most 9223372036854775807; never a JSON number."
+                      }
+                    },
+                    "roles": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "pattern": "^[1-9][0-9]{0,18}$",
+                            "description": "Positive decimal ID, at most 9223372036854775807; never a JSON number."
+                          },
+                          "code": { "type": "string" },
+                          "name": { "type": "string" },
+                          "builtIn": { "type": "boolean" }
+                        },
+                        "required": ["id", "code", "name", "builtIn"],
+                        "additionalProperties": false
+                      }
+                    },
+                    "createdAt": {
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                    },
+                    "manageable": { "type": "boolean" }
+                  },
+                  "required": [
+                    "id",
+                    "username",
+                    "displayName",
+                    "status",
+                    "roleIds",
+                    "roles",
+                    "createdAt",
+                    "manageable"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": { "type": "string" },
+                    "params": {
+                      "type": "object",
+                      "propertyNames": { "type": "string" },
+                      "additionalProperties": { "type": ["string", "number", "boolean", "null"] }
+                    },
+                    "issues": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "path": { "type": "array", "items": { "type": ["string", "number"] } },
+                          "code": { "type": "string" },
+                          "params": {
+                            "type": "object",
+                            "propertyNames": { "type": "string" },
+                            "additionalProperties": {
+                              "type": ["string", "number", "boolean", "null"]
+                            }
+                          }
+                        },
+                        "required": ["path", "code"],
+                        "additionalProperties": false
+                      }
+                    },
+                    "traceId": { "type": "string" }
+                  },
+                  "required": ["code", "traceId"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/accounts/{id}/status": {
+      "put": {
+        "operationId": "put__api_accounts_id_status",
+        "security": [{ "session": [] }],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[1-9][0-9]{0,18}$",
+              "description": "Positive decimal ID, at most 9223372036854775807; never a JSON number."
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": { "status": { "type": "string", "enum": ["active", "disabled"] } },
+                "required": ["status"],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "pattern": "^[1-9][0-9]{0,18}$",
+                      "description": "Positive decimal ID, at most 9223372036854775807; never a JSON number."
+                    },
+                    "username": { "type": "string" },
+                    "displayName": { "type": "string" },
+                    "status": { "type": "string", "enum": ["active", "disabled"] },
+                    "roleIds": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "pattern": "^[1-9][0-9]{0,18}$",
+                        "description": "Positive decimal ID, at most 9223372036854775807; never a JSON number."
+                      }
+                    },
+                    "roles": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "pattern": "^[1-9][0-9]{0,18}$",
+                            "description": "Positive decimal ID, at most 9223372036854775807; never a JSON number."
+                          },
+                          "code": { "type": "string" },
+                          "name": { "type": "string" },
+                          "builtIn": { "type": "boolean" }
+                        },
+                        "required": ["id", "code", "name", "builtIn"],
+                        "additionalProperties": false
+                      }
+                    },
+                    "createdAt": {
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                    },
+                    "manageable": { "type": "boolean" }
+                  },
+                  "required": [
+                    "id",
+                    "username",
+                    "displayName",
+                    "status",
+                    "roleIds",
+                    "roles",
+                    "createdAt",
+                    "manageable"
+                  ],
+                  "additionalProperties": false
                 }
               }
             }
@@ -4707,7 +6406,10 @@
                 "role.created",
                 "role.updated",
                 "role.deleted",
-                "role.menus_changed"
+                "role.resources_changed",
+                "resource.created",
+                "resource.updated",
+                "resource.deleted"
               ]
             }
           },
@@ -4786,10 +6488,16 @@
                               "role.created",
                               "role.updated",
                               "role.deleted",
-                              "role.menus_changed"
+                              "role.resources_changed",
+                              "resource.created",
+                              "resource.updated",
+                              "resource.deleted"
                             ]
                           },
-                          "targetType": { "type": "string", "enum": ["account", "role"] },
+                          "targetType": {
+                            "type": "string",
+                            "enum": ["account", "role", "resource"]
+                          },
                           "targetId": {
                             "type": "string",
                             "pattern": "^[1-9][0-9]{0,18}$",

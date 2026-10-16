@@ -1,3 +1,6 @@
+import { useAccess } from '../../hooks/useAccess';
+import { Access } from '../../components/Access';
+import { RoleResourcesDrawer } from './RoleResourcesDrawer';
 import { localizedMessage } from '../../components/LocalizedText';
 import { rolesApi, rolesPagePath } from '../../api/roles';
 import { roleName } from '../../common/roles';
@@ -8,14 +11,12 @@ import { useRef, useEffect, useState } from 'react';
 import { App, Button, Form, Input, Tag } from 'antd';
 import { Pencil, Plus, Trash2 } from 'lucide-react';
 import {
-  MENU_DEFINITIONS,
   createRoleSchema,
   rolesPageSchema,
   updateRoleSchema,
   type CreateRoleInput,
   type Role,
 } from '@halfacre/contracts';
-import { Link } from 'react-router-dom';
 import { normalizeError } from '../../api/client';
 import { AppModal, ErrorNotice } from '../../components/index';
 import { contractRule } from '../../components/form-validation';
@@ -27,6 +28,7 @@ const emptyRole: CreateRoleInput = { code: '', name: '', description: '' };
 
 export function RolesPage() {
   useTranslation();
+  const { can } = useAccess();
   const { message } = App.useApp();
   const active = useRef(false);
   const submitting = useRef(false);
@@ -45,12 +47,7 @@ export function RolesPage() {
   const [formError, setFormError] = useState<AppError | null>(null);
   const roleList = usePagedList<Role>(rolesPagePath(), rolesPageSchema);
   const { items: roles, loading, error, reload: load } = roleList;
-  const withinScope = (role: Role) =>
-    Boolean(
-      user?.isAdmin ||
-      (role.code !== 'admin' &&
-        role.menuIds.every((id) => id === 'workspace' || user?.menuIds.includes(id))),
-    );
+  const [granting, setGranting] = useState<Role | null>(null);
   function searchRoles() {
     void roleList.search(search.trim() ? { search: search.trim() } : {});
   }
@@ -119,6 +116,14 @@ export function RolesPage() {
   }
   return (
     <>
+      {granting && can('roles.grant') && (
+        <RoleResourcesDrawer
+          key={granting.id}
+          role={granting}
+          onClose={() => setGranting(null)}
+          onSaved={load}
+        />
+      )}
       <div className="surface management-surface">
         <DataTable<Role>
           cacheKey={`roles:${user?.id}`}
@@ -137,9 +142,11 @@ export function RolesPage() {
               }}
               actions={{
                 create: (
-                  <Button type="primary" icon={<Plus size={17} />} onClick={() => edit('new')}>
-                    {t('roles:createRole')}
-                  </Button>
+                  <Access action="roles.create">
+                    <Button type="primary" icon={<Plus size={17} />} onClick={() => edit('new')}>
+                      {t('roles:createRole')}
+                    </Button>
+                  </Access>
                 ),
               }}
               onSearch={searchRoles}
@@ -182,19 +189,6 @@ export function RolesPage() {
                 (!role.builtIn && role.description) || <span className="muted">—</span>,
             },
             {
-              title: t('roles:availableMenus'),
-              key: 'menus',
-              render: (_, role) => (
-                <div className="chip-list">
-                  {MENU_DEFINITIONS.filter(
-                    (menu) => menu.id === 'workspace' || role.menuIds.includes(menu.id),
-                  ).map((menu) => (
-                    <Tag key={menu.id}>{t(menu.label)}</Tag>
-                  ))}
-                </div>
-              ),
-            },
-            {
               title: t('roles:linkedAccounts'),
               key: 'accounts',
               sorter: true,
@@ -209,31 +203,43 @@ export function RolesPage() {
               key: 'actions',
               render: (_, role) => (
                 <div className="row-actions">
-                  <Button
-                    type="text"
-                    size="small"
-                    icon={<Pencil size={14} />}
-                    disabled={role.builtIn || !withinScope(role)}
-                    onClick={() => edit(role)}
-                  >
-                    {t('roles:edit')}
-                  </Button>
-                  <Button
-                    danger
-                    size="small"
-                    icon={<Trash2 size={15} />}
-                    aria-label={t('roles:delete', { v0: role.name })}
-                    disabled={role.builtIn || role.accountCount > 0 || !withinScope(role)}
-                    onClick={() => {
-                      setDeleteTarget(role);
-                      setFormError(null);
-                    }}
-                  />
-                  {user?.menuIds.includes('authorization') && (
-                    <Link className="authorization-link" to={`/authorization?role=${role.id}`}>
-                      {t('roles:menuAccess')}
-                    </Link>
-                  )}
+                  <Access action="roles.update">
+                    <Button
+                      type="text"
+                      size="small"
+                      icon={<Pencil size={14} />}
+                      disabled={role.builtIn || !role.manageable}
+                      onClick={() => edit(role)}
+                    >
+                      {t('roles:edit')}
+                    </Button>
+                  </Access>
+                  <Access action="roles.delete">
+                    {' '}
+                    <Button
+                      danger
+                      size="small"
+                      icon={<Trash2 size={15} />}
+                      aria-label={t('roles:delete', { v0: role.name })}
+                      disabled={role.builtIn || role.accountCount > 0 || !role.manageable}
+                      onClick={() => {
+                        setDeleteTarget(role);
+                        setFormError(null);
+                      }}
+                    >
+                      {t('common:delete')}
+                    </Button>
+                  </Access>
+                  <Access action="roles.grant">
+                    <Button
+                      type="text"
+                      size="small"
+                      disabled={!role.manageable}
+                      onClick={() => setGranting(role)}
+                    >
+                      {t('resources:grant')}
+                    </Button>
+                  </Access>
                 </div>
               ),
             },
@@ -242,7 +248,7 @@ export function RolesPage() {
       </div>
       <AppModal
         title={editing === 'new' ? t('roles:createRole') : t('roles:editRole')}
-        open={editing !== null}
+        open={editing !== null && can(editing === 'new' ? 'roles.create' : 'roles.update')}
         onClose={() => setEditing(null)}
         busy={pending}
       >
@@ -313,7 +319,7 @@ export function RolesPage() {
       </AppModal>
       <AppModal
         title={t('roles:deleteRole', { v0: deleteTarget?.name ?? '' })}
-        open={deleteTarget !== null}
+        open={deleteTarget !== null && can('roles.delete')}
         onClose={() => setDeleteTarget(null)}
         busy={pending}
         description={t('roles:theRoleAndItsMenuAccessWillBeRemoved')}

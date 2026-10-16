@@ -83,6 +83,26 @@ export class Snowflake implements IdGenerator {
   }
 }
 
+/** Timers may wake early. Wait for the watermark itself, without tolerating a backwards clock. */
+export async function waitPastReservation(
+  reservedThrough: bigint,
+  clock: Clock = systemClock,
+  monotonicNow: () => number = () => performance.now(),
+): Promise<void> {
+  const deadline = slotTime(reservedThrough) + 1;
+  const started = monotonicNow();
+  let observed = clock.now().getTime();
+  if (deadline - observed > 2000) throw new Error('ID_RESTART_CLOCK_ROLLBACK');
+  while (observed < deadline) {
+    const remainingBudget = 2000 - (monotonicNow() - started);
+    if (remainingBudget <= 0) throw new Error('ID_RESTART_CLOCK_ROLLBACK');
+    await clock.sleep(Math.max(1, Math.ceil(Math.min(deadline - observed, remainingBudget))));
+    const next = clock.now().getTime();
+    if (next < observed) throw new Error('ID_RESTART_CLOCK_ROLLBACK');
+    observed = next;
+  }
+}
+
 export class DatabaseIdGenerator implements IdGenerator {
   private live = true;
   private constructor(
@@ -143,13 +163,9 @@ export class DatabaseIdGenerator implements IdGenerator {
       }
       await client.query('COMMIT');
       const previous = existing.rows[0]?.reserved_through;
-      if (previous !== null && previous !== undefined) {
-        const delay = slotTime(BigInt(previous)) + 1 - clock.now().getTime();
-        if (delay > 2000) throw new Error('ID_RESTART_CLOCK_ROLLBACK');
-        if (delay > 0) await clock.sleep(delay);
-        if (clock.now().getTime() <= slotTime(BigInt(previous)))
-          throw new Error('ID_RESTART_CLOCK_ROLLBACK');
-      }
+      if (previous !== null && previous !== undefined)
+        await waitPastReservation(BigInt(previous), clock);
+
       let owner: DatabaseIdGenerator;
       const generator = new Snowflake(
         nodeId,

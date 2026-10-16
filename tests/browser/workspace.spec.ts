@@ -2,6 +2,7 @@
 import { test, expect, type Page, type Response } from '@playwright/test';
 test.use({ locale: 'zh-CN' });
 import type { Account, PageResult, Role } from '../../packages/contracts/src/index';
+import { resourceIdsForPages } from './rbac-fixtures';
 
 const writeHeaders = {
   Origin: process.env.APP_ORIGIN ?? 'http://localhost:5173',
@@ -137,13 +138,11 @@ test('管理员登录、公共框架、管理入口与移动端导航可用', as
   await expect(
     page.locator('.list-toolbar').getByRole('button', { name: /创建角色$/ }),
   ).toBeVisible();
-  await menuLink(page, '菜单授权').click();
-  await expect(page.locator('.role-picker-list')).toBeVisible();
+  await menuLink(page, '资源管理').click();
+  await expect(page.getByRole('table', { name: '资源管理', exact: true })).toBeVisible();
   await expectBusinessFrame(page);
-  await expect(
-    page.locator('.list-toolbar').getByLabel('搜索待授权角色', { exact: true }),
-  ).toBeVisible();
-  await page.screenshot({ path: testInfo.outputPath('authorization-desktop.png'), fullPage: true });
+  await expect(page.getByRole('button', { name: '创建资源', exact: true })).toBeVisible();
+  await page.screenshot({ path: testInfo.outputPath('resources-desktop.png'), fullPage: true });
 
   await page.setViewportSize({ width: 390, height: 844 });
   await page.getByRole('button', { name: '打开导航菜单' }).click();
@@ -288,51 +287,49 @@ test('角色真实搜索、授权草稿、保存刷新与删除形成闭环', as
   await search.fill(code);
   await search.press('Enter');
   await located;
-  await table(page)
-    .getByRole('row')
-    .filter({ hasText: name })
-    .getByRole('link', { name: '菜单授权' })
-    .click();
-  await expect(page.getByRole('heading', { name, exact: true })).toBeVisible();
-  // Click the visible menu label to exercise the checkbox and its accessible association.
-  await page.locator('.menu-option').getByText('账户管理', { exact: true }).click();
-  await expect(page.getByRole('checkbox', { name: /账户管理/ })).toBeChecked();
-  await expect(page.getByRole('button', { name: '保存授权' })).toBeEnabled();
-
-  const pickerSearch = page.getByLabel('搜索待授权角色', { exact: true });
-  await expect(page.getByRole('button', { name: '重置搜索条件', exact: true })).toHaveCount(0);
-  await expectNoListRequest(page, 'roles', () => pickerSearch.fill(`missing_${token}`));
-  await expect(page.getByRole('checkbox', { name: /账户管理/ })).toBeChecked();
-  const noMatches = listResponse(page, 'roles', `missing_${token}`);
-  await page.getByRole('button', { name: '查询待授权角色', exact: true }).click();
-  expect(await responseItems<Role>(await noMatches)).toEqual([]);
-  await expect(page.locator('.role-picker-list .role-choice')).toHaveCount(0);
-  await expect(page.getByRole('heading', { name, exact: true })).toBeVisible();
-  await expect(page.getByRole('checkbox', { name: /账户管理/ })).toBeChecked();
-  await expectNoListRequest(page, 'roles', () =>
-    page.getByRole('button', { name: '清空搜索待授权角色', exact: true }).click(),
+  const roleRow = table(page).getByRole('row').filter({ hasText: name });
+  await roleRow.getByRole('button', { name: /授权/ }).click();
+  const drawer = page.getByRole('dialog', { name: new RegExp(name) });
+  await expect(drawer).toBeVisible();
+  const accountResource = drawer.locator('.ant-tree-treenode').filter({ hasText: '账户管理' });
+  await accountResource.locator('.ant-tree-checkbox').click();
+  await expect(accountResource.locator('.ant-tree-checkbox')).toHaveClass(
+    /ant-tree-checkbox-checked/,
   );
-  await expect(pickerSearch).toHaveValue('');
-  await expect(page.locator('.role-picker-list .role-choice')).toHaveCount(0);
-  const restored = listResponse(page, 'roles');
-  await pickerSearch.press('Enter');
-  await responseItems<Role>(await restored);
-  await expect(page.getByRole('checkbox', { name: /账户管理/ })).toBeChecked();
+  await expect(drawer.getByRole('button', { name: '保存授权' })).toBeEnabled();
+  // Closing a dirty drawer preserves the draft until the user confirms discarding it.
+  await drawer.getByRole('button', { name: '关闭', exact: true }).click();
+  await expect(
+    page
+      .getByRole('dialog')
+      .filter({ hasText: /未保存/ })
+      .last(),
+  ).toBeVisible();
+  await page.getByRole('button', { name: '继续编辑', exact: true }).click();
+  await expect(accountResource.locator('.ant-tree-checkbox')).toHaveClass(
+    /ant-tree-checkbox-checked/,
+  );
   const saved = page.waitForResponse(
     (response) =>
-      response.url().endsWith(`/api/roles/${roleId}/menus`) &&
+      response.url().endsWith(`/api/roles/${roleId}/resources`) &&
       response.request().method() === 'PUT',
   );
-  await page.getByRole('button', { name: '保存授权' }).click();
+  await drawer.getByRole('button', { name: '保存授权' }).click();
   expect((await saved).status()).toBe(200);
-  await expect(page.getByRole('button', { name: '保存授权' })).toBeDisabled();
-  await page.screenshot({ path: testInfo.outputPath('authorization-search-desktop.png') });
+  await expect(drawer.getByRole('button', { name: '保存授权' })).toBeDisabled();
+  await page.screenshot({ path: testInfo.outputPath('authorization-desktop.png') });
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.screenshot({ path: testInfo.outputPath('authorization-search-mobile.png') });
+  await page.screenshot({ path: testInfo.outputPath('authorization-mobile.png') });
   await page.setViewportSize({ width: 1440, height: 1000 });
-  await page.reload();
-  await expect(page.getByRole('checkbox', { name: /账户管理/ })).toBeChecked();
-  await menuLink(page, '角色管理').click();
+  await drawer.getByRole('button', { name: '关闭', exact: true }).click();
+  await roleRow.getByRole('button', { name: /授权/ }).click();
+  await expect(
+    drawer
+      .locator('.ant-tree-treenode')
+      .filter({ hasText: '账户管理' })
+      .locator('.ant-tree-checkbox'),
+  ).toHaveClass(/ant-tree-checkbox-checked/);
+  await drawer.getByRole('button', { name: '关闭', exact: true }).click();
   const deleteLocated = listResponse(page, 'roles/page', code);
   await page.getByLabel('搜索角色', { exact: true }).fill(code);
   await page.getByRole('button', { name: '查询角色', exact: true }).click();
@@ -353,7 +350,9 @@ function fixtureRole(index: number, name = `框架验收角色 ${index}`): Role 
     name,
     description: '浏览器隔离数据',
     builtIn: false,
-    menuIds: ['workspace'],
+    resourceIds: resourceIdsForPages(['workspace']),
+    manageable: true,
+    assignable: true,
     accountCount: 0,
   };
 }
@@ -417,7 +416,7 @@ test('桌面和移动端只滚动业务区域，顶栏与两处版权位置稳�
   }
 });
 
-test('三个入口只提交查询并忽略迟到响应，接口结果与授权草稿保持正确', async ({ page }) => {
+test('账户和角色列表只提交查询并忽略迟到响应', async ({ page }) => {
   await login(page);
   for (const scenario of [
     {
@@ -428,13 +427,6 @@ test('三个入口只提交查询并忽略迟到响应，接口结果与授权�
       results: 'table',
     },
     { path: '/roles', api: 'roles/page', label: '搜索角色', submit: '查询角色', results: 'table' },
-    {
-      path: '/authorization',
-      api: 'roles',
-      label: '搜索待授权角色',
-      submit: '查询待授权角色',
-      results: '.role-picker-list',
-    },
   ]) {
     let releaseOld!: () => void;
     let oldCompleted!: () => void;
@@ -445,7 +437,6 @@ test('三个入口只提交查询并忽略迟到响应，接口结果与授权�
       oldCompleted = resolve;
     });
     const queries: string[] = [];
-    let refreshedRole: Role | undefined;
     await page.route(
       (url) => url.pathname === `/api/${scenario.api}`,
       async (route) => {
@@ -464,8 +455,9 @@ test('三个入口只提交查询并忽略迟到响应，接口结果与授权�
                 roleIds: [],
                 roles: [],
                 createdAt: '2026-01-01T00:00:00Z',
+                manageable: true,
               }
-            : (refreshedRole ?? fixtureRole(1, name));
+            : fixtureRole(1, name);
         try {
           await route.fulfill({
             json: scenario.api.endsWith('/page')
@@ -529,29 +521,6 @@ test('三个入口只提交查询并忽略迟到响应，接口结果与授权�
       await page.getByRole('button', { name: scenario.submit, exact: true }).click();
       await repeated;
       expect(queries.filter((query) => query === 'newest')).toHaveLength(2);
-      if (scenario.path === '/authorization') {
-        refreshedRole = { ...fixtureRole(1, '刷新后的角色'), menuIds: ['workspace', 'accounts'] };
-        const refreshed = listResponse(page, 'roles', 'newest');
-        await page.getByRole('button', { name: '查询待授权角色', exact: true }).click();
-        await refreshed;
-        await expect(
-          page.getByRole('heading', { name: '刷新后的角色', exact: true }),
-        ).toBeVisible();
-        await expect(page.getByRole('checkbox', { name: /账户管理/ })).toBeChecked();
-        await expect(page.getByRole('button', { name: '保存授权' })).toBeDisabled();
-        await page.locator('.menu-option').getByText('账户管理', { exact: true }).click();
-        await expect(page.getByRole('checkbox', { name: /账户管理/ })).not.toBeChecked();
-        refreshedRole = {
-          ...fixtureRole(1, '更新后的服务端角色'),
-          menuIds: ['workspace', 'accounts', 'roles'],
-        };
-        const draftRefreshed = listResponse(page, 'roles', 'newest');
-        await page.getByRole('button', { name: '查询待授权角色', exact: true }).click();
-        await draftRefreshed;
-        await expect(page.getByRole('checkbox', { name: /账户管理/ })).not.toBeChecked();
-        await expect(page.getByRole('checkbox', { name: /角色管理/ })).not.toBeChecked();
-        await expect(page.getByRole('button', { name: '保存授权' })).toBeEnabled();
-      }
     } finally {
       releaseOld();
       await page.unrouteAll({ behavior: 'wait' });

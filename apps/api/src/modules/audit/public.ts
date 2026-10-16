@@ -4,7 +4,7 @@ export interface AuditInput {
   actorId: string;
   actorName: string;
   action: AuditAction;
-  targetType: 'account' | 'role';
+  targetType: 'account' | 'role' | 'resource';
   targetId: string;
   traceId: string;
   changes: Record<string, unknown>;

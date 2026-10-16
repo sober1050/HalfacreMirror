@@ -1,3 +1,5 @@
+import { useAccess } from '../../hooks/useAccess';
+import { Access } from '../../components/Access';
 import { useFormatters } from '../../hooks/useFormatters';
 import { randomClassesPath, randomStudentsPath } from '../../api/random-roll-call';
 import { t } from '../../locales';
@@ -56,6 +58,7 @@ function RandomSession({
   onBusyChange: (busy: boolean) => void;
 }) {
   useTranslation();
+  const { can } = useAccess();
   const modes = [
     {
       id: 'unique',
@@ -341,15 +344,17 @@ function RandomSession({
                   · {calledStudents.size}
                 </span>
               </Button>
-              <Button
-                type="default"
-                size="small"
-                disabled={pending || disabled}
-                onClick={() => setResetOpen(true)}
-              >
-                <RotateCcw size={15} />
-                {t('random-roll-call:restartThisClass')}
-              </Button>
+              <Access action="random-roll-call.reset">
+                <Button
+                  icon={<RotateCcw size={15} />}
+                  type="default"
+                  size="small"
+                  disabled={pending || disabled}
+                  onClick={() => setResetOpen(true)}
+                >
+                  {t('random-roll-call:restartThisClass')}
+                </Button>
+              </Access>
               <Button
                 ref={fullscreenButton}
                 type="text"
@@ -430,18 +435,22 @@ function RandomSession({
                     : t('random-roll-call:eachDrawIncludesStudents', { count: students.length })}
                 </strong>
               </div>
-              <Button
-                type="primary"
-                size="large"
-                disabled={blocked || eligible.length === 0}
-                aria-busy={drawing}
-                onClick={() => void change((current) => drawRandomStudent(current, students), true)}
-              >
-                <Shuffle size={20} />
-                {drawing
-                  ? t('random-roll-call:selectingAStudent')
-                  : t('random-roll-call:randomRollCall')}
-              </Button>
+              <Access action="random-roll-call.draw">
+                <Button
+                  icon={<Shuffle size={20} />}
+                  type="primary"
+                  size="large"
+                  disabled={blocked || eligible.length === 0}
+                  aria-busy={drawing}
+                  onClick={() =>
+                    void change((current) => drawRandomStudent(current, students), true)
+                  }
+                >
+                  {drawing
+                    ? t('random-roll-call:selectingAStudent')
+                    : t('random-roll-call:randomRollCall')}
+                </Button>
+              </Access>
             </div>
             {!eligible.length && (
               <p className="random-end-note">
@@ -507,7 +516,7 @@ function RandomSession({
           </aside>
         </div>
         <AppModal
-          open={resetOpen}
+          open={resetOpen && can('random-roll-call.reset')}
           onClose={() => setResetOpen(false)}
           title={t('random-roll-call:restartRollCallForThisClass')}
           description={t('random-roll-call:clearRandomRollCallHistoryForInThisBrowser', {

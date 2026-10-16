@@ -14,7 +14,7 @@
 | `required`  | `boolean`                                   | 默认 `false` | 提供 Ant 必填标记和 `aria-required`，实际规则仍由 schema 判断       |
 | 返回值      | Ant `FormRule`                              | —            | validator 通过返回已解决 Promise；失败拒绝包含机器错误的 React 节点 |
 
-未输入的 `undefined` / `null` 按空字符串校验。数组、布尔等非文本字段应在 `initialValues` 提供对应初值；例如角色列表为 `[]`。适配只验证，不把字段转换结果写回草稿。
+先按字段原始值校验；nullable/default schema 接受 `null` 或 `undefined` 时直接通过。只有原始 nullish 值校验失败时才按空字符串校验，以保留必填文本的现有错误语义。数组、布尔等非文本字段应在 `initialValues` 提供对应初值；例如角色列表为 `[]`。适配只验证，不把字段转换结果写回草稿。
 
 ## 使用示例
 
@@ -57,6 +57,7 @@ import { t } from '../../../locales';
 - [登录](../../apps/web/src/pages/login/LoginPage.tsx)、[改密](../../apps/web/src/pages/login/ChangePassword.tsx)：认证字段、密码长度和确认一致性。
 - [账户](../../apps/web/src/pages/accounts/AccountsPage.tsx)、[角色](../../apps/web/src/pages/roles/RolesPage.tsx)：创建、编辑与重置密码，保留角色选择和状态。
 - [班级](../../apps/web/src/pages/classes/ClassesPage.tsx)、[学生](../../apps/web/src/pages/classes/components/ClassStudents.tsx)：名称、学号、备注与原文草稿。
+- [资源管理](../../apps/web/src/pages/resources/ResourcesPage.tsx)：父节点、页面绑定等 nullable 字段保留 null/default，根资源允许不选择父节点。
 - [出勤更正](../../apps/web/src/pages/attendance/components/AttendanceSession.tsx)：可选缺勤原因；改为出勤时仍清空原因。
 
 ## 验证方式

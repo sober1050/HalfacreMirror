@@ -111,7 +111,12 @@ test('OpenAPI derives every public HTTP response and input from the live route c
 test('fixed baseline identity matches the SQL and prohibits database reference constraints', async () => {
   const first = await readFile(new URL('../migrations/0001_platform.sql', import.meta.url), 'utf8');
   assert.equal(createHash('sha256').update(first).digest('hex'), BASELINE_CHECKSUM);
-  for (const name of ['0001_platform.sql', '0002_business.sql', '0003_audit.sql']) {
+  for (const name of [
+    '0001_platform.sql',
+    '0002_business.sql',
+    '0003_audit.sql',
+    '0004_resource_presentation.sql',
+  ]) {
     const sql = await readFile(new URL(`../migrations/${name}`, import.meta.url), 'utf8');
     assert.doesNotMatch(sql, /\bREFERENCES\b|\bFOREIGN\s+KEY\b|\bCREATE\s+TRIGGER\b/i);
   }
@@ -173,4 +178,207 @@ test('idle pool errors are observed without exposing query or connection data an
   }
   assert.equal(reported.pool.ended, true);
   assert.equal(silent.pool.ended, true);
+});
+
+test('route registration rejects forged contract IDs and undeclared authorization', async () => {
+  const { default: Fastify } = await import('fastify');
+  const { registerRoute, registerResponseContracts } =
+    await import('../src/platform/http/contracts.js');
+  const app = Fastify();
+  registerResponseContracts(app);
+  assert.throws(
+    () => app.get('/api/classes', { config: { contractId: 'get__api_classes' } }, async () => []),
+    /ROUTE_CONTRACT_REQUIRED/,
+  );
+  const contract = routeContracts.find(
+    (route) => route.url === '/api/classes' && route.method === 'GET',
+  )!;
+  const access = contract.access;
+  try {
+    Reflect.deleteProperty(contract, 'access');
+    assert.throws(
+      () => registerRoute(app, 'get__api_classes', async () => []),
+      /ROUTE_ACCESS_REQUIRED/,
+    );
+  } finally {
+    contract.access = access;
+    await app.close();
+  }
+});
+
+test('registered writes prepare outside the transaction and send no success before commit', async () => {
+  const { default: Fastify } = await import('fastify');
+  const { registerRoute } = await import('../src/platform/http/contracts.js');
+  const { registerAuthorization } = await import('../src/platform/http/authorization.js');
+  const app = Fastify();
+  const { default: cookie } = await import('@fastify/cookie');
+  app.register(cookie);
+  const events: string[] = [];
+  const user = {
+    id: '1',
+    username: 'tester',
+    displayName: 'Tester',
+    roles: [],
+    resources: [],
+    resourceIds: [],
+    actionKeys: [],
+    isAdmin: true,
+  };
+  registerAuthorization(app, {
+    async read() {
+      events.push('authorize-before-prepare');
+      return user;
+    },
+    async mutate(_token, _requirement, action) {
+      events.push('lock-and-reauthorize');
+      await action({} as import('../src/platform/database/context.js').OperationContext, user);
+      events.push('commit-failed');
+      throw new Error('SIMULATED_COMMIT_FAILURE');
+    },
+  });
+  registerRoute(
+    app,
+    'post__api_classes',
+    {
+      prepare: async () => {
+        events.push('prepare');
+        return 'prepared';
+      },
+    },
+    async (request, reply) => {
+      events.push('handler');
+      assert.equal(request.prepared, 'prepared');
+      assert.ok(request.operationContext);
+      reply.code(201);
+      return { ok: true };
+    },
+  );
+  try {
+    const response = await app.inject({
+      method: 'POST',
+      url: '/api/classes',
+      payload: { name: 'never committed' },
+    });
+    assert.equal(response.statusCode, 500);
+    assert.deepEqual(events, [
+      'authorize-before-prepare',
+      'prepare',
+      'lock-and-reauthorize',
+      'handler',
+      'commit-failed',
+    ]);
+  } finally {
+    await app.close();
+  }
+});
+
+test('resource paths cannot alias reserved or registered routes through case differences', async () => {
+  const { resourceSchema } = await import('@halfacre/contracts');
+  const { validateResource } = await import('../src/modules/identity/services/resources.js');
+  const resource = resourceSchema.parse({
+    id: '1',
+    code: 'page.test',
+    name: 'Test',
+    type: 'menu',
+    pageKey: 'classes',
+    path: '/Classes',
+  });
+  for (const path of ['/LOGIN', '/_SYSTEM/resources', '/API/classes', '/Classes/']) {
+    assert.throws(() => validateResource([], { ...resource, path }), { code: 'INVALID_RESOURCE' });
+  }
+  const existing = {
+    ...resource,
+    id: '2',
+    code: 'page.other',
+    pageKey: 'workspace' as const,
+    path: '/classes',
+  };
+  assert.throws(() => validateResource([existing], resource), { code: 'RESOURCE_CONFLICT' });
+  assert.doesNotThrow(() => validateResource([], resource));
+});
+
+test('resource management flags require the full subtree even when the session omits ungranted children', async () => {
+  const { resourceSchema } = await import('@halfacre/contracts');
+  const { resourceTree } = await import('../src/modules/identity/repositories/repository.js');
+  const root = resourceSchema.parse({ id: '1', code: 'test.root', name: 'Root', type: 'group' });
+  const child = resourceSchema.parse({
+    id: '2',
+    code: 'test.child',
+    name: 'Child',
+    type: 'menu',
+    parentId: '1',
+  });
+  const catalog = [root, child];
+  const rootOnly = new Set(['1']);
+  const all = new Set(['1', '2']);
+  assert.equal(resourceTree(catalog, rootOnly, rootOnly, false)[0]!.manageable, false);
+  assert.equal(resourceTree(catalog, all, all, false)[0]!.manageable, true);
+  assert.equal(resourceTree(catalog, new Set(), new Set(), true)[0]!.manageable, true);
+  const session = resourceTree(catalog, rootOnly, rootOnly, false, true);
+  assert.deepEqual(session[0]!.children, []);
+  assert.equal(session[0]!.manageable, false);
+});
+
+test('identifier restart retries early timers without accepting rollback, distant or stalled clocks', async () => {
+  const { waitPastReservation } = await import('../src/platform/identifiers/index.js');
+  const base = Date.parse('2026-10-15T00:00:00Z');
+  let time = base;
+  let elapsed = 0;
+  const waits: number[] = [];
+  const earlyClock: Clock = {
+    now: () => new Date(time),
+    sleep: async (milliseconds) => {
+      waits.push(milliseconds);
+      const advance = waits.length === 1 ? milliseconds - 1 : milliseconds;
+      time += advance;
+      elapsed += advance;
+    },
+  };
+  await waitPastReservation(slot(base + 9), earlyClock, () => elapsed);
+  assert.deepEqual(waits, [10, 1]);
+  assert.equal(time, base + 10);
+  await assert.rejects(
+    waitPastReservation(slot(time + 2000), earlyClock, () => elapsed),
+    /ID_RESTART_CLOCK_ROLLBACK/,
+  );
+  const backwards: Clock = {
+    now: () => new Date(time),
+    sleep: async () => {
+      time -= 1;
+      elapsed += 1;
+    },
+  };
+  await assert.rejects(
+    waitPastReservation(slot(time + 5), backwards, () => elapsed),
+    /ID_RESTART_CLOCK_ROLLBACK/,
+  );
+  let stalledSleeps = 0;
+  const stalled: Clock = {
+    now: () => new Date(time),
+    sleep: async () => {
+      stalledSleeps += 1;
+      elapsed += 1000;
+    },
+  };
+  await assert.rejects(
+    waitPastReservation(slot(time + 5), stalled, () => elapsed),
+    /ID_RESTART_CLOCK_ROLLBACK/,
+  );
+  assert.equal(stalledSleeps, 2);
+});
+
+test('API inheritance rejects malformed group parents even with an obsolete literal API grant', async () => {
+  const { resourceSchema, effectiveResourceIds } = await import('@halfacre/contracts');
+  const group = resourceSchema.parse({ id: '1', code: 'group.test', name: 'Group', type: 'group' });
+  const api = resourceSchema.parse({
+    id: '2',
+    code: 'api.test',
+    name: 'Class query',
+    type: 'api',
+    parentId: '1',
+    method: 'GET',
+    url: '/api/classes',
+  });
+  const effective = effectiveResourceIds([group, api], ['1', '2']);
+  assert.deepEqual([...effective], ['1']);
 });

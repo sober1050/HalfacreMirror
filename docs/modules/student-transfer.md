@@ -86,7 +86,7 @@
 
 ### HTTP 导入契约
 
-确认导入调用 `POST /api/classes/:id/students/import`，请求体为 `{ students: StudentInput[] }`，成功返回 HTTP 201 与 `{ importedCount }`。路由实现见 [路由入口](../../apps/api/src/modules/classes/routes.ts)，数据访问实现见 [班级仓储](../../apps/api/src/modules/classes/repositories/repository.ts)。请求最多 2 MiB，超过时返回 413；无合法会话返回 401，无 `classes.manage` 权限或写请求安全标识不符返回 403；不属于当前账户的班级返回 404，管理员也无跨账户例外。
+确认导入调用 `POST /api/classes/:id/students/import`，请求体为 `{ students: StudentInput[] }`，成功返回 HTTP 201 与 `{ importedCount }`。路由实现见 [路由入口](../../apps/api/src/modules/classes/routes.ts)，数据访问实现见 [班级仓储](../../apps/api/src/modules/classes/repositories/repository.ts)。请求最多 2 MiB，超过时返回 413；无合法会话返回 401，无 对应 API 资源 权限或写请求安全标识不符返回 403；不属于当前账户的班级返回 404，管理员也无跨账户例外。
 
 ## 权限与异常
 

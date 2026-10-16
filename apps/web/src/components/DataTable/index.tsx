@@ -216,6 +216,7 @@ export type DataTableProps<T extends object> = {
   columns: DataTableColumn<T>[];
   dataSource: T[];
   rowKey?: TableProps<T>['rowKey'];
+  expandable?: TableProps<T>['expandable'];
   rowSelection?: Omit<NonNullable<TableProps<T>['rowSelection']>, 'columnWidth'> & {
     columnWidth?: number;
   };
@@ -241,6 +242,7 @@ function ManagedDataTable<T extends object>({
   columns,
   dataSource,
   rowKey = 'id',
+  expandable,
   rowSelection,
   emptyDescription = t('common:noData'),
   onChange,
@@ -310,6 +312,8 @@ function ManagedDataTable<T extends object>({
   useEffect(() => {
     const area = scrollArea.current;
     if (!area) return;
+    const viewport = area.querySelector<HTMLElement>('.ant-table-content');
+    if (!viewport) return;
     const headers = area.querySelectorAll<HTMLElement>('thead [data-column-pinned="true"]');
     const observer = new ResizeObserver(() => {
       const pinnedWidth = Array.from(headers).reduce(
@@ -317,9 +321,9 @@ function ManagedDataTable<T extends object>({
         0,
       );
       // Keep a scrollable middle region when user-defined fixed columns exceed the container.
-      setPinsFit(pinnedWidth === 0 || pinnedWidth + 64 < area.clientWidth);
+      setPinsFit(pinnedWidth === 0 || pinnedWidth + 64 < viewport.clientWidth);
     });
-    observer.observe(area);
+    observer.observe(viewport);
     headers.forEach((header) => observer.observe(header));
     return () => observer.disconnect();
   }, [layoutIdentity]);
@@ -504,6 +508,7 @@ function ManagedDataTable<T extends object>({
           }))}
           dataSource={pageRows}
           rowKey={rowKey}
+          expandable={expandable}
           rowSelection={rowSelection}
           tableLayout={
             displayed.some((column) => !column.hidden && column.width !== undefined)

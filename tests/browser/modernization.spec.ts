@@ -2,8 +2,8 @@ import { resolve } from 'node:path';
 import { createRequire } from 'node:module';
 import { test, expect, type BrowserContext, type Locator, type Page } from '@playwright/test';
 import { accountsPageFixture, pageFixture } from './paged-fixtures';
+import { fixtureAccess, fixtureResourceBindings, resourceIdsForPages } from './rbac-fixtures';
 import {
-  MENU_DEFINITIONS,
   type Account,
   type Classroom,
   type Role,
@@ -19,7 +19,9 @@ const role: Role = {
   name: '系统管理员',
   description: '内建中文说明',
   builtIn: true,
-  menuIds: MENU_DEFINITIONS.map((menu) => menu.id),
+  resourceIds: resourceIdsForPages(),
+  manageable: true,
+  assignable: true,
   accountCount: 1,
 };
 const user: SessionUser = {
@@ -27,8 +29,7 @@ const user: SessionUser = {
   username: 'teacher',
   displayName: '教师原文',
   roles: [role],
-  menuIds: role.menuIds,
-  permissions: [...new Set(MENU_DEFINITIONS.flatMap((menu) => menu.permissions))],
+  ...fixtureAccess(),
   isAdmin: true,
 };
 const classroom: Classroom = {
@@ -53,6 +54,7 @@ const account: Account = {
   roleIds: [role.id],
   roles: [role],
   createdAt: classroom.createdAt,
+  manageable: true,
 };
 async function mock(context: BrowserContext, admin = true) {
   const calls: string[] = [];
@@ -67,7 +69,7 @@ async function mock(context: BrowserContext, admin = true) {
           json: {
             ...user,
             isAdmin: admin,
-            menuIds: admin ? user.menuIds : ['workspace', 'random-roll-call', 'audit'],
+            ...fixtureAccess(admin ? undefined : ['workspace', 'random-roll-call', 'audit']),
           },
         });
       if (path === '/api/accounts' && route.request().method() === 'POST')
@@ -123,7 +125,8 @@ async function mock(context: BrowserContext, admin = true) {
             },
             'code:asc',
           ),
-        '/api/menus': MENU_DEFINITIONS,
+        '/api/resources': fixtureAccess().resources,
+        '/api/resource-bindings': fixtureResourceBindings,
         '/api/classes': [classroom],
         [`/api/classes/${classId}/students`]: [student],
         [`/api/classes/${classId}/students/page`]: () =>
@@ -284,14 +287,14 @@ test('audit details translate system fields and statuses while retaining user co
   await expect(dialog).toContainText('無効');
   await page.screenshot({ path: testInfo.outputPath('audit-japanese.png') });
 });
-test('the audit route stays unavailable to nonadministrators even with a forged menu ID', async ({
+test('an audit resource grant opens the audit route for a nonadministrator', async ({
   page,
   context,
 }) => {
   const calls = await mock(context, false);
   await page.goto('/audit');
-  await expect(page.getByRole('table')).toHaveCount(0);
-  expect(calls).not.toContain('/api/audit/events');
+  await expect(page.getByRole('table')).toBeVisible();
+  expect(calls).toContain('/api/audit/events');
 });
 
 test('an export keeps its starting language while the UI switches and Worker errors remain machine objects', async ({

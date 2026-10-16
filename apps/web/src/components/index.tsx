@@ -3,29 +3,8 @@ import { ErrorContent } from './ErrorContent';
 import { t } from '../locales';
 import { useTranslation } from 'react-i18next';
 import { Alert, Button, Empty, Modal, Spin } from 'antd';
-import {
-  BookOpen,
-  ClipboardCheck,
-  GraduationCap,
-  LayoutGrid,
-  RefreshCw,
-  ShieldCheck,
-  Shuffle,
-  Users,
-} from 'lucide-react';
+import { RefreshCw } from 'lucide-react';
 import type { ReactNode } from 'react';
-import type { MenuId } from '@halfacre/contracts';
-
-export const menuIcons: Record<MenuId, ReactNode> = {
-  workspace: <LayoutGrid aria-hidden="true" />,
-  classes: <GraduationCap aria-hidden="true" />,
-  attendance: <ClipboardCheck aria-hidden="true" />,
-  'random-roll-call': <Shuffle aria-hidden="true" />,
-  accounts: <Users aria-hidden="true" />,
-  roles: <ShieldCheck aria-hidden="true" />,
-  authorization: <BookOpen aria-hidden="true" />,
-  audit: <ClipboardCheck aria-hidden="true" />,
-};
 
 export function Brand({ compact = false }: { compact?: boolean }) {
   useTranslation();

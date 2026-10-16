@@ -12,22 +12,30 @@ import {
   type SQLWrapper,
 } from 'drizzle-orm';
 import {
-  MENU_DEFINITIONS,
-  menuIds,
   parseSort,
+  effectiveResourceIds,
+  actionKeys as allActionKeys,
   type Account,
   type ListAccountsPageQuery,
   type ListAccountsQuery,
   type ListRolesPageQuery,
   type ListRolesQuery,
-  type MenuId,
+  type Resource,
+  type ResourceNode,
   type Role,
   type SessionUser,
   type RoleSummary,
   type PageResult,
 } from '@halfacre/contracts';
 import type { Connection } from '../../../platform/database/client.js';
-import { accounts, accountRoles, roleMenus, roles, sessions } from '../models/schema.js';
+import {
+  accounts,
+  accountRoles,
+  roleResources,
+  resources,
+  roles,
+  sessions,
+} from '../models/schema.js';
 import { ApiFailure, forbidden, notFound } from '../../../platform/http/errors.js';
 
 // Serialize security mutations so concurrent role changes cannot remove the final admin.
@@ -62,20 +70,21 @@ async function hydrateRoles(
 ): Promise<Role[]> {
   const selectedIds = rows.map((row) => row.id);
   if (!selectedIds.length) return [];
-  const menus = await connection
+  const links = await connection
     .select()
-    .from(roleMenus)
-    .where(inArray(roleMenus.roleId, selectedIds));
+    .from(roleResources)
+    .where(inArray(roleResources.roleId, selectedIds));
+  const all = rows.some((row) => row.builtIn && row.code === 'admin')
+    ? await listResources(connection)
+    : [];
   return rows.map((row) => ({
     ...row,
-    menuIds:
-      row.code === 'admin'
-        ? [...menuIds]
-        : menuIds.filter(
-            (id) =>
-              id === 'workspace' ||
-              menus.some((menu) => menu.roleId === row.id && menu.menuId === id),
-          ),
+    manageable: false,
+    assignable: false,
+    resourceIds:
+      row.builtIn && row.code === 'admin'
+        ? all.map((resource) => resource.id)
+        : links.filter((link) => link.roleId === row.id).map((link) => link.resourceId),
   }));
 }
 
@@ -165,6 +174,7 @@ async function hydrateAccounts(
   return rows.map((row) => ({
     ...row,
     createdAt: row.createdAt.toISOString(),
+    manageable: false,
     roleIds: links.filter((link) => link.accountId === row.id).map((link) => link.roleId),
     roles: links
       .filter((link) => link.accountId === row.id)
@@ -236,27 +246,37 @@ export async function userForAccount(
     .where(eq(accountRoles.accountId, id))
     .orderBy(asc(roles.code));
   const isAdmin = assigned.some((role) => role.builtIn && role.code === 'admin');
-  const granted = assigned.length
+  const links = assigned.length
     ? await connection
         .select()
-        .from(roleMenus)
+        .from(roleResources)
         .where(
           inArray(
-            roleMenus.roleId,
+            roleResources.roleId,
             assigned.map((role) => role.id),
           ),
         )
     : [];
-  const allowed = new Set<MenuId>(['workspace', ...granted.map((row) => row.menuId)]);
-  const visibleMenus = menuIds.filter((id) => isAdmin || allowed.has(id));
-  const permissions = [
-    ...new Set(
-      MENU_DEFINITIONS.filter((menu) => visibleMenus.includes(menu.id)).flatMap(
-        (menu) => menu.permissions,
-      ),
-    ),
-  ];
-  return { ...account, roles: assigned, isAdmin, menuIds: visibleMenus, permissions };
+  const all = await listResources(connection);
+  const grantedIds = new Set(
+    isAdmin ? all.map((resource) => resource.id) : links.map((link) => link.resourceId),
+  );
+  const effectiveIds = isAdmin ? grantedIds : effectiveResourceIds(all, [...grantedIds]);
+  const tree = resourceTree(all, effectiveIds, effectiveIds, isAdmin, true);
+  const actionKeys = all
+    .filter(
+      (resource) =>
+        resource.type === 'button' && resource.actionKey && effectiveIds.has(resource.id),
+    )
+    .map((resource) => resource.actionKey!);
+  return {
+    ...account,
+    roles: assigned,
+    isAdmin,
+    resourceIds: [...grantedIds],
+    resources: tree,
+    actionKeys: isAdmin ? [...allActionKeys] : actionKeys,
+  };
 }
 export async function authenticate(
   connection: Connection,
@@ -286,7 +306,8 @@ export async function assertAssignableRoles(
 export function assertManageableRole(actor: SessionUser, role: Role): void {
   if (
     !actor.isAdmin &&
-    (role.code === 'admin' || role.menuIds.some((id) => !actor.menuIds.includes(id)))
+    ((role.builtIn && role.code === 'admin') ||
+      role.resourceIds.some((id) => !manageableResourceIds(actor).has(id)))
   )
     forbidden();
 }
@@ -305,7 +326,7 @@ export async function assertActiveAdministrator(connection: Connection): Promise
     .from(accounts)
     .innerJoin(accountRoles, eq(accountRoles.accountId, accounts.id))
     .innerJoin(roles, eq(roles.id, accountRoles.roleId))
-    .where(and(eq(accounts.status, 'active'), eq(roles.code, 'admin')))
+    .where(and(eq(accounts.status, 'active'), eq(roles.code, 'admin'), eq(roles.builtIn, true)))
     .limit(1);
   if (!admin) throw new ApiFailure(409, 'LAST_ADMIN');
 }
@@ -383,24 +404,144 @@ export async function removeRole(connection: Connection, id: string) {
     .where(eq(accountRoles.roleId, id))
     .limit(1);
   if (assigned.length) throw new ApiFailure(409, 'ROLE_IN_USE');
-  await connection.delete(roleMenus).where(eq(roleMenus.roleId, id));
+  await connection.delete(roleResources).where(eq(roleResources.roleId, id));
   await connection.delete(roles).where(eq(roles.id, id));
 }
-export async function replaceRoleMenus(
+export async function replaceRoleResources(
   connection: Connection,
-  id: string,
-  menus: MenuId[],
+  roleId: string,
+  resourceIds: string[],
   ids: IdGenerator,
 ) {
-  await connection.delete(roleMenus).where(eq(roleMenus.roleId, id));
-  const unique = [...new Set<MenuId>(['workspace', ...menus])].filter(
-    (menuId) => menuId !== 'audit',
-  );
-  await connection
-    .insert(roleMenus)
-    .values(
+  await connection.delete(roleResources).where(eq(roleResources.roleId, roleId));
+  if (resourceIds.length)
+    await connection.insert(roleResources).values(
       await Promise.all(
-        unique.map(async (menuId) => ({ id: await ids.next(), roleId: id, menuId })),
+        [...new Set(resourceIds)].map(async (resourceId) => ({
+          id: await ids.next(),
+          roleId,
+          resourceId,
+        })),
       ),
     );
+}
+export async function listResources(connection: Connection): Promise<Resource[]> {
+  return connection.select().from(resources).orderBy(asc(resources.sortOrder), asc(resources.id));
+}
+export function flattenResources(nodes: ResourceNode[]): ResourceNode[] {
+  return nodes.flatMap((node) => [node, ...flattenResources(node.children)]);
+}
+export function grantedResourceIds(user: SessionUser): Set<string> {
+  return new Set(user.resourceIds);
+}
+
+export function effectiveOwnedResourceIds(user: SessionUser): Set<string> {
+  return new Set(
+    flattenResources(user.resources)
+      .filter((resource) => resource.granted)
+      .map((resource) => resource.id),
+  );
+}
+export function manageableResourceIds(user: SessionUser): Set<string> {
+  return new Set([...user.resourceIds, ...effectiveOwnedResourceIds(user)]);
+}
+
+export function resourceTree(
+  all: Resource[],
+  granted: Set<string>,
+  owned: Set<string>,
+  admin: boolean,
+  filter = false,
+): ResourceNode[] {
+  const build = (parentId: string | null, seen: Set<string>): ResourceNode[] =>
+    all
+      .filter((resource) => resource.parentId === parentId && !seen.has(resource.id))
+      .flatMap((resource) => {
+        const next = new Set(seen).add(resource.id);
+        const children = build(resource.id, next);
+        const isGranted = granted.has(resource.id);
+        if (filter && !isGranted && !children.length) return [];
+        return [
+          {
+            ...resource,
+            children,
+            granted: isGranted,
+            grantable: resource.type !== 'api' && (admin || owned.has(resource.id)),
+            manageable:
+              admin ||
+              (owned.has(resource.id) &&
+                all
+                  .filter((child) => child.parentId === resource.id)
+                  .every((child) => owned.has(child.id)) &&
+                children.every((child) => child.manageable)),
+          },
+        ];
+      });
+  return build(null, new Set());
+}
+export async function createResourceRow(
+  connection: Connection,
+  input: typeof resources.$inferInsert,
+) {
+  await connection.insert(resources).values(input);
+}
+export async function updateResourceRow(
+  connection: Connection,
+  id: string,
+  input: Omit<typeof resources.$inferInsert, 'id'>,
+) {
+  await connection.update(resources).set(input).where(eq(resources.id, id));
+}
+export async function resourceRoleIds(connection: Connection, ids: string[]) {
+  if (!ids.length) return [];
+  return [
+    ...new Set(
+      (
+        await connection
+          .select({ roleId: roleResources.roleId })
+          .from(roleResources)
+          .where(inArray(roleResources.resourceId, ids))
+      ).map((row) => row.roleId),
+    ),
+  ];
+}
+export async function removeResource(connection: Connection, id: string) {
+  const children = await connection
+    .select({ id: resources.id })
+    .from(resources)
+    .where(eq(resources.parentId, id))
+    .limit(1);
+  if (children.length) throw new ApiFailure(409, 'RESOURCE_HAS_CHILDREN');
+  await connection.delete(resources).where(eq(resources.id, id));
+}
+
+export function roleWithScope(role: Role, actor: SessionUser): Role {
+  const scope =
+    actor.isAdmin ||
+    (!(role.builtIn && role.code === 'admin') &&
+      role.resourceIds.every((id) => manageableResourceIds(actor).has(id)));
+  return { ...role, manageable: scope, assignable: scope };
+}
+export async function accountsWithScope(
+  connection: Connection,
+  values: Account[],
+  actor: SessionUser,
+): Promise<Account[]> {
+  const knownRoles = await listRoles(connection);
+  return values.map((account) => ({
+    ...account,
+    manageable:
+      actor.isAdmin ||
+      account.roleIds.every((id) => {
+        const role = knownRoles.find((candidate) => candidate.id === id);
+        return role !== undefined && roleWithScope(role, actor).manageable;
+      }),
+  }));
+}
+export async function accountWithScope(
+  connection: Connection,
+  account: Account,
+  actor: SessionUser,
+): Promise<Account> {
+  return (await accountsWithScope(connection, [account], actor))[0]!;
 }
