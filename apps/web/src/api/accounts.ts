@@ -9,7 +9,6 @@ import type {
 } from '@halfacre/contracts';
 import { request } from './client';
 import { withQuery } from './paths';
-export const accountsPath = (query?: URLSearchParams) => withQuery('/accounts', query);
 export const accountsPagePath = (query?: URLSearchParams) => withQuery('/accounts/page', query);
 export const accountsApi = {
   revokeSession: (id: string, sessionId: string) =>

@@ -16,7 +16,7 @@
 
 [配置解析](../../apps/api/src/platform/config/index.ts)要求 `DATABASE_URL`、`REDIS_URL` 和 `AUTH_ROTATION_RECEIPT_KEY`；迁移与 seed 使用独立的 `readDatabaseUrl(env)`，只要求数据库配置。开发 origin 默认 `http://localhost:5173`，生产必须提供 HTTPS `APP_ORIGIN`。`PORT` 默认 3001，`HOST` 默认 `127.0.0.1`，`SNOWFLAKE_NODE_ID` 默认 10 且限 10–1023。`TRUSTED_PROXY_CIDRS` 为显式可信代理 IP/CIDR 列表，缺省不信任转发地址。单机代理下未配置此项时，客户端共享代理 IP 的登录限流计数。
 
-[环境入口](../../apps/api/src/platform/config/environment.ts)只在 API、迁移和 seed 可执行文件调用。配置和底层模块导入没有 dotenv 副作用。现有本地 `.env` 不会被重写；新基线请指向单独的新库。
+[环境入口](../../apps/api/src/platform/config/environment.ts)只在 API、迁移和 seed 可执行文件调用。配置和底层模块导入不加载环境文件。现有本地 `.env` 不会被重写；新基线请指向单独的新库。
 
 ## 使用示例
 
@@ -26,7 +26,7 @@
 
 ## 状态与副作用
 
-`loadEnvironment()` 先设置进程 `TZ=UTC`，再尝试工作目录及上两级目录的 `.env`；dotenv 不覆盖已有进程变量，因此显式环境和 Node `--env-file` 优先。`readConfig()` 本身不读取文件。
+`loadEnvironment()` 先设置进程 `TZ=UTC`，再用 Node 原生 `process.loadEnvFile()` 依次加载工作目录及上两级目录中存在的 `.env`。已有进程变量不被覆盖，因此显式环境和 Node `--env-file` 优先，其次是工作目录文件；不存在的文件跳过。`readConfig()` 本身不读取文件。
 
 应用持有普通数据库连接池、发号专用连接和 Redis 客户端；构造失败关闭已创建资源。关闭时先停止身份发布任务，再释放 Redis、发号器和数据库。Node 和 PostgreSQL 会话使用 UTC。Redis 及双 token 配置、期限和回执密钥校验见[运行配置](../operations/configuration.md)与[投影](redis-projection.md)。默认 body 上限 16 KiB；学生导入单路由为 2 MiB，[角色资源授权](../modules/roles-authorization.md)的 `PUT /api/roles/:id/resources` 单路由为 256 KiB；请求超时 15 秒不等于数据库事务截止时间。
 
@@ -48,7 +48,7 @@
 
 ## 验证方式
 
-`pnpm --filter @halfacre/api test:unit` 覆盖配置、诊断与契约生成；`pnpm test:integration` 在独立库运行真实 HTTP/数据库验证。生产制品另由发布测试验证，普通构建不证明代理和 TLS。
+`pnpm --filter @halfacre/api test:unit` 覆盖配置、诊断与契约生成；[配置测试](../../apps/api/test/config-redis.test.ts)还验证环境文件的加载优先级和缺文件行为。`pnpm test:integration` 在独立库运行真实 HTTP/数据库验证。生产制品另由发布测试验证，普通构建不证明代理和 TLS。
 
 ## 维护清单
 

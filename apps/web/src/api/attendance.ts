@@ -4,8 +4,6 @@ import type {
   UpdateAttendanceEntryInput,
 } from '@halfacre/contracts';
 import { request } from './client';
-import { withQuery } from './paths';
-export const attendancePath = (query?: URLSearchParams) => withQuery('/attendance', query);
 export const attendancePagePath = '/attendance/page';
 export const attendanceEntriesPagePath = (id: string) =>
   `/attendance/${encodeURIComponent(id)}/entries/page`;

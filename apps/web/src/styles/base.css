@@ -96,28 +96,12 @@ a:focus-visible,
 .numeric-text {
   font-variant-numeric: tabular-nums;
 }
-.danger-text {
-  color: var(--danger);
-}
 .live-dot {
   display: inline-block;
   width: 5px;
   height: 5px;
   border-radius: 50%;
   background: var(--success);
-}
-.soft-label {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  padding: 5px 10px;
-  border-radius: 6px;
-  background: rgba(0, 0, 0, 0.035);
-  color: var(--muted);
-  font-size: var(--font-size-small);
-}
-.soft-label.small {
-  padding: 3px var(--space-sm);
 }
 
 .brand {
@@ -255,13 +239,11 @@ a:focus-visible,
   gap: var(--space-sm);
   min-width: 0;
 }
-.form-field > label,
-.form-label {
+.form-field > label {
   color: var(--foreground);
   font-size: var(--font-size-small);
   font-weight: 500;
 }
-.field-description,
 .field-help {
   color: var(--muted);
   font-size: var(--font-size-small);
@@ -276,7 +258,6 @@ a:focus-visible,
   margin-top: 2px;
 }
 .form-alert,
-.section-error,
 .session-warning {
   margin-bottom: 20px;
 }
@@ -359,25 +340,6 @@ a:focus-visible,
   background: rgba(0, 0, 0, 0.035);
   font-size: 10px;
 }
-.status-label {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  font-size: var(--font-size-small);
-  color: var(--success);
-}
-.status-label i {
-  width: 5px;
-  height: 5px;
-  border-radius: 50%;
-  background: var(--success);
-}
-.status-label.is-disabled {
-  color: var(--muted);
-}
-.status-label.is-disabled i {
-  background: #b0b0b8;
-}
 .status-tag.is-disabled {
   color: var(--muted);
 }
@@ -393,36 +355,6 @@ a:focus-visible,
   margin-top: 5px;
   color: var(--muted);
   font-size: var(--font-size-small);
-}
-.role-actions {
-  display: flex;
-  align-items: center;
-  gap: var(--space-md);
-}
-.inline-info {
-  display: flex;
-  gap: 13px;
-  padding: 17px 20px;
-  margin-bottom: 23px;
-  background: rgba(255, 255, 255, 0.7);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-control);
-}
-.inline-info > svg {
-  flex-shrink: 0;
-  color: var(--muted);
-}
-.inline-info strong {
-  display: block;
-  margin-bottom: 6px;
-  color: var(--muted);
-  font-size: var(--font-size-small);
-  font-weight: 500;
-}
-.inline-info p {
-  color: var(--muted);
-  font-size: var(--font-size-small);
-  line-height: 1.8;
 }
 .empty-state {
   display: flex;
