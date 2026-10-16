@@ -11,7 +11,7 @@ main.tsx
   StrictMode → ConfigProvider → Ant App → BrowserRouter → SessionProvider
     Application → ApplicationRoutes
       /login → LoginPage
-      AppShell（以账户 ID 为 key）
+      AppShell（以终端 session.id 为 key）
         导航、顶栏、账户操作
         BusinessPage → Outlet → 业务页
 ```
@@ -46,7 +46,7 @@ main.tsx
 - **查询草稿归页面。** 输入、清空输入不自动请求；查询和重置才提交条件。服务器表格使用 `usePagedList`，完整数组选择器使用 `useRemoteList`；单对象详情仍由业务实现读取生命周期。
 - **已提交列表状态归 Hook。** Hook 管取消、代数、加载、失败和重试；`DataTable` 管表格呈现、列偏好和交互。服务器返回的当前页不再排序或切片，本地随机历史才对完整记录处理后分页。
 - **写操作归页面。** 页面持有同步 ref 锁、pending、目标和错误；成功后确认当前组件/资源仍有效，再关闭弹窗、提示并刷新。失败保留可修改草稿。取消请求不能证明服务器事务未提交。
-- **身份与资源隔离。** 路由以账户 ID 为 key，学生子页以班级 ID 为 key；切换时销毁旧页面状态。请求层的会话代数避免旧 401 清除新身份、旧 403 触发新身份权限刷新，业务仍需取消旧读取并隔离迟到成功响应。
+- **身份与资源隔离。** 壳以终端 session.id 为 key，学生子页以班级 ID 为 key；切换时销毁旧页面状态。请求层的身份代数、预期 sid 与认证锁避免旧响应影响新身份；双 token 续期独立于身份代数，业务仍需取消旧读取并隔离迟到成功响应。
 
 完整接口和状态约定分别见[会话与 HTTP](../frontend/session-http.md)、[远程列表](../frontend/remote-list.md)、[表格](../frontend/data-table.md)与[弹窗](../frontend/modal.md)。
 
@@ -63,3 +63,5 @@ main.tsx
 开发完整页面从[学生 CRUD](../guides/crud-page.md)开始；只新增入口时读[页面、菜单与权限](../guides/page-and-permissions.md)；修改公共能力时读[消费者回归指南](../guides/shared-capability-change.md)。新增能力按[能力模板](../templates/capability.md)说明参数、状态、实际消费者和失败边界。
 
 [测试规范](../standards/testing.md)区分 Web 纯测试、模拟接口浏览器测试与真实数据库/浏览器验收；[命令目录](../operations/commands.md)列出执行入口。界面交付还需实际观察桌面、移动端、长英文、日文、焦点、输入法与减少动效，不以源码存在或进程退出码代替这些结果。
+
+认证热路径由浏览器[会话协调器](../frontend/session-http.md)统一处理：同页 singleflight、同源 Web Locks、锁后原始 /me、双 token 轮换、有限业务重发与广播通知。Cookie 凭据不进入 React、localStorage 或广播。正常会话只返回前端资源，API 定义只存在于资源管理目录；[登录设备](../frontend/session-devices.md)是复用公共组件的认证领域界面，拥有自己的领域 API 和生命周期。

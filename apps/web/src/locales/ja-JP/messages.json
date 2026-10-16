@@ -120,7 +120,7 @@
     "cancel": "キャンセル",
     "saveChanges": "変更を保存",
     "resetPasswordFor": "{{v0}}のパスワードをリセット",
-    "resettingEndsAllSessionsForThisAccountImmediately": "リセットすると、このアカウントのすべてのセッションが直ちに終了します。",
+    "resettingEndsAllSessionsForThisAccountImmediately": "リセット後、このアカウントの端末をログアウトします。",
     "newPassword": "新しいパスワード",
     "atLeast12Characters": "12～128文字",
     "confirmPasswordReset": "パスワードのリセットを確認",
@@ -128,7 +128,9 @@
     "enable": "有効化",
     "theAccountFor": "{{v1}}のアカウントを{{v0}}しますか？",
     "theAccountWillBeSignedOutAndCannotSign": "ログアウトしてアカウントを無効にします。データは保持されます。",
-    "confirm": "{{v0}}を確認"
+    "confirm": "{{v0}}を確認",
+    "sessions": "ログイン端末",
+    "revokeSessions": "ログアウト"
   },
   "attendance": {
     "attendanceRecords": "出欠記録",
@@ -450,7 +452,7 @@
     "WRONG_PASSWORD": "現在のパスワードが違います。",
     "PASSWORD_MISMATCH": "新しいパスワードが一致しません。",
     "ALREADY_EXISTS": "このレコードは既に存在します。別の識別子を使用してください。",
-    "RATE_LIMITED": "操作が頻繁すぎます。しばらくして再試行してください。",
+    "RATE_LIMITED": "リクエストが多すぎます。後で再試行してください",
     "INVALID_INPUT": "入力を確認して再試行してください。",
     "VALIDATION_FAILED": "入力を確認して再試行してください。",
     "INVALID_REQUEST": "リクエストの形式が無効か、サイズが大きすぎます。",
@@ -550,7 +552,17 @@
       "groupFields": "グループにページやAPIは設定できません",
       "apiName": "APIの機能名を入力してください",
       "apiIcon": "APIリソースにはアイコンを設定できません"
-    }
+    },
+    "ACCESS_TOKEN_EXPIRED": "ログイン情報の有効期限が切れました",
+    "ACCESS_TOKEN_MISSING": "再ログインしてください",
+    "ACCESS_TOKEN_INVALID": "ログイン情報が無効です",
+    "SESSION_REVOKED": "この端末はログアウトされました",
+    "REFRESH_TOKEN_EXPIRED": "有効期限が切れました。再ログインしてください",
+    "REFRESH_TOKEN_INVALID": "再ログインしてください",
+    "ACCOUNT_DISABLED": "アカウントは無効です",
+    "REFRESH_STALE": "ログイン情報が更新されました。再試行してください",
+    "SESSION_CHANGED": "ログイン中のアカウントが変わりました。再試行してください",
+    "SERVICE_UNAVAILABLE": "サービスを利用できません。後で再試行してください"
   },
   "audit": {
     "title": "監査ログ",
@@ -587,7 +599,8 @@
         "created": "リソースを作成",
         "updated": "リソースを更新",
         "deleted": "リソースを削除"
-      }
+      },
+      "account.sessions_revocation_requested": "アカウント端末のログアウトを要求"
     },
     "targets": {
       "account": "アカウント",
@@ -614,11 +627,18 @@
       "actionKey": "操作",
       "method": "メソッド",
       "url": "APIパス",
-      "iconKey": "アイコン"
+      "iconKey": "アイコン",
+      "operationId": "操作ID",
+      "scope": "ログアウト範囲",
+      "sessionId": "端末ID"
     },
     "status": {
       "active": "有効",
       "disabled": "無効"
+    },
+    "sessionScope": {
+      "terminal": "指定端末",
+      "all": "すべての端末"
     }
   },
   "table": {
@@ -731,7 +751,10 @@
       "attendanceComplete": "点呼完了",
       "randomClasses": "ランダム指名のクラス一覧",
       "randomRoster": "ランダム指名の名簿取得",
-      "auditEvents": "監査記録検索"
+      "auditEvents": "監査記録検索",
+      "accountSessions": "アカウントの端末を取得",
+      "accountSessionRevoke": "アカウントの端末をログアウト",
+      "accountSessionsRevoke": "アカウントの全端末をログアウト"
     },
     "icons": {
       "folder": "フォルダー",
@@ -777,5 +800,25 @@
   "randomRollCall": {
     "draw": "抽選",
     "restart": "再開"
+  },
+  "sessions": {
+    "title": "ログイン端末",
+    "accountDevices": "{{name}} · ログイン端末",
+    "revokeAll": "すべてログアウト",
+    "revoke": "ログアウト",
+    "current": "現在の端末",
+    "device": "端末",
+    "activity": "利用日時",
+    "created": "ログイン日時",
+    "lastSeen": "最終利用",
+    "expires": "有効期限",
+    "empty": "ログイン端末はありません",
+    "unknownDevice": "不明な端末",
+    "processing": "処理中",
+    "confirmAll": "このアカウントのすべての端末をログアウトします。",
+    "confirmOne": "この端末をログアウトします。再ログインが必要です。",
+    "passwordSavedLogoutFailed": "パスワードを変更しました。ログアウトは未完了です。",
+    "refresh": "更新",
+    "syncPending": "変更を同期中"
   }
 }

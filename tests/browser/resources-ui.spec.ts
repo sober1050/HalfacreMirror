@@ -1,3 +1,4 @@
+import { sessionSnapshot, frontendTree } from './rbac-fixtures';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import {
   iconKeys,
@@ -88,7 +89,10 @@ for (const locale of ['zh-CN', 'en-US', 'ja-JP'] as const) {
           const path = new URL(request.url()).pathname;
           if (path === '/api/auth/me')
             return route.fulfill({
-              json: { ...user, resources: fixtureResourceTree(catalog, rawIds) },
+              json: sessionSnapshot({
+                ...user,
+                resources: frontendTree(fixtureResourceTree(catalog, rawIds)),
+              }),
             });
           if (path === '/api/resources' && request.method() === 'GET')
             return route.fulfill({ json: fixtureResourceTree(catalog, rawIds) });
@@ -418,7 +422,7 @@ test('resource fixed columns remain painted and usable while both containers scr
     isAdmin: false,
     ...fixtureAccess(),
   };
-  const tree = fixtureResourceTree(catalog, user.resourceIds);
+  const tree = fixtureResourceTree(catalog, resourceIdsForPages());
   const unexpected: string[] = [];
   await context.route(
     (url) => url.pathname.startsWith('/api/'),
@@ -426,7 +430,7 @@ test('resource fixed columns remain painted and usable while both containers scr
       const request = route.request();
       const path = new URL(request.url()).pathname;
       if (request.method() === 'GET') {
-        if (path === '/api/auth/me') return route.fulfill({ json: user });
+        if (path === '/api/auth/me') return route.fulfill({ json: sessionSnapshot(user) });
         if (path === '/api/resources') return route.fulfill({ json: tree });
         if (path === '/api/resource-bindings')
           return route.fulfill({ json: fixtureResourceBindings });

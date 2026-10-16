@@ -1,10 +1,13 @@
+import { IdentityProjection } from '../projection/index.js';
+import { SessionStore, type CookieTokens } from '../sessions/store.js';
+import type { Resource } from '@halfacre/contracts';
+import type { AuthenticatedActor } from '../public.js';
 import {
   validateResourceGraph,
   validateResourceName,
   assertResourceScope,
   assertGrantSelection,
 } from './resources.js';
-import { randomBytes } from 'node:crypto';
 import type {
   AuditAction,
   CreateAccountInput,
@@ -14,52 +17,48 @@ import type {
   ResourceInput,
   UpdateAccountRolesInput,
   UpdateAccountStatusInput,
-  SessionUser,
 } from '@halfacre/contracts';
 import type { Runtime } from '../../../platform/database/runtime.js';
 import type { OperationContext } from '../../../platform/database/context.js';
 import type { AuditCapability } from '../../audit/public.js';
 import { ApiFailure, forbidden } from '../../../platform/http/errors.js';
-import { hashPassword, verifyPassword, hashToken } from '../../../platform/security/password.js';
+import { hashPassword, verifyPassword } from '../../../platform/security/password.js';
 import * as repository from '../repositories/repository.js';
-const SESSION_SECONDS = 12 * 60 * 60;
 const DUMMY_HASH =
   'scrypt:4bed2c45c11fd3cd758df6edb1eea852:27723e9e25f48e545cfb458c52b06b3450ff02ce83552958d8e3263562648e2f110ef7867f9e0b7d601882b9c6628f53c31b2dd777f6fe13f28446e9f3a4fd05';
 export class IdentityService {
   constructor(
     private readonly runtime: Runtime,
     private readonly audit: AuditCapability,
+    private readonly projection: IdentityProjection,
+    private readonly sessions: SessionStore,
   ) {}
-  async login(username: string, password: string, previous?: string) {
-    return this.runtime.transactions.run(async (context) => {
+  async login(username: string, password: string, previous: CookieTokens, userAgent: string) {
+    const account = await this.runtime.transactions.run(async (context) => {
       const connection = this.runtime.transactions.connection(context);
       await repository.lockSecurity(connection);
       const account = await repository.accountCredentials(connection, username);
       const valid = await verifyPassword(password, account?.passwordHash ?? DUMMY_HASH);
       if (!valid || !account || account.status !== 'active')
         throw new ApiFailure(401, 'INVALID_CREDENTIALS');
-      const token = randomBytes(32).toString('hex');
-      if (previous) await repository.deleteSession(connection, previous);
-      const now = this.runtime.clock.now();
-      await repository.createSession(
-        connection,
-        {
-          id: await this.runtime.ids.next(),
-          tokenHash: hashToken(token),
-          accountId: account.id,
-          createdAt: now,
-          expiresAt: new Date(now.getTime() + SESSION_SECONDS * 1000),
-        },
-        now,
-      );
-      const user = await repository.userForAccount(connection, account.id);
-      if (!user) throw new ApiFailure(401, 'INVALID_CREDENTIALS');
-      return { token, user, seconds: SESSION_SECONDS };
+      return {
+        id: account.id,
+        credentialRevision: account.credentialRevision,
+        sessionId: await this.runtime.ids.next(),
+      };
     });
+    await this.projection.publishPending().catch(() => undefined);
+    return this.sessions.create(
+      account.id,
+      account.credentialRevision,
+      account.sessionId,
+      previous,
+      userAgent,
+    );
   }
   async changePassword(
     context: OperationContext,
-    user: SessionUser,
+    user: AuthenticatedActor,
     current: string,
     nextHash: string,
     traceId: string,
@@ -69,19 +68,19 @@ export class IdentityService {
     if (!previous || !(await verifyPassword(current, previous)))
       throw new ApiFailure(400, 'WRONG_PASSWORD');
     await repository.updateAccountRow(connection, user.id, { passwordHash: nextHash });
-    await repository.deleteAccountSessions(connection, user.id);
+    await repository.invalidateAccountCredentials(connection, user.id);
     await this.record(context, user, traceId, 'account.password_changed', 'account', user.id, {});
   }
-  private record(
+  private async record(
     context: OperationContext,
-    actor: SessionUser,
+    actor: AuthenticatedActor,
     traceId: string,
     action: AuditAction,
     targetType: 'account' | 'role' | 'resource',
     targetId: string,
     changes: Record<string, unknown>,
   ) {
-    return this.audit.record(context, {
+    await this.audit.record(context, {
       actorId: actor.id,
       actorName: actor.displayName,
       action,
@@ -90,10 +89,17 @@ export class IdentityService {
       traceId,
       changes,
     });
+    return this.projection.enqueue(context, {
+      accountIds: targetType === 'account' ? [targetId] : [],
+      roleIds: targetType === 'role' ? [targetId] : [],
+      resourceIds: targetType === 'resource' ? [targetId] : [],
+      previousResources:
+        targetType === 'resource' && changes.before ? [changes.before as Resource] : [],
+    });
   }
   async createAccount(
     context: OperationContext,
-    actor: SessionUser,
+    actor: AuthenticatedActor,
     input: CreateAccountInput,
     passwordHash: string,
     traceId: string,
@@ -121,7 +127,7 @@ export class IdentityService {
   }
   async updateAccount(
     context: OperationContext,
-    actor: SessionUser,
+    actor: AuthenticatedActor,
     id: string,
     input: UpdateAccountInput,
     traceId: string,
@@ -141,7 +147,7 @@ export class IdentityService {
   }
   async updateAccountRoles(
     context: OperationContext,
-    actor: SessionUser,
+    actor: AuthenticatedActor,
     id: string,
     input: UpdateAccountRolesInput,
     traceId: string,
@@ -163,7 +169,7 @@ export class IdentityService {
   }
   async updateAccountStatus(
     context: OperationContext,
-    actor: SessionUser,
+    actor: AuthenticatedActor,
     id: string,
     input: UpdateAccountStatusInput,
     traceId: string,
@@ -172,7 +178,7 @@ export class IdentityService {
     const before = await repository.assertManageableAccount(connection, actor, id);
     await repository.updateAccountRow(connection, id, input);
     await repository.assertActiveAdministrator(connection);
-    if (input.status === 'disabled') await repository.deleteAccountSessions(connection, id);
+    if (input.status === 'disabled') await repository.invalidateAccountCredentials(connection, id);
     await this.record(context, actor, traceId, 'account.updated', 'account', id, {
       before: { status: before.status },
       after: input,
@@ -185,7 +191,7 @@ export class IdentityService {
   }
   async resetPassword(
     context: OperationContext,
-    actor: SessionUser,
+    actor: AuthenticatedActor,
     id: string,
     passwordHash: string,
     traceId: string,
@@ -193,12 +199,12 @@ export class IdentityService {
     const connection = this.runtime.transactions.connection(context);
     await repository.assertManageableAccount(connection, actor, id);
     await repository.updateAccountRow(connection, id, { passwordHash });
-    await repository.deleteAccountSessions(connection, id);
+    await repository.invalidateAccountCredentials(connection, id);
     await this.record(context, actor, traceId, 'account.password_reset', 'account', id, {});
   }
   async createRole(
     context: OperationContext,
-    actor: SessionUser,
+    actor: AuthenticatedActor,
     input: CreateRoleInput,
     traceId: string,
   ) {
@@ -211,7 +217,7 @@ export class IdentityService {
   }
   async updateRole(
     context: OperationContext,
-    actor: SessionUser,
+    actor: AuthenticatedActor,
     id: string,
     input: UpdateRoleInput,
     traceId: string,
@@ -227,7 +233,12 @@ export class IdentityService {
     });
     return repository.roleWithScope(await repository.findRole(connection, id), actor);
   }
-  async deleteRole(context: OperationContext, actor: SessionUser, id: string, traceId: string) {
+  async deleteRole(
+    context: OperationContext,
+    actor: AuthenticatedActor,
+    id: string,
+    traceId: string,
+  ) {
     const connection = this.runtime.transactions.connection(context);
     const role = await repository.findRole(connection, id);
     if (role.builtIn) forbidden();
@@ -239,7 +250,7 @@ export class IdentityService {
   }
   async grantResources(
     context: OperationContext,
-    actor: SessionUser,
+    actor: AuthenticatedActor,
     id: string,
     resourceIds: string[],
     traceId: string,
@@ -263,7 +274,7 @@ export class IdentityService {
   }
   async createResource(
     context: OperationContext,
-    actor: SessionUser,
+    actor: AuthenticatedActor,
     input: ResourceInput,
     traceId: string,
   ) {
@@ -281,7 +292,7 @@ export class IdentityService {
   }
   async updateResource(
     context: OperationContext,
-    actor: SessionUser,
+    actor: AuthenticatedActor,
     id: string,
     input: ResourceInput,
     traceId: string,
@@ -301,7 +312,12 @@ export class IdentityService {
     });
     return after;
   }
-  async deleteResource(context: OperationContext, actor: SessionUser, id: string, traceId: string) {
+  async deleteResource(
+    context: OperationContext,
+    actor: AuthenticatedActor,
+    id: string,
+    traceId: string,
+  ) {
     const connection = this.runtime.transactions.connection(context);
     const all = await repository.listResources(connection);
     const before = all.find((resource) => resource.id === id);
@@ -309,6 +325,33 @@ export class IdentityService {
     await assertResourceScope(connection, actor, all, before, null);
     await repository.removeResource(connection, id);
     await this.record(context, actor, traceId, 'resource.deleted', 'resource', id, { before });
+  }
+  async revokeSessions(
+    context: OperationContext,
+    actor: AuthenticatedActor,
+    accountId: string,
+    sessionId: string | undefined,
+    traceId: string,
+  ) {
+    const connection = this.runtime.transactions.connection(context);
+    await repository.assertManageableAccount(connection, actor, accountId);
+    if (sessionId) await this.sessions.assertOwned(accountId, sessionId);
+    const operationId = await this.runtime.ids.next();
+    await this.audit.record(context, {
+      actorId: actor.id,
+      actorName: actor.displayName,
+      traceId,
+      action: 'account.sessions_revocation_requested',
+      targetType: 'account',
+      targetId: accountId,
+      changes: {
+        operationId,
+        scope: sessionId ? 'terminal' : 'all',
+        ...(sessionId ? { sessionId } : {}),
+      },
+    });
+    await this.projection.enqueue(context, { revocations: [{ accountId, sessionId }] });
+    return { operationId, status: 'pending' as const };
   }
 }
 export { hashPassword };

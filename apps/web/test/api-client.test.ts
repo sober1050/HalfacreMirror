@@ -28,13 +28,13 @@ test('request enforces machine errors, valid JSON and session-generation isolati
     globalThis.fetch = async () =>
       Response.json({ code: 'UNAUTHENTICATED', traceId: 'current' }, { status: 401 });
     await assert.rejects(request('/classes'), RequestError);
-    assert.equal(expired, 1);
+    assert.equal(expired, 0);
     await assert.rejects(request('/auth/login'), RequestError);
-    assert.equal(expired, 1);
+    assert.equal(expired, 0);
     globalThis.fetch = async () => Response.json({ code: 'FORBIDDEN' }, { status: 403 });
     await assert.rejects(request('/roles'), RequestError);
     assert.equal(accessChanges, 1);
-    assert.equal(expired, 1);
+    assert.equal(expired, 0);
     await assert.rejects(request('/auth/me'), RequestError);
     assert.equal(accessChanges, 1);
     globalThis.fetch = () =>

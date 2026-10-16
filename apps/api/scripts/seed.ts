@@ -1,11 +1,11 @@
 import { cliFailure } from '../src/platform/observability/diagnostics.js';
-import { readConfig } from '../src/platform/config/index.js';
+import { readDatabaseUrl } from '../src/platform/config/index.js';
 import { loadEnvironment } from '../src/platform/config/environment.js';
 import { seedDatabase } from '../src/bootstrap/seed.js';
 try {
   loadEnvironment();
   const result = await seedDatabase(
-    readConfig().databaseUrl,
+    readDatabaseUrl(),
     process.env.ADMIN_USERNAME ?? 'admin',
     process.env.ADMIN_PASSWORD,
   );

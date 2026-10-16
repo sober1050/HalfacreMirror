@@ -1,54 +1,54 @@
-import { apiErrorSchema } from '@halfacre/contracts';
-import { ApplicationError, type AppError } from '../common/errors';
+import {
+  getSessionGeneration,
+  getSessionSnapshot,
+  isAuthenticationFailure,
+  recoverSession,
+  verifySession,
+} from './session-coordinator';
+import { rawRequest, RequestError, type RequestOptions } from './transport';
 export { normalizeError, validationError, type AppError } from '../common/errors';
-let sessionGeneration = 0;
-export function advanceSessionGeneration() {
-  sessionGeneration += 1;
-}
-export class RequestError extends ApplicationError {
-  constructor(
-    error: AppError,
-    public status: number,
-  ) {
-    super({ ...error, status });
-    this.name = 'RequestError';
-  }
-}
-export async function request<T>(
-  path: string,
-  options: { method?: string; body?: unknown; signal?: AbortSignal } = {},
-): Promise<T> {
-  const generation = sessionGeneration;
-  let response: Response;
+export { RequestError } from './transport';
+export { advanceSessionGeneration } from './session-coordinator';
+
+export async function request<T>(path: string, options: RequestOptions = {}): Promise<T> {
+  const generation = getSessionGeneration();
+  const expected = getSessionSnapshot()?.session.id;
+  const send = () => rawRequest<T>(path, { ...options, expectedSession: expected });
   try {
-    response = await fetch(`/api${path}`, {
-      method: options.method ?? 'GET',
-      credentials: 'same-origin',
-      signal: options.signal,
-      headers: {
-        ...(options.body !== undefined ? { 'Content-Type': 'application/json' } : {}),
-        ...(options.method && options.method !== 'GET'
-          ? { 'X-Requested-With': 'HalfacreMirror' }
-          : {}),
-      },
-      body: options.body !== undefined ? JSON.stringify(options.body) : undefined,
-    });
+    const result = await send();
+    if (generation !== getSessionGeneration())
+      throw new RequestError({ code: 'SESSION_CHANGED' }, 409);
+    return result;
   } catch (cause) {
-    if (options.signal?.aborted) throw cause;
-    throw new RequestError({ code: 'NETWORK_ERROR' }, 0);
-  }
-  const data: unknown = await response.json().catch(() => null);
-  if (!response.ok) {
-    if (response.status === 401 && generation === sessionGeneration && path !== '/auth/login')
-      window.dispatchEvent(new Event('session-expired'));
-    if (response.status === 403 && generation === sessionGeneration && !path.startsWith('/auth/'))
+    if (options.signal?.aborted || generation !== getSessionGeneration()) throw cause;
+    if (cause instanceof RequestError && cause.status === 403 && !path.startsWith('/auth/'))
       window.dispatchEvent(new Event('access-changed'));
-    const parsed = apiErrorSchema.safeParse(data);
-    throw new RequestError(
-      parsed.success ? parsed.data : { code: 'INVALID_RESPONSE' },
-      response.status,
-    );
+    if (cause instanceof RequestError && cause.code === 'SESSION_CHANGED') {
+      await recoverSession();
+      throw cause;
+    }
+    if (!isAuthenticationFailure(cause) || path === '/auth/login' || path === '/auth/refresh')
+      throw cause;
+    await recoverSession(expected);
+    options.signal?.throwIfAborted();
+    if (generation !== getSessionGeneration() && expected)
+      throw new RequestError({ code: 'SESSION_CHANGED' }, 409);
+    try {
+      const result = await send();
+      if (expected && getSessionSnapshot()?.session.id !== expected)
+        throw new RequestError({ code: 'SESSION_CHANGED' }, 409);
+      return result;
+    } catch (retryFailure) {
+      if (
+        retryFailure instanceof RequestError &&
+        retryFailure.code === 'SESSION_CHANGED' &&
+        generation === getSessionGeneration()
+      ) {
+        await recoverSession();
+      }
+      if (isAuthenticationFailure(retryFailure) && generation === getSessionGeneration())
+        await verifySession(expected);
+      throw retryFailure;
+    }
   }
-  if (data === null) throw new RequestError({ code: 'INVALID_RESPONSE' }, response.status);
-  return data as T;
 }

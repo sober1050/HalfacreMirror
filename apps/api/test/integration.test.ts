@@ -1,3 +1,10 @@
+import { and, eq } from 'drizzle-orm';
+import {
+  roleResources,
+  resources as resourceTable,
+} from '../src/modules/identity/models/schema.js';
+import type { AppConfig } from '../src/platform/config/index.js';
+import { isolatedConfig, cookieHeader, projectFixture } from './session-fixtures.js';
 import { flattenResources, resourceSchema, type Resource } from '@halfacre/contracts';
 import { pageResourceIds, selectedPages } from './resource-fixtures.js';
 import { after, afterEach, before, beforeEach, describe, it } from 'node:test';
@@ -16,6 +23,7 @@ import type {
   RandomRollCallStudent,
   Role,
   SessionUser,
+  SessionSnapshot,
   Student,
   StudentInput,
 } from '@halfacre/contracts';
@@ -35,6 +43,7 @@ describe(
   { skip: !databaseUrl ? 'TEST_DATABASE_URL 未设置，真实 PostgreSQL 集成测试未执行。' : false },
   () => {
     let app: FastifyInstance;
+    let config: AppConfig;
     let pool: pg.Pool;
     let adminCookie: string;
     let adminRole: Role;
@@ -56,11 +65,11 @@ describe(
       });
       assert.equal(response.statusCode, 200, response.body);
       const rawCookie = response.headers['set-cookie'];
-      assert.equal(typeof rawCookie, 'string');
       return {
-        cookie: (rawCookie as string).split(';')[0]!,
-        user: response.json<SessionUser>(),
-        rawCookie: rawCookie as string,
+        cookie: cookieHeader(rawCookie),
+        user: response.json<SessionSnapshot>().user,
+        snapshot: response.json<SessionSnapshot>(),
+        rawCookie: [rawCookie].flat().join('; '),
       };
     }
     async function makeRole(
@@ -86,16 +95,9 @@ describe(
       return granted.json<Role>();
     }
     async function linkLegacyApi(roleId: string, resourceId: string) {
-      const ids = await DatabaseIdGenerator.open(databaseUrl!, 24);
-      try {
-        await pool.query('INSERT INTO role_resources(id,role_id,resource_id) VALUES ($1,$2,$3)', [
-          await ids.next(),
-          roleId,
-          resourceId,
-        ]);
-      } finally {
-        await ids.close();
-      }
+      await projectFixture(config, { roleIds: [roleId] }, async (connection, nextId) => {
+        await connection.insert(roleResources).values({ id: await nextId(), roleId, resourceId });
+      });
     }
     async function makeAccount(
       username: string,
@@ -158,10 +160,12 @@ describe(
     });
     beforeEach(async () => {
       await pool.query(
-        'TRUNCATE audit_events, attendance_start_requests, attendance_entries, attendance_sessions, students, classes, sessions, account_roles, role_resources, resources, accounts, roles',
+        'TRUNCATE audit_events, attendance_start_requests, attendance_entries, attendance_sessions, students, classes, identity_outbox, identity_projection_state, account_roles, role_resources, resources, accounts, roles',
       );
       await seedDatabase(databaseUrl!, 'admin', password);
+      config = isolatedConfig(databaseUrl!);
       app = await buildApp({
+        ...config,
         databaseUrl: databaseUrl!,
         appOrigin: origin,
         production: false,
@@ -171,9 +175,11 @@ describe(
       await app.ready();
       const adminSession = await login('admin');
       adminCookie = adminSession.cookie;
-      catalog = flattenResources(adminSession.user.resources).map((resource) =>
-        resourceSchema.parse(resource),
-      );
+      catalog = flattenResources(
+        (await app.inject({ url: '/api/resources', headers: { cookie: adminCookie } })).json<
+          import('@halfacre/contracts').ResourceNode[]
+        >(),
+      ).map((resource) => resourceSchema.parse(resource));
       const rolesResponse = await app.inject({
         url: '/api/roles',
         headers: { cookie: adminCookie },
@@ -252,15 +258,19 @@ describe(
       const resourceIds: string[] = [];
       try {
         for (let index = 0; index < 900; index++) resourceIds.push(await ids.next());
-        await pool.query(
-          `INSERT INTO resources(id,code,name,type)
-           SELECT id, 'large-selection.' || item_index, 'Group ' || item_index, 'group'
-           FROM unnest($1::bigint[]) WITH ORDINALITY AS resource(id,item_index)`,
-          [resourceIds],
-        );
       } finally {
         await ids.close();
       }
+      await projectFixture(config, { resourceIds }, async (connection) => {
+        await connection.insert(resourceTable).values(
+          resourceIds.map((id, index) => ({
+            id,
+            code: `large-selection.${index + 1}`,
+            name: `Group ${index + 1}`,
+            type: 'group' as const,
+          })),
+        );
+      });
       const payload = { resourceIds };
       assert.ok(Buffer.byteLength(JSON.stringify(payload)) > 16 * 1024);
       const granted = await app.inject({
@@ -316,7 +326,7 @@ describe(
       await makeAccount('direct-parent-user', [role.id]);
       const actor = await login('direct-parent-user');
       const headers = { ...writeHeaders, cookie: actor.cookie };
-      assert.ok(actor.user.resourceIds.includes(api.id));
+      assert.equal('resourceIds' in actor.user, false);
       assert.equal(
         flattenResources(actor.user.resources).some((node) => node.id === api.id),
         false,
@@ -377,8 +387,8 @@ describe(
         before,
       );
       assert.equal((await app.inject({ url: '/api/classes', headers })).statusCode, 403);
-      const me = (await app.inject({ url: '/api/auth/me', headers })).json<SessionUser>();
-      assert.ok(me.resourceIds.includes(api.id));
+      const me = (await app.inject({ url: '/api/auth/me', headers })).json<SessionSnapshot>().user;
+      assert.equal('resourceIds' in me, false);
       assert.equal(
         flattenResources(me.resources).some((node) => node.id === api.id && node.granted),
         false,
@@ -445,7 +455,7 @@ describe(
       });
       assert.equal(named.statusCode, 200, named.body);
       assert.equal(named.json<Resource>().name, 'Custom class query');
-      const me = (await app.inject({ url: '/api/auth/me', headers })).json<SessionUser>();
+      const me = (await app.inject({ url: '/api/auth/me', headers })).json<SessionSnapshot>().user;
       assert.equal(
         flattenResources(me.resources).find((resource) => resource.id === id)?.iconKey,
         'book-open',
@@ -541,12 +551,15 @@ describe(
       );
       const session = (
         await app.inject({ url: '/api/auth/me', headers: { cookie: actor.cookie } })
-      ).json<SessionUser>();
+      ).json<SessionSnapshot>().user;
       assert.deepEqual(userPages(session), userPages(actor.user));
       assert.deepEqual(session.actionKeys, actor.user.actionKeys);
-      const effective = flattenResources(session.resources).find((node) => node.id === id)!;
-      assert.equal(effective.granted, true);
-      assert.equal(effective.url, '/api/accounts');
+      assert.equal(
+        flattenResources(session.resources).some((node) => node.id === id),
+        false,
+      );
+      assert.equal(JSON.stringify(session).includes('"method"'), false);
+      assert.equal(JSON.stringify(session).includes('"url"'), false);
     });
 
     it('bounds delegated resource creation, metadata updates and rebinding by owned capabilities and affected roles', async () => {
@@ -644,11 +657,12 @@ describe(
         payload: { ...createdInput, name: 'Inherited API maintenance' },
       });
       assert.equal(inheritedMaintenance.statusCode, 200, inheritedMaintenance.body);
-      const inherited = (await app.inject({ url: '/api/auth/me', headers })).json<SessionUser>();
-      assert.equal(inherited.resourceIds.includes(createdId), false);
+      const inherited = (await app.inject({ url: '/api/auth/me', headers })).json<SessionSnapshot>()
+        .user;
+      assert.equal('resourceIds' in inherited, false);
       assert.equal(
-        flattenResources(inherited.resources).find((node) => node.id === createdId)?.granted,
-        true,
+        flattenResources(inherited.resources).some((node) => node.id === createdId),
+        false,
       );
       const highRole = await makeRole('resource-higher-role', ['accounts']);
       const currentCatalog = (
@@ -700,9 +714,11 @@ describe(
         (await pool.query('SELECT id,role_id,resource_id FROM role_resources ORDER BY id')).rows,
         linksBeforeDelete,
       );
-      const afterDelete = (await app.inject({ url: '/api/auth/me', headers })).json<SessionUser>();
-      assert.ok(afterDelete.resourceIds.includes(container.id));
-      assert.equal(afterDelete.resourceIds.includes(id), false);
+      const afterDelete = (
+        await app.inject({ url: '/api/auth/me', headers })
+      ).json<SessionSnapshot>().user;
+      assert.ok(flattenResources(afterDelete.resources).some((node) => node.id === container.id));
+      assert.equal('resourceIds' in afterDelete, false);
       assert.equal(
         flattenResources(afterDelete.resources).some((node) => node.id === id),
         false,
@@ -736,8 +752,9 @@ describe(
         (await pool.query('SELECT id,role_id,resource_id FROM role_resources ORDER BY id')).rows,
         before,
       );
-      const session = (await app.inject({ url: '/api/auth/me', headers })).json<SessionUser>();
-      assert.ok(session.resourceIds.includes(api.id));
+      const session = (await app.inject({ url: '/api/auth/me', headers })).json<SessionSnapshot>()
+        .user;
+      assert.equal('resourceIds' in session, false);
       assert.equal(
         flattenResources(session.resources).some((node) => node.id === api.id),
         false,
@@ -775,9 +792,10 @@ describe(
       assert.equal(repaired.statusCode, 200, repaired.body);
       assert.equal(repaired.json<Role>().resourceIds.includes(api.id), false);
       assert.equal(
-        (await app.inject({ url: '/api/auth/me', headers }))
-          .json<SessionUser>()
-          .resourceIds.includes(api.id),
+        flattenResources(
+          (await app.inject({ url: '/api/auth/me', headers })).json<SessionSnapshot>().user
+            .resources,
+        ).some((node) => node.id === api.id),
         false,
       );
     });
@@ -902,7 +920,7 @@ describe(
         0,
       );
       const me = await app.inject({ url: '/api/auth/me', headers: { cookie: adminCookie } });
-      assert.ok(me.json<SessionUser>().actionKeys.includes('resources.create'));
+      assert.ok(me.json<SessionSnapshot>().user.actionKeys.includes('resources.create'));
       const create = await app.inject({
         method: 'POST',
         url: '/api/resources',
@@ -1058,9 +1076,11 @@ describe(
       const authenticated = await login('admin');
       assert.match(authenticated.rawCookie, /HttpOnly/);
       assert.match(authenticated.rawCookie, /SameSite=Strict/);
-      assert.match(authenticated.cookie, /^hm_session=[a-f0-9]{64}$/);
-      const stored = await pool.query<{ token_hash: string }>('SELECT token_hash FROM sessions');
-      assert.ok(stored.rows.every((row) => !authenticated.cookie.includes(row.token_hash)));
+      assert.match(authenticated.cookie, /^hm_access=[a-f0-9]{64}; hm_refresh=[a-f0-9]{64}$/);
+      assert.equal(
+        (await pool.query("SELECT to_regclass('public.sessions') AS name")).rows[0]!.name,
+        null,
+      );
       await makeAccount('teacher');
       const teacher = await login('teacher');
       assert.deepEqual(userPages(teacher.user), [
@@ -1110,7 +1130,7 @@ describe(
         403,
       );
       const me = await app.inject({ url: '/api/auth/me', headers: { cookie: manager.cookie } });
-      assert.deepEqual(userPages(me.json<SessionUser>()), [
+      assert.deepEqual(userPages(me.json<SessionSnapshot>().user), [
         'workspace',
         'classes',
         'attendance',
@@ -1207,7 +1227,7 @@ describe(
       });
       assert.equal(result.statusCode, 409);
       const me = await app.inject({ url: '/api/auth/me', headers: { cookie: adminCookie } });
-      assert.equal(me.json<SessionUser>().isAdmin, true);
+      assert.equal(me.json<SessionSnapshot>().user.isAdmin, true);
     });
 
     it('revokes logout and disabled-account sessions without resurrecting them on re-enable', async () => {
@@ -1288,17 +1308,413 @@ describe(
       await login('teacher', 'Reset-password-2026!');
     });
 
-    it('rejects expired sessions and protects builtin/in-use roles', async () => {
-      await pool.query("UPDATE sessions SET expires_at = now() - interval '1 second'");
+    it('HTTP dual-token refresh enforces origin, credential purpose, idempotency and expected terminal without clearing failed cookies', async () => {
+      const authenticated = await login('admin');
+      const snapshot = authenticated.snapshot;
+      const cookiePart = (cookie: string, name: string) =>
+        cookie.split('; ').find((part) => part.startsWith(`${name}=`))!;
+      const refreshCookie = cookiePart(authenticated.cookie, 'hm_refresh');
+      const accessCookie = cookiePart(authenticated.cookie, 'hm_access');
+      const rotationId = randomUUID();
+      const noCookieClearing = (response: { headers: Record<string, unknown> }) =>
+        assert.equal(response.headers['set-cookie'], undefined);
+      const csrf = await app.inject({
+        method: 'POST',
+        url: '/api/auth/refresh',
+        headers: {
+          cookie: refreshCookie,
+          'x-requested-with': 'HalfacreMirror',
+          origin: 'https://untrusted.invalid',
+        },
+        payload: { rotationId },
+      });
+      assert.equal(csrf.statusCode, 403, csrf.body);
+      noCookieClearing(csrf);
+      const wrongPurpose = await app.inject({
+        method: 'POST',
+        url: '/api/auth/refresh',
+        headers: { ...writeHeaders, cookie: accessCookie },
+        payload: { rotationId },
+      });
+      assert.equal(wrongPurpose.statusCode, 401, wrongPurpose.body);
+      assert.equal(wrongPurpose.json().code, 'REFRESH_TOKEN_INVALID');
+      noCookieClearing(wrongPurpose);
+      const switched = await app.inject({
+        method: 'POST',
+        url: '/api/auth/refresh',
+        headers: {
+          ...writeHeaders,
+          cookie: refreshCookie,
+          'x-expected-session': '900000000000000001',
+        },
+        payload: { rotationId },
+      });
+      assert.equal(switched.statusCode, 409, switched.body);
+      assert.equal(switched.json().code, 'SESSION_CHANGED');
+      noCookieClearing(switched);
+      const renew = (cookie: string, id = rotationId) =>
+        app.inject({
+          method: 'POST',
+          url: '/api/auth/refresh',
+          headers: { ...writeHeaders, cookie, 'x-expected-session': snapshot.session.id },
+          payload: { rotationId: id },
+        });
+      const renewed = await renew(refreshCookie);
+      assert.equal(renewed.statusCode, 200, renewed.body);
+      const next = renewed.json<SessionSnapshot>();
+      assert.equal(next.session.id, snapshot.session.id);
+      assert.equal(next.session.tokenRevision, snapshot.session.tokenRevision + 1);
+      const nextCookie = cookieHeader(renewed.headers['set-cookie']);
+      assert.notEqual(nextCookie, authenticated.cookie);
+      for (const replayCookie of [refreshCookie, cookiePart(nextCookie, 'hm_refresh')]) {
+        const replay = await renew(replayCookie);
+        assert.equal(replay.statusCode, 200, replay.body);
+        assert.equal(cookieHeader(replay.headers['set-cookie']), nextCookie);
+        assert.equal(
+          replay.json<SessionSnapshot>().session.tokenRevision,
+          next.session.tokenRevision,
+        );
+      }
+      const stale = await renew(refreshCookie, randomUUID());
+      assert.equal(stale.statusCode, 409, stale.body);
+      assert.equal(stale.json().code, 'REFRESH_STALE');
+      noCookieClearing(stale);
+      const oldMe = await app.inject({
+        url: '/api/auth/me',
+        headers: { cookie: authenticated.cookie },
+      });
+      assert.equal(oldMe.statusCode, 401, oldMe.body);
+      noCookieClearing(oldMe);
+      const wrongTerminal = await app.inject({
+        url: '/api/auth/me',
+        headers: { cookie: nextCookie, 'x-expected-session': '900000000000000001' },
+      });
+      assert.equal(wrongTerminal.statusCode, 409, wrongTerminal.body);
+      noCookieClearing(wrongTerminal);
       assert.equal(
-        (await app.inject({ url: '/api/auth/me', headers: { cookie: adminCookie } })).statusCode,
+        (await app.inject({ url: '/api/auth/me', headers: { cookie: nextCookie } })).statusCode,
+        200,
+      );
+    });
+
+    it('HTTP managed terminals require separate resources and target scope, revoke one or all, and audit operation IDs', async () => {
+      const targetRole = await makeRole('terminal-target', []);
+      const target = await makeAccount('terminal-target-user', [targetRole.id]);
+      const first = await login(target.username);
+      const second = await login(target.username);
+      const managerRole = await makeRole('terminal-manager', ['accounts']);
+      await makeAccount('terminal-manager-user', [managerRole.id]);
+      const manager = await login('terminal-manager-user');
+      const readerRole = await makeRole('terminal-reader', []);
+      const { resourceSelectionDependencies } = await import('@halfacre/contracts');
+      const readAction = catalog.find((resource) => resource.actionKey === 'accounts.sessions')!;
+      const grants = await app.inject({
+        method: 'PUT',
+        url: `/api/roles/${readerRole.id}/resources`,
+        headers: { ...writeHeaders, cookie: adminCookie },
+        payload: {
+          resourceIds: resourceSelectionDependencies(catalog, [readAction.id]).requiredIds,
+        },
+      });
+      assert.equal(grants.statusCode, 200, grants.body);
+      await makeAccount('terminal-reader-user', [readerRole.id]);
+      const reader = await login('terminal-reader-user');
+      const url = `/api/accounts/${target.id}/sessions`;
+      const listed = await app.inject({ url, headers: { cookie: reader.cookie } });
+      assert.equal(listed.statusCode, 200, listed.body);
+      assert.deepEqual(
+        listed
+          .json<{ id: string }[]>()
+          .map((row) => row.id)
+          .sort(),
+        [first.snapshot.session.id, second.snapshot.session.id].sort(),
+      );
+      for (const request of [
+        { method: 'DELETE' as const, url: `${url}/${first.snapshot.session.id}` },
+        { method: 'POST' as const, url: `/api/accounts/${target.id}/logout-all` },
+      ])
+        assert.equal(
+          (await app.inject({ ...request, headers: { ...writeHeaders, cookie: reader.cookie } }))
+            .statusCode,
+          403,
+        );
+      const adminSession = (
+        await app.inject({ url: '/api/auth/me', headers: { cookie: adminCookie } })
+      ).json<SessionSnapshot>();
+      for (const request of [
+        { method: 'GET' as const, url: `/api/accounts/${adminAccount.id}/sessions` },
+        {
+          method: 'DELETE' as const,
+          url: `/api/accounts/${adminAccount.id}/sessions/${adminSession.session.id}`,
+        },
+        { method: 'POST' as const, url: `/api/accounts/${adminAccount.id}/logout-all` },
+      ])
+        assert.equal(
+          (await app.inject({ ...request, headers: { ...writeHeaders, cookie: manager.cookie } }))
+            .statusCode,
+          403,
+        );
+      const commandsBeforeForeign = (
+        await pool.query('SELECT count(*)::int AS count FROM identity_outbox')
+      ).rows[0]!.count;
+      const foreignSession = await app.inject({
+        method: 'DELETE',
+        url: `${url}/${adminSession.session.id}`,
+        headers: { ...writeHeaders, cookie: manager.cookie },
+      });
+      assert.equal(foreignSession.statusCode, 404, foreignSession.body);
+      assert.equal(
+        (await pool.query('SELECT count(*)::int AS count FROM identity_outbox')).rows[0]!.count,
+        commandsBeforeForeign,
+      );
+      const single = await app.inject({
+        method: 'DELETE',
+        url: `${url}/${first.snapshot.session.id}`,
+        headers: { ...writeHeaders, cookie: manager.cookie },
+      });
+      assert.equal(single.statusCode, 200, single.body);
+      assert.deepEqual(single.json(), { ok: true });
+      assert.equal(single.headers['x-identity-sync'], 'applied');
+      assert.equal(
+        (await app.inject({ url: '/api/auth/me', headers: { cookie: first.cookie } })).statusCode,
         401,
       );
+      assert.equal(
+        (await app.inject({ url: '/api/auth/me', headers: { cookie: second.cookie } })).statusCode,
+        200,
+      );
+      const all = await app.inject({
+        method: 'POST',
+        url: `/api/accounts/${target.id}/logout-all`,
+        headers: { ...writeHeaders, cookie: manager.cookie },
+      });
+      assert.equal(all.statusCode, 200, all.body);
+      assert.deepEqual(all.json(), { ok: true });
+      assert.equal(all.headers['x-identity-sync'], 'applied');
+      assert.equal(
+        (await app.inject({ url: '/api/auth/me', headers: { cookie: second.cookie } })).statusCode,
+        401,
+      );
+      const events = (
+        await pool.query<{ changes: { operationId: string; scope: string; sessionId?: string } }>(
+          "SELECT changes FROM audit_events WHERE action='account.sessions_revocation_requested' AND target_id=$1 ORDER BY id",
+          [target.id],
+        )
+      ).rows;
+      assert.equal(events.length, 2);
+      assert.deepEqual(
+        events.map((event) => event.changes.scope),
+        ['terminal', 'all'],
+      );
+      assert.equal(events[0]!.changes.sessionId, first.snapshot.session.id);
+      for (const event of events) assert.match(event.changes.operationId, /^[1-9]\d*$/);
+      assert.notEqual(events[0]!.changes.operationId, events[1]!.changes.operationId);
+    });
+
+    it('HTTP terminal revocation keeps committed pending commands retryable and rolls back commands when audit fails', async () => {
+      const target = await makeAccount('pending-terminal-user');
+      const terminal = await login(target.username);
+      const { IdentityProjection } = await import('../src/modules/identity/projection/index.js');
+      const original = IdentityProjection.prototype.publishPending;
+      let captured: InstanceType<typeof IdentityProjection> | undefined;
+      IdentityProjection.prototype.publishPending = async function () {
+        captured = this;
+        throw new Error('SIMULATED_REDIS_PUBLISH_FAILURE');
+      };
+      try {
+        const response = await app.inject({
+          method: 'POST',
+          url: `/api/accounts/${target.id}/logout-all`,
+          headers: { ...writeHeaders, cookie: adminCookie },
+        });
+        assert.equal(response.statusCode, 202, response.body);
+        const result = response.json<{ operationId: string; status: string }>();
+        assert.equal(result.status, 'pending');
+        assert.match(result.operationId, /^[1-9]\d*$/);
+        assert.equal(response.headers['x-identity-sync'], 'pending');
+        const revision = String(response.headers['x-identity-revision']);
+        const rows = await pool.query<{
+          published_at: Date | null;
+          payload: { revocations: { accountId: string }[] };
+        }>('SELECT published_at,payload FROM identity_outbox WHERE revision=$1', [revision]);
+        assert.equal(rows.rowCount, 1);
+        assert.equal(rows.rows[0]!.published_at, null);
+        assert.deepEqual(rows.rows[0]!.payload.revocations, [{ accountId: target.id }]);
+        const events = await pool.query<{ changes: { operationId: string } }>(
+          "SELECT changes FROM audit_events WHERE action='account.sessions_revocation_requested' AND target_id=$1",
+          [target.id],
+        );
+        assert.equal(events.rowCount, 1);
+        assert.equal(events.rows[0]!.changes.operationId, result.operationId);
+        assert.equal(
+          (await app.inject({ url: '/api/auth/me', headers: { cookie: terminal.cookie } }))
+            .statusCode,
+          200,
+        );
+      } finally {
+        IdentityProjection.prototype.publishPending = original;
+      }
+      assert.ok(captured);
+      await original.call(captured);
+      assert.equal(
+        (await app.inject({ url: '/api/auth/me', headers: { cookie: terminal.cookie } }))
+          .statusCode,
+        401,
+      );
+      const next = await login(target.username);
+      await original.call(captured);
+      assert.equal(
+        (await app.inject({ url: '/api/auth/me', headers: { cookie: next.cookie } })).statusCode,
+        200,
+      );
+      const before = (
+        await pool.query('SELECT id,revision,payload,published_at FROM identity_outbox ORDER BY id')
+      ).rows;
+      const version = (await pool.query('SELECT revision FROM identity_projection_state')).rows;
+      await pool.query(
+        "ALTER TABLE audit_events ADD CONSTRAINT test_session_audit_failure CHECK (action <> 'account.sessions_revocation_requested') NOT VALID",
+      );
+      try {
+        const failed = await app.inject({
+          method: 'DELETE',
+          url: `/api/accounts/${target.id}/sessions/${next.snapshot.session.id}`,
+          headers: { ...writeHeaders, cookie: adminCookie },
+        });
+        assert.equal(failed.statusCode, 500, failed.body);
+        assert.deepEqual(
+          (
+            await pool.query(
+              'SELECT id,revision,payload,published_at FROM identity_outbox ORDER BY id',
+            )
+          ).rows,
+          before,
+        );
+        assert.deepEqual(
+          (await pool.query('SELECT revision FROM identity_projection_state')).rows,
+          version,
+        );
+        assert.equal(
+          (
+            await pool.query(
+              "SELECT id FROM audit_events WHERE action='account.sessions_revocation_requested' AND target_id=$1",
+              [target.id],
+            )
+          ).rowCount,
+          1,
+        );
+        assert.equal(
+          (await app.inject({ url: '/api/auth/me', headers: { cookie: next.cookie } })).statusCode,
+          200,
+        );
+      } finally {
+        await pool.query('ALTER TABLE audit_events DROP CONSTRAINT test_session_audit_failure');
+      }
+    });
+
+    it('HTTP management scope uses current PostgreSQL grants while Redis still projects a demoted administrator', async () => {
+      const formerAdmin = await makeAccount('stale-admin-user', [adminRole.id]);
+      const terminal = await login(formerAdmin.username);
+      assert.equal(terminal.user.isAdmin, true);
+      const { IdentityProjection } = await import('../src/modules/identity/projection/index.js');
+      const publish = IdentityProjection.prototype.publishPending;
+      let projection: InstanceType<typeof IdentityProjection> | undefined;
+      IdentityProjection.prototype.publishPending = async function () {
+        projection = this;
+        throw new Error('SIMULATED_PROJECTION_DELAY');
+      };
+      try {
+        const demoted = await app.inject({
+          method: 'PUT',
+          url: `/api/accounts/${formerAdmin.id}/roles`,
+          headers: { ...writeHeaders, cookie: adminCookie },
+          payload: { roleIds: [teacherRole.id] },
+        });
+        assert.equal(demoted.statusCode, 200, demoted.body);
+        assert.equal(demoted.headers['x-identity-sync'], 'pending');
+        assert.deepEqual(demoted.json<Account>().roleIds, [teacherRole.id]);
+        const oldSnapshot = await app.inject({
+          url: '/api/auth/me',
+          headers: { cookie: terminal.cookie },
+        });
+        assert.equal(oldSnapshot.statusCode, 200, oldSnapshot.body);
+        assert.equal(oldSnapshot.json<SessionSnapshot>().user.isAdmin, true);
+        const deniedRead = await app.inject({
+          url: `/api/accounts/${adminAccount.id}/sessions`,
+          headers: { cookie: terminal.cookie },
+        });
+        assert.equal(deniedRead.statusCode, 403, deniedRead.body);
+        const deniedWrite = await app.inject({
+          method: 'PATCH',
+          url: `/api/accounts/${adminAccount.id}`,
+          headers: { ...writeHeaders, cookie: terminal.cookie },
+          payload: { displayName: 'must-not-change-admin' },
+        });
+        assert.equal(deniedWrite.statusCode, 403, deniedWrite.body);
+        assert.equal(
+          (
+            await pool.query<{ display_name: string }>(
+              'SELECT display_name FROM accounts WHERE id=$1',
+              [adminAccount.id],
+            )
+          ).rows[0]!.display_name,
+          adminAccount.displayName,
+        );
+        const listedAccounts = await app.inject({
+          url: '/api/accounts',
+          headers: { cookie: terminal.cookie },
+        });
+        assert.equal(listedAccounts.statusCode, 200, listedAccounts.body);
+        const accounts = listedAccounts.json<Account[]>();
+        assert.equal(accounts.find((account) => account.id === adminAccount.id)!.manageable, false);
+        assert.equal(accounts.find((account) => account.id === formerAdmin.id)!.manageable, true);
+        const listedResources = await app.inject({
+          url: '/api/resources',
+          headers: { cookie: terminal.cookie },
+        });
+        assert.equal(listedResources.statusCode, 200, listedResources.body);
+        const nodes = flattenResources(
+          listedResources.json<import('@halfacre/contracts').ResourceNode[]>(),
+        );
+        const accountMenu = nodes.find((resource) => resource.pageKey === 'accounts')!;
+        assert.equal(accountMenu.manageable, false);
+        assert.equal(accountMenu.grantable, false);
+        const classMenu = nodes.find((resource) => resource.pageKey === 'classes')!;
+        assert.equal(classMenu.manageable, true);
+        assert.equal(classMenu.grantable, true);
+        const listedRoles = await app.inject({
+          url: '/api/roles',
+          headers: { cookie: terminal.cookie },
+        });
+        assert.equal(listedRoles.statusCode, 200, listedRoles.body);
+        const currentAdmin = listedRoles.json<Role[]>().find((role) => role.id === adminRole.id)!;
+        assert.equal(currentAdmin.manageable, false);
+        assert.equal(currentAdmin.assignable, false);
+      } finally {
+        IdentityProjection.prototype.publishPending = publish;
+      }
+      assert.ok(projection);
+      await publish.call(projection);
+      const current = await app.inject({
+        url: '/api/auth/me',
+        headers: { cookie: terminal.cookie },
+      });
+      assert.equal(current.statusCode, 200, current.body);
+      assert.equal(current.json<SessionSnapshot>().user.isAdmin, false);
+      assert.equal(
+        (await app.inject({ url: '/api/resources', headers: { cookie: terminal.cookie } }))
+          .statusCode,
+        403,
+      );
+    });
+
+    it('protects builtin and in-use roles', async () => {
       const adminSession = await login('admin');
       adminCookie = adminSession.cookie;
-      catalog = flattenResources(adminSession.user.resources).map((resource) =>
-        resourceSchema.parse(resource),
-      );
+      catalog = flattenResources(
+        (await app.inject({ url: '/api/resources', headers: { cookie: adminCookie } })).json<
+          import('@halfacre/contracts').ResourceNode[]
+        >(),
+      ).map((resource) => resourceSchema.parse(resource));
       const builtin = await app.inject({
         method: 'DELETE',
         url: `/api/roles/${teacherRole.id}`,
@@ -1770,7 +2186,7 @@ describe(
       const primaryKeys = await pool.query<{ data_type: string }>(
         "SELECT c.data_type FROM information_schema.table_constraints t JOIN information_schema.key_column_usage k USING(constraint_catalog,constraint_schema,constraint_name) JOIN information_schema.columns c ON c.table_schema=k.table_schema AND c.table_name=k.table_name AND c.column_name=k.column_name WHERE t.constraint_type='PRIMARY KEY' AND t.table_schema='public'",
       );
-      assert.equal(primaryKeys.rows.length, 14);
+      assert.equal(primaryKeys.rows.length, 15);
       assert.ok(primaryKeys.rows.every((row) => row.data_type === 'bigint'));
     });
 
@@ -1858,7 +2274,7 @@ describe(
       await grant(['random-roll-call']);
       for (const url of paths) assert.equal((await app.inject({ url, headers })).statusCode, 200);
       const me = await app.inject({ url: '/api/auth/me', headers });
-      assert.deepEqual(me.json<SessionUser>().actionKeys, [
+      assert.deepEqual(me.json<SessionSnapshot>().user.actionKeys, [
         'random-roll-call.draw',
         'random-roll-call.reset',
       ]);
@@ -2454,7 +2870,7 @@ describe(
       assert.equal(history.entries[0]?.name, existing.name);
     });
 
-    it('authorizes readers from one snapshot when a revoked API resource is rebound concurrently', async () => {
+    it('authorizes from Redis while the SQL resource table is locked and publishes revocation with rebinding atomically', async () => {
       const role = await makeRole('snapshot-reader', ['classes']);
       await makeAccount('snapshot-reader-account', [role.id]);
       const reader = await login('snapshot-reader-account');
@@ -2462,48 +2878,67 @@ describe(
         (item) => item.type === 'api' && item.method === 'GET' && item.url === '/api/classes',
       )!;
       const connection = await pool.connect();
-      let pending: Promise<{ statusCode: number; body: string }> | undefined;
+      let pending: Promise<unknown> | undefined;
       try {
         await connection.query('BEGIN');
-        // Stop the final catalog read after the request has already read its old role links.
         await connection.query('LOCK TABLE resources IN ACCESS EXCLUSIVE MODE');
-        pending = app
-          .inject({ url: '/api/accounts', headers: { cookie: reader.cookie } })
-          .then((response) => response);
-        let waiting = false;
-        for (let attempt = 0; attempt < 200; attempt++) {
-          const locks = await connection.query(
-            "SELECT 1 FROM pg_locks WHERE locktype='relation' AND relation='resources'::regclass AND mode='AccessShareLock' AND NOT granted",
-          );
-          if (locks.rowCount) {
-            waiting = true;
-            break;
-          }
-          await new Promise((resolve) => setTimeout(resolve, 10));
+        pending = Promise.all([
+          app.inject({ url: '/api/accounts', headers: { cookie: reader.cookie } }),
+          app.inject({ url: '/api/classes', headers: { cookie: reader.cookie } }),
+          app.inject({ url: '/api/auth/me', headers: { cookie: reader.cookie } }),
+        ]).then(([denied, allowed, me]) => {
+          assert.equal(denied!.statusCode, 403, denied!.body);
+          assert.equal(allowed!.statusCode, 200, allowed!.body);
+          assert.equal(me!.statusCode, 200, me!.body);
+        });
+        let timer: ReturnType<typeof setTimeout> | undefined;
+        try {
+          await Promise.race([
+            pending,
+            new Promise((_, reject) => {
+              timer = setTimeout(
+                () => reject(new Error('Authentication must not query the locked resource table')),
+                1_000,
+              );
+            }),
+          ]);
+        } finally {
+          clearTimeout(timer);
         }
-        assert.equal(waiting, true, 'reader must reach the blocked resources SELECT');
-        await connection.query('DELETE FROM role_resources WHERE role_id=$1 AND resource_id=$2', [
-          role.id,
-          resource.parentId,
-        ]);
-        await connection.query("UPDATE resources SET url='/api/accounts' WHERE id=$1", [
-          resource.id,
-        ]);
-        await connection.query('COMMIT');
-        const result = await pending;
-        assert.equal(result.statusCode, 403, result.body);
-        const me = await app.inject({ url: '/api/auth/me', headers: { cookie: reader.cookie } });
-        assert.equal(
-          flattenResources(me.json<SessionUser>().resources).some(
-            (node) => node.id === resource.id && node.granted,
-          ),
-          false,
-        );
       } finally {
         await connection.query('ROLLBACK');
         connection.release();
         await pending;
       }
+      await projectFixture(
+        config,
+        { roleIds: [role.id], resourceIds: [resource.id], previousResources: [resource] },
+        async (tx) => {
+          await tx
+            .delete(roleResources)
+            .where(
+              and(
+                eq(roleResources.roleId, role.id),
+                eq(roleResources.resourceId, resource.parentId!),
+              ),
+            );
+          await tx
+            .update(resourceTable)
+            .set({ url: '/api/accounts' })
+            .where(eq(resourceTable.id, resource.id));
+        },
+      );
+      assert.equal(
+        (await app.inject({ url: '/api/accounts', headers: { cookie: reader.cookie } })).statusCode,
+        403,
+      );
+      const me = await app.inject({ url: '/api/auth/me', headers: { cookie: reader.cookie } });
+      assert.equal(
+        flattenResources(me.json<SessionSnapshot>().user.resources).some(
+          (node) => node.id === resource.id,
+        ),
+        false,
+      );
     });
 
     it('rechecks permission after a waiting writer obtains the global security lock', async () => {
@@ -2513,8 +2948,8 @@ describe(
       const connection = await pool.connect();
       let pending: Promise<{ statusCode: number }> | undefined;
       try {
-        await connection.query('BEGIN');
-        await connection.query('SELECT pg_advisory_xact_lock(184371, 1)');
+        // Keep a session-level lock across the revocation transaction commit and Redis publish.
+        await connection.query('SELECT pg_advisory_lock(184371, 1)');
         pending = app.inject({
           method: 'POST',
           url: '/api/classes',
@@ -2535,18 +2970,30 @@ describe(
           await new Promise((resolve) => setTimeout(resolve, 10));
         }
         assert.equal(waiting, true);
-        await connection.query(
-          "DELETE FROM role_resources WHERE role_id=$1 AND resource_id IN (SELECT parent_id FROM resources WHERE method='POST' AND url='/api/classes')",
-          [role.id],
+        const createAction = catalog.find((resource) => resource.actionKey === 'classes.create')!;
+        await projectFixture(
+          config,
+          { roleIds: [role.id] },
+          async (tx) => {
+            await tx
+              .delete(roleResources)
+              .where(
+                and(
+                  eq(roleResources.roleId, role.id),
+                  eq(roleResources.resourceId, createAction.id),
+                ),
+              );
+          },
+          connection,
         );
-        await connection.query('COMMIT');
+        await connection.query('SELECT pg_advisory_unlock(184371, 1)');
         assert.equal((await result).statusCode, 403);
         assert.equal(
           (await pool.query("SELECT id FROM classes WHERE name='must-not-exist'")).rowCount,
           0,
         );
       } finally {
-        await connection.query('ROLLBACK');
+        await connection.query('SELECT pg_advisory_unlock(184371, 1)');
         connection.release();
         await pending;
       }
@@ -2704,6 +3151,7 @@ describe(
         );
         await assert.rejects(
           buildApp({
+            ...isolatedConfig(databaseUrl!),
             databaseUrl: url.href,
             appOrigin: origin,
             production: false,
@@ -2746,6 +3194,7 @@ describe(
         );
         await assert.rejects(
           buildApp({
+            ...isolatedConfig(databaseUrl!),
             databaseUrl: url.href,
             appOrigin: origin,
             production: false,
@@ -2775,6 +3224,7 @@ describe(
       try {
         await assert.rejects(
           buildApp({
+            ...isolatedConfig(databaseUrl!),
             databaseUrl: databaseUrl!,
             appOrigin: origin,
             production: false,

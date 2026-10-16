@@ -1,3 +1,4 @@
+import { SessionDevices } from '../../components/SessionDevices/SessionDevices';
 import { ResourceIcon } from '../../components/ResourceIcon';
 import { ChangePassword } from '../../pages/login/ChangePassword';
 import { authenticationApi } from '../../api/authentication';
@@ -6,9 +7,9 @@ import { LanguageSelector } from '../../stores/preferences';
 import { t } from '../../locales';
 import { useTranslation } from 'react-i18next';
 import { useEffect, useRef, useState } from 'react';
-import { App, Avatar, Button, Drawer, Dropdown, Menu, type MenuProps } from 'antd';
-import { ChevronDown, LockKeyhole, LogOut, Menu as MenuIcon } from 'lucide-react';
-import type { ResourceNode } from '@halfacre/contracts';
+import { App, Alert, Avatar, Button, Drawer, Dropdown, Menu, type MenuProps } from 'antd';
+import { ChevronDown, LockKeyhole, LogOut, Monitor, Menu as MenuIcon } from 'lucide-react';
+import type { FrontendResourceNode } from '@halfacre/contracts';
 import { navigationResources, pageResources, resourceAncestors } from '../../common/access';
 import { resourceName } from '../../common/resource-name';
 import { Link, Navigate, Outlet, useLocation } from 'react-router-dom';
@@ -20,25 +21,24 @@ import { SidebarFooter } from './SidebarFooter';
 
 export function AppShell() {
   useTranslation();
-  const { user, error, refresh, clear } = useSession();
+  const { user, error, refresh, syncPending } = useSession();
   const { message } = App.useApp();
   const location = useLocation();
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [sessionsOpen, setSessionsOpen] = useState(false);
   const [passwordOpen, setPasswordOpen] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
   const logoutPending = useRef(false);
   const active = useRef(false);
-  const logoutController = useRef<AbortController | null>(null);
   useEffect(() => {
     active.current = true;
     return () => {
       active.current = false;
-      logoutController.current?.abort();
     };
   }, []);
   if (!user) return <Navigate to="/login" replace />;
   const current = pageResources(user.resources).find((menu) => menu.path === location.pathname);
-  function navigationItems(resources: ResourceNode[], depth = 0): MenuProps['items'] {
+  function navigationItems(resources: FrontendResourceNode[], depth = 0): MenuProps['items'] {
     return resources.map((resource) => {
       const label =
         resource.granted && resource.pageKey && resource.path ? (
@@ -118,17 +118,13 @@ export function AppShell() {
   async function logout() {
     if (logoutPending.current) return;
     logoutPending.current = true;
-    const abort = new AbortController();
-    logoutController.current = abort;
     setLoggingOut(true);
     try {
-      await authenticationApi.logout(abort.signal);
-      if (active.current) clear();
+      await authenticationApi.logout();
     } catch (cause) {
       if (active.current) void message.error(<ErrorContent error={normalizeError(cause)} />);
     } finally {
       logoutPending.current = false;
-      logoutController.current = null;
       if (active.current) setLoggingOut(false);
     }
   }
@@ -180,6 +176,7 @@ export function AppShell() {
               menu={{
                 'aria-label': t('navigation:accountActions'),
                 items: [
+                  { key: 'sessions', label: t('sessions:title'), icon: <Monitor size={16} /> },
                   {
                     key: 'password',
                     label: t('navigation:changePassword'),
@@ -197,7 +194,8 @@ export function AppShell() {
                   { key: 'logout', label: t('navigation:signOut'), icon: <LogOut size={16} /> },
                 ],
                 onClick: ({ key }) => {
-                  if (key === 'password') setPasswordOpen(true);
+                  if (key === 'sessions') setSessionsOpen(true);
+                  else if (key === 'password') setPasswordOpen(true);
                   else if (key === 'logout') void logout();
                 },
               }}
@@ -218,6 +216,19 @@ export function AppShell() {
           </div>
         </header>
         <BusinessPage>
+          {syncPending && (
+            <Alert
+              className="session-warning"
+              showIcon
+              type="info"
+              title={t('sessions:syncPending')}
+              action={
+                <Button size="small" onClick={() => void refresh()}>
+                  {t('sessions:refresh')}
+                </Button>
+              }
+            />
+          )}
           {error && (
             <div className="session-warning">
               <ErrorNotice message={error} retry={() => void refresh()} />
@@ -226,6 +237,7 @@ export function AppShell() {
           <Outlet />
         </BusinessPage>
       </div>
+      {sessionsOpen && <SessionDevices onClose={() => setSessionsOpen(false)} />}
       <ChangePassword open={passwordOpen} onClose={() => setPasswordOpen(false)} />
     </div>
   );

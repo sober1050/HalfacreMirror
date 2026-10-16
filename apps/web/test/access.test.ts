@@ -1,7 +1,7 @@
 import { resourceTableRows } from '../src/pages/resources/model.ts';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import type { ResourceNode } from '@halfacre/contracts';
+import { frontendResourceNodeSchema, type ResourceNode } from '@halfacre/contracts';
 import {
   navigationResources,
   pageResources,
@@ -36,25 +36,33 @@ function node(id: string, fields: Partial<ResourceNode> = {}): ResourceNode {
   };
 }
 
-test('navigation keeps structural ancestors without granting their page; APIs never become links', () => {
-  const child = node('child', { parentId: 'parent', pageKey: 'classes', path: '/custom/classes' });
+test('navigation keeps structural ancestors without granting their page; buttons never become links', () => {
+  const child = node('2', {
+    code: 'child',
+    parentId: '1',
+    pageKey: 'classes',
+    path: '/custom/classes',
+  });
   const tree = [
-    node('parent', {
-      granted: false,
-      pageKey: 'workspace',
-      path: '/hidden',
-      children: [child, node('api', { type: 'api' }), node('button', { type: 'button' })],
-    }),
+    frontendResourceNodeSchema.parse(
+      node('1', {
+        code: 'parent',
+        granted: false,
+        pageKey: 'workspace',
+        path: '/hidden',
+        children: [child, node('3', { code: 'button', type: 'button' })],
+      }),
+    ),
   ];
   assert.deepEqual(
     pageResources(tree).map((item) => item.id),
-    ['child'],
+    ['2'],
   );
   assert.deepEqual(
     navigationResources(tree)[0]?.children.map((item) => item.id),
-    ['child'],
+    ['2'],
   );
-  assert.deepEqual(resourceAncestors(tree, 'child'), ['parent']);
+  assert.deepEqual(resourceAncestors(tree, '2'), ['1']);
   // Missing runtime APIs do not silently revoke an already granted page.
   assert.equal(pageResources(tree)[0]?.path, '/custom/classes');
 });

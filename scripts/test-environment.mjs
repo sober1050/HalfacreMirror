@@ -202,3 +202,47 @@ export function startService(command, args, env) {
     },
   };
 }
+
+/** A private disposable server: no shared Redis URL, persisted dump, or broad key deletion. */
+export async function withTestRedis(action, { signal } = {}) {
+  const container = `halfacre-test-redis-${randomUUID()}`;
+  let owned = false;
+  try {
+    await run(
+      'docker',
+      [
+        'create',
+        '--name',
+        container,
+        '--publish',
+        '127.0.0.1::6379',
+        '--tmpfs',
+        '/data',
+        'redis:8-alpine@sha256:ba6e394f6acc2a695ef1b6944f161b9ca813711739be68319fa0db3470673f1d',
+        'redis-server',
+        '--save',
+        '',
+        '--appendonly',
+        'no',
+      ],
+      { capture: true },
+    );
+    owned = true;
+    await run('docker', ['start', container], { capture: true, signal });
+    const mapping = await run('docker', ['port', container, '6379/tcp'], { capture: true, signal });
+    const port = mapping.match(/127\.0\.0\.1:(\d+)/)?.[1];
+    if (!port) throw new Error('临时 Redis 未绑定预期的回环端口。');
+    const redisUrl = `redis://127.0.0.1:${port}`;
+    await waitUntilReady(
+      async () =>
+        (await run('docker', ['exec', container, 'redis-cli', 'ping'], {
+          capture: true,
+          signal,
+        })) === 'PONG',
+      { signal },
+    );
+    return await action(redisUrl, `halfacre-test-${randomUUID()}`);
+  } finally {
+    if (owned) await run('docker', ['rm', '--force', '--volumes', container], { capture: true });
+  }
+}

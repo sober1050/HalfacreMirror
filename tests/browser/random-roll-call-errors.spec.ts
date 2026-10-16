@@ -1,3 +1,4 @@
+import { sessionSnapshot } from './rbac-fixtures';
 // Existing end-to-end business flows use the primary language.
 import { expect, test, type BrowserContext, type Page } from '@playwright/test';
 test.use({ locale: 'zh-CN' });
@@ -61,7 +62,7 @@ async function mockApi(context: BrowserContext) {
           json: { code: 'UNEXPECTED_WRITE', traceId: 'browser-test' },
         });
       } else if (path === '/api/auth/me') {
-        await route.fulfill({ json: session.current });
+        await route.fulfill({ json: sessionSnapshot(session.current) });
       } else if (path === '/api/random-roll-call/classes') {
         await route.fulfill({ json: [firstClass, secondClass] });
       } else if (path === `/api/random-roll-call/classes/${firstClass.id}/students`) {

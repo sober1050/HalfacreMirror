@@ -1,3 +1,4 @@
+import type { AuthenticatedActor } from '../public.js';
 import type { IdGenerator } from '../../../platform/identifiers/index.js';
 import {
   and,
@@ -6,7 +7,6 @@ import {
   desc,
   eq,
   getTableColumns,
-  gt,
   inArray,
   sql,
   type SQLWrapper,
@@ -23,19 +23,11 @@ import {
   type Resource,
   type ResourceNode,
   type Role,
-  type SessionUser,
   type RoleSummary,
   type PageResult,
 } from '@halfacre/contracts';
 import type { Connection } from '../../../platform/database/client.js';
-import {
-  accounts,
-  accountRoles,
-  roleResources,
-  resources,
-  roles,
-  sessions,
-} from '../models/schema.js';
+import { accounts, accountRoles, roleResources, resources, roles } from '../models/schema.js';
 import { ApiFailure, forbidden, notFound } from '../../../platform/http/errors.js';
 
 // Serialize security mutations so concurrent role changes cannot remove the final admin.
@@ -151,7 +143,7 @@ const accountSelection = {
 
 async function hydrateAccounts(
   connection: Connection,
-  rows: Omit<typeof accounts.$inferSelect, 'passwordHash'>[],
+  rows: Omit<typeof accounts.$inferSelect, 'passwordHash' | 'credentialRevision'>[],
 ): Promise<Account[]> {
   if (!rows.length) return [];
   const links = await connection
@@ -233,7 +225,7 @@ export async function findAccount(connection: Connection, id: string): Promise<A
 export async function userForAccount(
   connection: Connection,
   id: string,
-): Promise<SessionUser | null> {
+): Promise<AuthenticatedActor | null> {
   const [account] = await connection
     .select({ id: accounts.id, username: accounts.username, displayName: accounts.displayName })
     .from(accounts)
@@ -278,23 +270,9 @@ export async function userForAccount(
     actionKeys: isAdmin ? [...allActionKeys] : actionKeys,
   };
 }
-export async function authenticate(
-  connection: Connection,
-  tokenHash: string | undefined,
-  now: Date,
-): Promise<SessionUser> {
-  if (!tokenHash) throw new ApiFailure(401, 'UNAUTHENTICATED');
-  const [session] = await connection
-    .select()
-    .from(sessions)
-    .where(and(eq(sessions.tokenHash, tokenHash), gt(sessions.expiresAt, now)));
-  const user = session ? await userForAccount(connection, session.accountId) : null;
-  if (!user) throw new ApiFailure(401, 'UNAUTHENTICATED');
-  return user;
-}
 export async function assertAssignableRoles(
   connection: Connection,
-  actor: SessionUser,
+  actor: AuthenticatedActor,
   ids: string[],
 ): Promise<Role[]> {
   const uniqueIds = [...new Set(ids)];
@@ -303,7 +281,7 @@ export async function assertAssignableRoles(
   for (const role of selected) assertManageableRole(actor, role);
   return selected;
 }
-export function assertManageableRole(actor: SessionUser, role: Role): void {
+export function assertManageableRole(actor: AuthenticatedActor, role: Role): void {
   if (
     !actor.isAdmin &&
     ((role.builtIn && role.code === 'admin') ||
@@ -313,7 +291,7 @@ export function assertManageableRole(actor: SessionUser, role: Role): void {
 }
 export async function assertManageableAccount(
   connection: Connection,
-  actor: SessionUser,
+  actor: AuthenticatedActor,
   id: string,
 ): Promise<Account> {
   const target = await findAccount(connection, id);
@@ -373,19 +351,11 @@ export async function updateAccountRow(
 ) {
   await connection.update(accounts).set(input).where(eq(accounts.id, id));
 }
-export async function deleteAccountSessions(connection: Connection, id: string) {
-  await connection.delete(sessions).where(eq(sessions.accountId, id));
-}
-export async function deleteSession(connection: Connection, tokenHash: string) {
-  await connection.delete(sessions).where(eq(sessions.tokenHash, tokenHash));
-}
-export async function createSession(
-  connection: Connection,
-  input: typeof sessions.$inferInsert,
-  now: Date,
-) {
-  await connection.delete(sessions).where(sql`${sessions.expiresAt} <= ${now}`);
-  await connection.insert(sessions).values(input);
+export async function invalidateAccountCredentials(connection: Connection, id: string) {
+  await connection
+    .update(accounts)
+    .set({ credentialRevision: sql`${accounts.credentialRevision} + 1` })
+    .where(eq(accounts.id, id));
 }
 export async function createRoleRow(connection: Connection, input: typeof roles.$inferInsert) {
   await connection.insert(roles).values(input);
@@ -431,18 +401,18 @@ export async function listResources(connection: Connection): Promise<Resource[]>
 export function flattenResources(nodes: ResourceNode[]): ResourceNode[] {
   return nodes.flatMap((node) => [node, ...flattenResources(node.children)]);
 }
-export function grantedResourceIds(user: SessionUser): Set<string> {
+export function grantedResourceIds(user: AuthenticatedActor): Set<string> {
   return new Set(user.resourceIds);
 }
 
-export function effectiveOwnedResourceIds(user: SessionUser): Set<string> {
+export function effectiveOwnedResourceIds(user: AuthenticatedActor): Set<string> {
   return new Set(
     flattenResources(user.resources)
       .filter((resource) => resource.granted)
       .map((resource) => resource.id),
   );
 }
-export function manageableResourceIds(user: SessionUser): Set<string> {
+export function manageableResourceIds(user: AuthenticatedActor): Set<string> {
   return new Set([...user.resourceIds, ...effectiveOwnedResourceIds(user)]);
 }
 
@@ -515,7 +485,7 @@ export async function removeResource(connection: Connection, id: string) {
   await connection.delete(resources).where(eq(resources.id, id));
 }
 
-export function roleWithScope(role: Role, actor: SessionUser): Role {
+export function roleWithScope(role: Role, actor: AuthenticatedActor): Role {
   const scope =
     actor.isAdmin ||
     (!(role.builtIn && role.code === 'admin') &&
@@ -525,7 +495,7 @@ export function roleWithScope(role: Role, actor: SessionUser): Role {
 export async function accountsWithScope(
   connection: Connection,
   values: Account[],
-  actor: SessionUser,
+  actor: AuthenticatedActor,
 ): Promise<Account[]> {
   const knownRoles = await listRoles(connection);
   return values.map((account) => ({
@@ -541,7 +511,7 @@ export async function accountsWithScope(
 export async function accountWithScope(
   connection: Connection,
   account: Account,
-  actor: SessionUser,
+  actor: AuthenticatedActor,
 ): Promise<Account> {
   return (await accountsWithScope(connection, [account], actor))[0]!;
 }

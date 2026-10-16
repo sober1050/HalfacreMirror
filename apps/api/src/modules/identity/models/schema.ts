@@ -11,6 +11,7 @@ import {
   index,
   check,
   uniqueIndex,
+  jsonb,
 } from 'drizzle-orm/pg-core';
 
 export const accounts = pgTable(
@@ -20,6 +21,7 @@ export const accounts = pgTable(
     username: varchar('username', { length: 40 }).notNull().unique(),
     displayName: varchar('display_name', { length: 60 }).notNull(),
     passwordHash: text('password_hash').notNull(),
+    credentialRevision: integer('credential_revision').notNull().default(0),
     status: varchar('status', { length: 8 })
       .$type<'active' | 'disabled'>()
       .notNull()
@@ -28,6 +30,7 @@ export const accounts = pgTable(
   },
   (table) => [
     check('accounts_username_check', sql`${table.username} = lower(${table.username})`),
+    check('accounts_credential_revision_check', sql`${table.credentialRevision} >= 0`),
     check('accounts_status_check', sql`${table.status} IN ('active', 'disabled')`),
   ],
 );
@@ -93,17 +96,29 @@ export const roleResources = pgTable(
     index('role_resources_resource_idx').on(table.resourceId),
   ],
 );
-export const sessions = pgTable(
-  'sessions',
+export const identityProjectionState = pgTable(
+  'identity_projection_state',
   {
     id: entityId('id').primaryKey(),
-    tokenHash: varchar('token_hash', { length: 64 }).notNull().unique(),
-    accountId: entityId('account_id').notNull(),
-    expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+    scope: varchar('scope', { length: 20 }).notNull().unique().default('identity'),
+    revision: entityId('revision').notNull().default('0'),
+  },
+  (table) => [check('identity_projection_revision_check', sql`${table.revision} >= 0`)],
+);
+export const identityOutbox = pgTable(
+  'identity_outbox',
+  {
+    id: entityId('id').primaryKey(),
+    revision: entityId('revision').notNull().unique(),
+    payload: jsonb('payload').$type<import('../projection/payload.js').ProjectionDelta>().notNull(),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    publishedAt: timestamp('published_at', { withTimezone: true }),
+    attempts: integer('attempts').notNull().default(0),
+    errorCode: varchar('error_code', { length: 60 }),
   },
   (table) => [
-    index('sessions_account_idx').on(table.accountId),
-    index('sessions_expiration_idx').on(table.expiresAt),
+    index('identity_outbox_pending_idx').on(table.publishedAt, table.revision),
+    check('identity_outbox_revision_check', sql`${table.revision} > 0`),
+    check('identity_outbox_attempts_check', sql`${table.attempts} >= 0`),
   ],
 );

@@ -18,7 +18,7 @@ pnpm install --frozen-lockfile
 cp .env.example .env.modernized
 ```
 
-在新文件中核对 `DATABASE_URL` 指向 `127.0.0.1:55437/halfacre_modernized`，`POSTGRES_PORT=55437`，设置12–128位的 `ADMIN_PASSWORD`。不要复制原开发库URL。密码含URL保留字符时须在连接串中编码；不得把实际秘密写入提交或日志。
+在新文件中核对 `DATABASE_URL` 指向 `127.0.0.1:55437/halfacre_modernized`，`POSTGRES_PORT=55437`，设置12–128位的 `ADMIN_PASSWORD`，将 `openssl rand -base64 32` 生成的值填入 `AUTH_ROTATION_RECEIPT_KEY`，核对 `REDIS_URL=redis://127.0.0.1:56379`。不要复制原开发库URL。密码含URL保留字符时须在连接串中编码；不得把实际秘密写入提交或日志。
 
 显式加载新环境后运行以下命令。已导出的配置优先于原 `.env`；不要开启shell命令回显。
 
@@ -26,7 +26,7 @@ cp .env.example .env.modernized
 set -a
 . ./.env.modernized
 set +a
-docker compose --env-file .env.modernized up -d --wait postgres
+docker compose --env-file .env.modernized up -d --wait postgres redis
 pnpm db:migrate
 pnpm db:seed
 pnpm dev
@@ -54,10 +54,10 @@ pnpm dev
 `Ctrl+C`停止同批前后端进程。停止数据库并保留数据：
 
 ```bash
-docker compose --env-file .env.modernized stop postgres
+docker compose --env-file .env.modernized stop postgres redis
 ```
 
-再次开发时先启动同一数据库，再运行 `pnpm dev`；普通停止不删除数据卷。原开发数据库不属于当前开发环境，不能顺手清理。
+Redis 不挂载持久卷且禁用 RDB/AOF；Redis 停止再启动后，需要重新启动 API 才会重建权限投影，所有旧终端重新登录。仅重启 API 而 Redis 仍有效时保留登录。再次开发时先启动同一数据库及 Redis，再运行 `pnpm dev`；普通停止不删除数据卷。原开发数据库不属于当前开发环境，不能顺手清理。
 
 快速验证使用 `pnpm check`；真实数据库、浏览器及生产恢复分别使用 `pnpm test:integration`、`pnpm test:browser:isolated`、`pnpm test:release`。隔离入口自行创建测试库，不使用当前开发连接。完整要求见[测试指南](../standards/testing.md)。
 

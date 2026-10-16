@@ -1,46 +1,57 @@
 import type { IdentityCapability as Contract, PermissionRequirement } from '../public.js';
 import type { Runtime } from '../../../platform/database/runtime.js';
 import type { OperationContext } from '../../../platform/database/context.js';
-import type { SessionUser, ResourceNode } from '@halfacre/contracts';
-import { authenticate, lockSecurity } from '../repositories/repository.js';
+import type { AuthenticatedActor } from '../public.js';
+import type { IdentitySync } from '../../../platform/http/actor.js';
+import { IdentityProjection } from '../projection/index.js';
+import { SessionStore, type CookieTokens } from '../sessions/store.js';
+import { lockSecurity, userForAccount } from '../repositories/repository.js';
 import { forbidden } from '../../../platform/http/errors.js';
-export function authorize(user: SessionUser, requirement: PermissionRequirement) {
-  if (!requirement || user.isAdmin) return;
-  const permits = (nodes: ResourceNode[]): boolean =>
-    nodes.some(
-      (node) =>
-        (node.granted &&
-          node.type === 'api' &&
-          node.method === requirement.method &&
-          node.url === requirement.url) ||
-        permits(node.children),
-    );
-  if (!permits(user.resources)) forbidden();
-}
 export class IdentityCapability implements Contract {
-  constructor(private readonly runtime: Runtime) {}
+  constructor(
+    private readonly runtime: Runtime,
+    readonly sessions: SessionStore,
+    private readonly projection: IdentityProjection,
+  ) {}
   async read(tokenHash?: string, requirement: PermissionRequirement = null) {
-    return this.runtime.transactions.readSnapshot(async (context) => {
-      const user = await authenticate(
-        this.runtime.transactions.connection(context),
-        tokenHash,
-        this.runtime.clock.now(),
-      );
-      authorize(user, requirement);
-      return user;
-    });
+    return (await this.sessions.read(tokenHash, requirement)).actor;
   }
-  mutate<T>(
+  refresh(tokenHash: string | undefined, rotationId: string, expected: string) {
+    return this.sessions.refresh(tokenHash, rotationId, expected);
+  }
+  logout(tokens: CookieTokens, expected: string) {
+    return this.sessions.logout(tokens, expected);
+  }
+  async mutate<T>(
     tokenHash: string | undefined,
     requirement: PermissionRequirement,
-    action: (context: OperationContext, user: SessionUser) => Promise<T>,
+    action: (context: OperationContext, user: AuthenticatedActor) => Promise<T>,
+    onSync?: (sync: IdentitySync) => void,
   ): Promise<T> {
-    return this.runtime.transactions.run(async (context) => {
+    let revision: string | undefined;
+    const result = await this.runtime.transactions.run(async (context) => {
       const connection = this.runtime.transactions.connection(context);
       await lockSecurity(connection);
-      const user = await authenticate(connection, tokenHash, this.runtime.clock.now());
-      authorize(user, requirement);
-      return action(context, user);
+      const identity = await this.sessions.read(tokenHash, requirement);
+      let actor = identity.actor;
+      if (requirement && /^\/api\/(accounts|roles|resources)(?:\/|$)/.test(requirement.url)) {
+        const current = await userForAccount(connection, actor.id);
+        if (!current) forbidden();
+        actor = { ...current, sessionId: identity.session.id };
+      }
+      const value = await action(context, actor);
+      revision = this.projection.enqueuedRevision(context);
+      return value;
     });
+    if (revision) {
+      let applied = false;
+      try {
+        applied = BigInt(await this.projection.publishPending()) >= BigInt(revision);
+      } catch {
+        /* Durable retry publishes later; the database operation has committed. */
+      }
+      onSync?.({ revision, applied });
+    }
+    return result;
   }
 }

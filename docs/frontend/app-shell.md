@@ -25,7 +25,7 @@
 
 入口 [main.tsx](../../apps/web/src/main.tsx)按 `StrictMode → ConfigProvider → Ant App → BrowserRouter → SessionProvider → Application` 组合。`ConfigProvider` 选取当前语言 locale 和统一 theme，`Ant App` 提供消息上下文；业务组件用 `App.useApp()` 取得 message。真实入口是完整参考，不另行复制一套启动代码。
 
-新增独立页面在 pageRegistry 登记组件，通过会话资源生成 `AppShell` 子路由并包 `ProtectedRoute`，以当前账户 ID 为 key；具体步骤见[页面、菜单与权限](../guides/page-and-permissions.md)。[随机点名页面](../../apps/web/src/pages/random-roll-call/RandomRollCallPage.tsx)也按账户隔离，其本地持久记录另按账户和班级分区，见[业务模块](../modules/random-roll-call.md)。
+新增独立页面在 pageRegistry 登记组件，通过会话资源生成 `AppShell` 子路由并包 `ProtectedRoute`，以当前终端 session.id 为壳 key；具体步骤见[页面、菜单与权限](../guides/page-and-permissions.md)。[随机点名页面](../../apps/web/src/pages/random-roll-call/RandomRollCallPage.tsx)也按账户隔离，其本地持久记录另按账户和班级分区，见[业务模块](../modules/random-roll-call.md)。
 
 设计数值来自 [tokens.ts](../../apps/web/src/styles/tokens.ts)；[base.css](../../apps/web/src/styles/base.css)维护公共表面与降级，[antd-overrides.css](../../apps/web/src/styles/antd-overrides.css)集中适配 Ant 控件，[layout.css](../../apps/web/src/layouts/AppLayout/layout.css)维护壳与留白。页面调用 `.surface` 提供外层面板；DataTable 本身不提供外部卡片。
 
@@ -58,8 +58,9 @@
 - 菜单同时有页面和子菜单时，标题链接打开页面，右侧箭头展开/收起；无页面目录只展开/收起。选中底色只标记当前页面；子页所在父目录保持普通目录样式，进入路由时自动展开其祖先。长名称换行并保留箭头空间，不挤压展开入口。链接的 Enter 只执行导航，目录的 Enter 由 Ant 切换收展。
 - 当前标题按资源 path 与 location.pathname 查找；query 不影响 pathname，新增嵌套路径需核对匹配规则。
 - 壳不提供业务草稿导航拦截或写入锁。ProtectedRoute 只控制展示，API 独立验证最新权限和归属。
-- 退出先请求认证 API，只有发起操作的壳仍挂载时才 clear 或显示失败；同步 ref 锁防止重复退出。AppShell 按账户 ID 挂载，切换身份或卸载时取消当前退出请求，并忽略旧成功、失败和 loading 回包。取消不代表服务端退出事务未提交。
-- 改密由 ChangePassword 持有表单、锁和错误；成功清会话，失败保留可修改状态。语言切换只重译显示，不改变页面 key。
+- 退出通过认证协调器持有同源 Web Lock，先核对当前终端，再完成服务端退出和本地清理；不能通过页面取消提前释放认证锁。AppShell 按终端 session.id 挂载，同账户重新登录也隔离旧页面状态。
+- 改密由 ChangePassword 持有表单和同步锁，认证协调器同锁内保存密码并退出；若密码已保存但退出失败，只提供退出重试，不重复改密。
+- 账户菜单提供[登录设备](session-devices.md)，只在打开后查询；目标终端和全部下线均需确认。语言切换只重新翻译，不改变页面身份。
 
 ## 真实消费者
 

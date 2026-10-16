@@ -8,13 +8,13 @@
 
 ## 公开接口
 
-| 符号                   | 参数                               | 返回值及前提                                                         |
-| ---------------------- | ---------------------------------- | -------------------------------------------------------------------- |
-| `Transactions(db)`     | 应用拥有的 Drizzle 实例            | 事务管理器，构造不建立事务                                           |
-| `run(action)`          | `(OperationContext) => Promise<T>` | 正常提交、异常回滚；最终销毁令牌                                     |
-| `readSnapshot(action)` | `(OperationContext) => Promise<T>` | REPEATABLE READ READ ONLY 事务；账户、角色关联及资源定义使用同一快照 |
-| `connection(context?)` | 内部仓储适配，省略为普通读连接     | 传入过期/伪造上下文抛错，不能自动回退全局连接                        |
-| `OperationContext`     | 纯类型品牌                         | 不包含方法、ORM、连接和业务数据                                      |
+| 符号                   | 参数                               | 返回值及前提                                                                     |
+| ---------------------- | ---------------------------------- | -------------------------------------------------------------------------------- |
+| `Transactions(db)`     | 应用拥有的 Drizzle 实例            | 事务管理器，构造不建立事务                                                       |
+| `run(action)`          | `(OperationContext) => Promise<T>` | 正常提交、异常回滚；最终销毁令牌                                                 |
+| `readSnapshot(action)` | `(OperationContext) => Promise<T>` | REPEATABLE READ READ ONLY 事务；身份管理读取的操作者、目标及资源定义使用同一快照 |
+| `connection(context?)` | 内部仓储适配，省略为普通读连接     | 传入过期/伪造上下文抛错，不能自动回退全局连接                                    |
+| `OperationContext`     | 纯类型品牌                         | 不包含方法、ORM、连接和业务数据                                                  |
 
 ## 使用示例
 
@@ -24,7 +24,9 @@
 
 ## 状态与副作用
 
-读请求的 `IdentityCapability.read` 在 `readSnapshot` 中读取会话、账户、角色关联和资源定义，防止并发撤权与资源改绑混合出不存在的权限组合；这个一致快照不意味着后续写入可以沿用旧身份。写请求的 `IdentityCapability.mutate` 在默认 READ COMMITTED 的 `run` 中先取得安全锁再认证授权，之后执行用例；它不允许拿事务外的旧认证快照替代锁内检查。公开能力不能自行开事务、提交或用普通池连接逃离上下文。
+普通 `IdentityCapability.read` 使用 Redis 原子鉴权，不建立数据库事务。身份管理读取中的管理范围使用 readSnapshot，从一个一致 PostgreSQL 快照取得操作者与目标。业务写入的 mutate 在 READ COMMITTED 事务中先取得安全锁，再读取 Redis 当前权限；身份管理用例进一步从当前数据库事务构建管理范围，不沿用旧身份快照。公开能力不能自行提交或逃离上下文。
+
+身份管理变更将投影版本、outbox 和审计一起提交，再由独立发布锁串行更新 Redis。普通写事务不能持有安全锁等待发布锁；只有首次初始化按发布锁→安全锁协调。同步失败不回滚已提交业务，不阻断普通请求。撤权等待测试以 Redis 事件应用时间为边界，详见[授权](authorization.md)和[投影](redis-projection.md)。
 
 没有数据库外键时，[班级服务](../../apps/api/src/modules/classes/services/service.ts)通过本模块定义的删除影响 port 通知出勤能力。bootstrap 连接 port 与实例，班级不导入出勤模型或实现，出勤原有名册依赖不形成反向源码依赖环。历史引用清理和实体删除共同回滚。端口签名、调用前提和实例连线见[模块公共能力](module-capabilities.md)及[跨模块指南](../guides/cross-module-change.md)。
 

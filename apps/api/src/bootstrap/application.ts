@@ -20,6 +20,7 @@ import { createClassesModule } from '../modules/classes/module.js';
 import { createAttendanceModule } from '../modules/attendance/module.js';
 import { createRandomRollCallModule } from '../modules/random-roll-call/module.js';
 import type { AttendanceCapability } from '../modules/attendance/public.js';
+import { createRedis, closeRedis, type RedisConnection } from '../platform/redis/index.js';
 
 export async function buildApp(config: AppConfig, options: { logger?: boolean } = {}) {
   let reportPoolError = (diagnostics: ReturnType<typeof safeDiagnostics>) => {
@@ -30,10 +31,16 @@ export async function buildApp(config: AppConfig, options: { logger?: boolean } 
     reportPoolError(diagnostics),
   );
   let ids: DatabaseIdGenerator | undefined;
+  let redis: RedisConnection | undefined;
+  let closeIdentity: (() => Promise<void>) | undefined;
   try {
     await assertCurrentDatabase(pool);
     ids = await DatabaseIdGenerator.open(config.databaseUrl, config.nodeId ?? 10);
     const generator = ids;
+    redis = await createRedis(config.redisUrl, (diagnostics) => {
+      if (options.logger) console.error(JSON.stringify({ event: 'redis_error', ...diagnostics }));
+    });
+    const cache = redis;
     const runtime = {
       config,
       clock: systemClock,
@@ -68,6 +75,8 @@ export async function buildApp(config: AppConfig, options: { logger?: boolean } 
       failures = 0,
       duration = 0;
     app.addHook('onClose', async () => {
+      await closeIdentity?.();
+      await closeRedis(cache);
       await generator.close();
       await pool.end();
     });
@@ -122,7 +131,11 @@ export async function buildApp(config: AppConfig, options: { logger?: boolean } 
       reply.status(404).send({ code: 'NOT_FOUND', traceId: request.id }),
     );
     const audit = createAuditModule(runtime);
-    const identity = createIdentityModule(runtime, audit.capability);
+    const identity = createIdentityModule(runtime, audit.capability, cache, (diagnostics) =>
+      app.log.error(diagnostics, 'identity_projection_failed'),
+    );
+    closeIdentity = () => identity.projection.close();
+    await identity.projection.initialize();
     registerAuthorization(app, identity.capability);
     let attendanceCapability: AttendanceCapability;
     const classes = createClassesModule(runtime, {
@@ -138,6 +151,14 @@ export async function buildApp(config: AppConfig, options: { logger?: boolean } 
         try {
           await pool.query('SELECT 1');
           await generator.check();
+          await cache.ping();
+          if (!(await identity.projection.getStatus()).initialized)
+            throw new Error('IDENTITY_PROJECTION_UNINITIALIZED');
+          for (const key of Object.values(identity.projection.keys).filter(
+            (key) => key !== identity.projection.keys.meta,
+          ))
+            if ((await cache.hGet(key, '_initialized')) !== '1')
+              throw new Error('IDENTITY_PROJECTION_INVALID');
         } catch {
           throw new ApiFailure(503, 'SERVICE_UNAVAILABLE');
         }
@@ -145,13 +166,14 @@ export async function buildApp(config: AppConfig, options: { logger?: boolean } 
       };
       registerRoute(app, 'get__api_health_ready', ready);
       registerRoute(app, 'get__api_health', ready);
-      app.get('/api/metrics', async (_request, reply) =>
-        reply
+      app.get('/api/metrics', async (_request, reply) => {
+        const backlog = await identity.projection.getBacklog();
+        return reply
           .type('text/plain; version=0.0.4')
           .send(
-            `# TYPE halfacre_http_requests_total counter\nhalfacre_http_requests_total ${requests}\n# TYPE halfacre_http_failures_total counter\nhalfacre_http_failures_total ${failures}\n# TYPE halfacre_http_duration_seconds_total counter\nhalfacre_http_duration_seconds_total ${duration}\n# TYPE halfacre_id_ready gauge\nhalfacre_id_ready ${generator.ready ? 1 : 0}\n`,
-          ),
-      );
+            `# TYPE halfacre_http_requests_total counter\nhalfacre_http_requests_total ${requests}\n# TYPE halfacre_http_failures_total counter\nhalfacre_http_failures_total ${failures}\n# TYPE halfacre_http_duration_seconds_total counter\nhalfacre_http_duration_seconds_total ${duration}\n# TYPE halfacre_id_ready gauge\nhalfacre_id_ready ${generator.ready ? 1 : 0}\n# TYPE halfacre_identity_outbox_pending gauge\nhalfacre_identity_outbox_pending ${backlog.pending}\n# TYPE halfacre_identity_outbox_oldest_age_ms gauge\nhalfacre_identity_outbox_oldest_age_ms ${backlog.oldestAgeMs}\n# TYPE halfacre_identity_outbox_retry_attempts gauge\nhalfacre_identity_outbox_retry_attempts ${backlog.retryAttempts}\n`,
+          );
+      });
       identity.register(app);
       classes.register(app, identity.capability);
       attendance.register(app, identity.capability);
@@ -159,8 +181,11 @@ export async function buildApp(config: AppConfig, options: { logger?: boolean } 
       audit.register(app, identity.capability);
     });
     await app.ready();
+    identity.projection.start();
     return app;
   } catch (error) {
+    await closeIdentity?.();
+    if (redis) await closeRedis(redis);
     await ids?.close();
     await pool.end();
     throw error;

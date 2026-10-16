@@ -120,7 +120,7 @@
     "cancel": "Cancel",
     "saveChanges": "Save changes",
     "resetPasswordFor": "Reset password for {{v0}}",
-    "resettingEndsAllSessionsForThisAccountImmediately": "Resetting ends all sessions for this account immediately.",
+    "resettingEndsAllSessionsForThisAccountImmediately": "Resetting the password will sign out this account’s devices.",
     "newPassword": "New password",
     "atLeast12Characters": "12–128 characters",
     "confirmPasswordReset": "Confirm password reset",
@@ -128,7 +128,9 @@
     "enable": "Enable",
     "theAccountFor": "{{v0}} the account for {{v1}}?",
     "theAccountWillBeSignedOutAndCannotSign": "The account will be signed out and disabled. Data will be retained.",
-    "confirm": "Confirm {{v0}}"
+    "confirm": "Confirm {{v0}}",
+    "sessions": "Signed-in devices",
+    "revokeSessions": "Sign out"
   },
   "attendance": {
     "attendanceRecords": "Attendance records",
@@ -450,7 +452,7 @@
     "WRONG_PASSWORD": "The current password is incorrect.",
     "PASSWORD_MISMATCH": "The new passwords do not match.",
     "ALREADY_EXISTS": "This record already exists. Use a different identifier.",
-    "RATE_LIMITED": "Too many requests. Please wait and retry.",
+    "RATE_LIMITED": "Too many requests. Please retry later",
     "INVALID_INPUT": "Check the input and try again.",
     "VALIDATION_FAILED": "Check the input and try again.",
     "INVALID_REQUEST": "The request is invalid or too large.",
@@ -550,7 +552,17 @@
       "groupFields": "A group cannot bind a page or API",
       "apiName": "Enter an API function name",
       "apiIcon": "API resources cannot have icons"
-    }
+    },
+    "ACCESS_TOKEN_EXPIRED": "Sign-in token expired",
+    "ACCESS_TOKEN_MISSING": "Please sign in again",
+    "ACCESS_TOKEN_INVALID": "Invalid sign-in token",
+    "SESSION_REVOKED": "This device was signed out",
+    "REFRESH_TOKEN_EXPIRED": "Session expired. Please sign in again",
+    "REFRESH_TOKEN_INVALID": "Please sign in again",
+    "ACCOUNT_DISABLED": "Account disabled",
+    "REFRESH_STALE": "Sign-in credentials changed. Please retry",
+    "SESSION_CHANGED": "Signed-in account changed. Please retry",
+    "SERVICE_UNAVAILABLE": "Service unavailable. Please retry later"
   },
   "audit": {
     "title": "Audit log",
@@ -587,7 +599,8 @@
         "created": "Resource created",
         "updated": "Resource updated",
         "deleted": "Resource deleted"
-      }
+      },
+      "account.sessions_revocation_requested": "Requested account session revocation"
     },
     "targets": {
       "account": "Account",
@@ -614,11 +627,18 @@
       "actionKey": "Action",
       "method": "Method",
       "url": "API path",
-      "iconKey": "Icon"
+      "iconKey": "Icon",
+      "operationId": "Operation ID",
+      "scope": "Revocation scope",
+      "sessionId": "Session ID"
     },
     "status": {
       "active": "Active",
       "disabled": "Disabled"
+    },
+    "sessionScope": {
+      "terminal": "Selected session",
+      "all": "All sessions"
     }
   },
   "table": {
@@ -731,7 +751,10 @@
       "attendanceComplete": "Complete attendance",
       "randomClasses": "List random draw classes",
       "randomRoster": "Read random draw roster",
-      "auditEvents": "Search audit events"
+      "auditEvents": "Search audit events",
+      "accountSessions": "List account sessions",
+      "accountSessionRevoke": "Revoke account session",
+      "accountSessionsRevoke": "Revoke all account sessions"
     },
     "icons": {
       "folder": "Folder",
@@ -777,5 +800,25 @@
   "randomRollCall": {
     "draw": "Draw",
     "restart": "Restart"
+  },
+  "sessions": {
+    "title": "Signed-in devices",
+    "accountDevices": "{{name}} · Signed-in devices",
+    "revokeAll": "Sign out all",
+    "revoke": "Sign out",
+    "current": "Current device",
+    "device": "Device",
+    "activity": "Activity",
+    "created": "Signed in",
+    "lastSeen": "Last active",
+    "expires": "Expires",
+    "empty": "No signed-in devices",
+    "unknownDevice": "Unknown device",
+    "processing": "Processing",
+    "confirmAll": "All signed-in devices for this account will be signed out.",
+    "confirmOne": "This device will be signed out and must sign in again.",
+    "passwordSavedLogoutFailed": "Password updated. Sign-out is incomplete.",
+    "refresh": "Refresh",
+    "syncPending": "Changes are syncing"
   }
 }

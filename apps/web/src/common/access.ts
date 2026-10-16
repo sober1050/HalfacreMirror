@@ -1,15 +1,17 @@
-import type { ResourceNode } from '@halfacre/contracts';
+import type { FrontendResourceNode, ResourceNode } from '@halfacre/contracts';
 
 import { flattenResources, resourceSelectionDependencies } from '@halfacre/contracts';
 export { flattenResources } from '@halfacre/contracts';
 
-export function pageResources(resources: readonly ResourceNode[]): ResourceNode[] {
+export function pageResources(resources: readonly FrontendResourceNode[]): FrontendResourceNode[] {
   return flattenResources(resources).filter(
     (resource) => resource.type === 'menu' && resource.granted && resource.pageKey && resource.path,
   );
 }
 
-export function navigationResources(resources: readonly ResourceNode[]): ResourceNode[] {
+export function navigationResources(
+  resources: readonly FrontendResourceNode[],
+): FrontendResourceNode[] {
   return resources.flatMap((resource) => {
     if (resource.type !== 'group' && resource.type !== 'menu') return [];
     const children = navigationResources(resource.children);
@@ -48,7 +50,10 @@ export function filterResourceTree(
   return filter(resources);
 }
 
-export function resourceAncestors(resources: readonly ResourceNode[], id: string): string[] {
+export function resourceAncestors(
+  resources: readonly FrontendResourceNode[],
+  id: string,
+): string[] {
   for (const resource of resources) {
     if (resource.id === id) return [];
     if (flattenResources(resource.children).some((child) => child.id === id)) {

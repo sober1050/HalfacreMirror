@@ -27,7 +27,7 @@
 
 ### 新基线
 
-[0001_platform.sql](../../apps/api/migrations/0001_platform.sql)创建发号状态和迁移登记；[0002_business.sql](../../apps/api/migrations/0002_business.sql)创建身份、班级、出勤表；[0003_audit.sql](../../apps/api/migrations/0003_audit.sql)创建审计；[0004_resource_presentation.sql](../../apps/api/migrations/0004_resource_presentation.sql)为已有 RBAC 资源补充 icon_key，并仅把自动生成的接口地址名称替换为功能翻译 key，保留自定义名称、角色关联和业务历史。所有表以雪花 BIGINT 为主键，保留关系组合唯一性、token_hash 唯一性和请求幂等唯一性。`request_id` 仍为客户端 UUID，学生 `sort_order` 仍为排序 identity。
+[0001_platform.sql](../../apps/api/migrations/0001_platform.sql)创建发号状态和迁移登记；[0002_business.sql](../../apps/api/migrations/0002_business.sql)创建身份、班级、出勤表；[0003_audit.sql](../../apps/api/migrations/0003_audit.sql)创建审计；[0004_resource_presentation.sql](../../apps/api/migrations/0004_resource_presentation.sql)为已有 RBAC 资源补充 icon_key，并仅把自动生成的接口地址名称替换为功能翻译 key，保留自定义名称、角色关联和业务历史。[0005_redis_sessions.sql](../../apps/api/migrations/0005_redis_sessions.sql)增加账户 credential_revision、身份投影版本与事务 outbox，删除旧 PostgreSQL sessions 表；旧单 token 登录在切换时失效，不转换为双 token。所有表以雪花 BIGINT 为主键，保留关系组合唯一性、outbox revision 唯一性和请求幂等唯一性。`request_id` 仍为客户端 UUID，学生 `sort_order` 仍为排序 identity。
 
 所有模块内及跨模块均禁止 FOREIGN KEY、REFERENCES、数据库级联、SET NULL 与模拟级联触发器。只保留主键、唯一约束、普通索引和业务 CHECK。模型分别由[身份](../../apps/api/src/modules/identity/models/schema.ts)、[班级](../../apps/api/src/modules/classes/models/schema.ts)、[出勤](../../apps/api/src/modules/attendance/models/schema.ts)、[审计](../../apps/api/src/modules/audit/models/schema.ts)拥有。
 
@@ -43,11 +43,11 @@
 
 班级删除在同一安全锁事务内通知出勤能力，将历史 classId、studentId 置空，再删除本班学生和班级；学生删除先置空历史 studentId。历史姓名、学号、班名、时间和结果保留。start request 的原 classId 始终保留，保证删除班级后重试仍定位原记录。角色被账户引用时拒绝删除；删除角色时先清理该角色的 role_resources。删除资源定义则不同：仅有子节点时拒绝，允许删除被角色引用的叶子，只删除 resources 行并保留 role_resources 原始关联，直到显式保存角色授权清理。
 
-所有写入先检查身份与父资源存在性、归属；全局安全锁串行父删除与子创建，避免没有数据库外键时的检查/写入竞态。当前无账户删除或出勤记录删除 API，不增加隐含清理路径。直接 SQL 绕过应用不保证这些关系，运维不得随意删业务记录。
+所有业务写入先检查可信身份与父资源存在性、归属；数据库安全锁串行父删除与子创建，避免没有数据库外键时的检查/写入竞态。账户、角色和资源管理在同一数据库快照中重建管理范围，并将权限变更同事务写入 outbox；普通接口按已应用的 Redis 投影鉴权，提交到发布之间允许旧权限短暂生效。当前无账户删除或出勤记录删除 API，不增加隐含清理路径。直接 SQL 绕过应用不保证这些关系，运维不得随意删业务记录。
 
 ### Seed
 
-[seed 装配](../../apps/api/src/bootstrap/seed.ts)在基线验证后调用[身份初始化](../../apps/api/src/modules/identity/repositories/seed.ts)。新库创建资源目录、内建角色及初始资源关联；重复初始化不改写现有资源目录或补回已撤销的授权。已有同名账户保留密码、状态及角色，首次创建要求显式有效管理员密码，无默认密码。
+[seed 装配](../../apps/api/src/bootstrap/seed.ts)在基线验证后调用[身份初始化](../../apps/api/src/modules/identity/repositories/seed.ts)。新库创建资源目录、内建角色及初始资源关联；重复初始化不改写现有资源目录或补回已撤销的授权。已有同名账户保留密码、状态及角色，首次创建要求显式有效管理员密码，无默认密码。真正新增的账户、角色和资源在同一事务中写入投影 outbox；重复初始化未改变业务时不推进版本。seed 和迁移只读取数据库连接配置，不要求 Redis 在线或提供回执密钥；API 启动再执行[投影初始化和增量发布](redis-projection.md)。
 
 ## 真实消费者
 
@@ -55,7 +55,7 @@
 
 ## 验证方式
 
-验证入口：[平台测试](../../apps/api/test/platform.test.ts)、[PostgreSQL 集成测试](../../apps/api/test/integration.test.ts)。
+验证入口：[平台测试](../../apps/api/test/platform.test.ts)、[PostgreSQL 集成测试](../../apps/api/test/integration.test.ts)、[Redis 投影集成测试](../../apps/api/test/identity-projection.test.ts)。
 
 `pnpm test:integration` 新建唯一 `_test` 库，验证空库安装、重复迁移、全部主键 BIGINT、零外键、错误基线拒绝、引导故障回滚、事务清理和历史快照。测试清理显式列出所有业务表，不使用 CASCADE；测试套件串行执行。恢复制品演练由独立发布测试负责。
 

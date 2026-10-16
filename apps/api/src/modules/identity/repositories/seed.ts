@@ -4,6 +4,7 @@ import type { Runtime } from '../../../platform/database/runtime.js';
 import { accounts, accountRoles, roles, resources, roleResources } from '../models/schema.js';
 import { hashPassword } from '../../../platform/security/password.js';
 import { lockSecurity, listResources } from './repository.js';
+import { enqueueProjection } from '../projection/outbox.js';
 
 export async function seedIdentity(
   runtime: Runtime,
@@ -14,6 +15,7 @@ export async function seedIdentity(
   return runtime.transactions.run(async (context) => {
     const tx = runtime.transactions.connection(context);
     await lockSecurity(tx);
+    const createdResourceIds: string[] = [];
     const createdRoles = await tx
       .insert(roles)
       .values([
@@ -33,7 +35,7 @@ export async function seedIdentity(
         },
       ])
       .onConflictDoNothing({ target: roles.code })
-      .returning({ code: roles.code });
+      .returning({ id: roles.id, code: roles.code });
     const [admin] = await tx.select().from(roles).where(eq(roles.code, 'admin'));
     const [teacher] = await tx.select().from(roles).where(eq(roles.code, 'teacher'));
     if (!admin?.builtIn || !teacher?.builtIn) throw new Error('内建角色状态不正确，请检查数据库。');
@@ -42,6 +44,7 @@ export async function seedIdentity(
       const ids = new Map<string, string>();
       for (const resource of DEFAULT_RESOURCE_TEMPLATES)
         ids.set(resource.code, await runtime.ids.next());
+      createdResourceIds.push(...ids.values());
       await tx.insert(resources).values(
         DEFAULT_RESOURCE_TEMPLATES.map(({ parentCode, ...resource }) => ({
           ...resource,
@@ -77,6 +80,11 @@ export async function seedIdentity(
       .where(eq(accounts.username, normalizedUsername));
     if (existing) {
       // Reruns preserve passwords, account status and previously configured memberships.
+      if (createdRoles.length || createdResourceIds.length)
+        await enqueueProjection(runtime, context, {
+          roleIds: createdRoles.map((role) => role.id),
+          resourceIds: createdResourceIds,
+        });
       return 'existing';
     }
     if (!password)
@@ -95,6 +103,11 @@ export async function seedIdentity(
     await tx
       .insert(accountRoles)
       .values({ id: await runtime.ids.next(), accountId: created!.id, roleId: admin.id });
+    await enqueueProjection(runtime, context, {
+      accountIds: [created!.id],
+      roleIds: createdRoles.map((role) => role.id),
+      resourceIds: createdResourceIds,
+    });
     return 'created';
   });
 }

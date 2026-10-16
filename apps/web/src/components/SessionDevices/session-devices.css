@@ -1,0 +1,40 @@
+.session-devices-drawer .ant-drawer-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-lg);
+}
+.session-device-name {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-sm);
+  overflow-wrap: anywhere;
+}
+.session-device-dates {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: var(--space-xs) var(--space-md);
+  margin: 0;
+  font-size: 12px;
+}
+.session-device-dates dt {
+  color: var(--muted);
+}
+.session-device-dates dd {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+@media (max-width: 720px) {
+  .session-device-dates {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .session-device-dates dd {
+    margin-bottom: var(--space-xs);
+  }
+  .session-devices-drawer .ant-drawer-header-title {
+    min-width: 0;
+  }
+  .session-devices-drawer .ant-drawer-title {
+    overflow-wrap: anywhere;
+  }
+}

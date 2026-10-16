@@ -6,8 +6,9 @@ import {
   paginationQueryShape,
   sortQuerySchema,
   utcInstantSchema,
+  successSchema,
 } from './common.js';
-import { actionKeys, resourceNodeSchema } from './access.js';
+import { actionKeys, resourceSchema } from './access.js';
 
 export const passwordSchema = z.string().min(12).max(128);
 export const usernameSchema = z
@@ -89,16 +90,57 @@ export const accountSchema = z.object({
 });
 export const accountsPageSchema = pageResultSchema(accountSchema);
 export const rolesPageSchema = pageResultSchema(roleSchema);
+const frontendResourceSchema = resourceSchema.omit({ method: true, url: true }).extend({
+  type: z.enum(['group', 'menu', 'button']),
+  granted: z.boolean(),
+});
+export type FrontendResourceNode = z.infer<typeof frontendResourceSchema> & {
+  children: FrontendResourceNode[];
+};
+export const frontendResourceNodeSchema: z.ZodType<FrontendResourceNode> = z.lazy(() =>
+  frontendResourceSchema.extend({ children: z.array(frontendResourceNodeSchema) }),
+);
 export const sessionUserSchema = z.object({
   id: entityIdSchema,
   username: z.string(),
   displayName: z.string(),
   roles: z.array(roleSummarySchema),
-  resourceIds: z.array(entityIdSchema),
-  resources: z.array(resourceNodeSchema),
+  resources: z.array(frontendResourceNodeSchema),
   actionKeys: z.array(z.enum(actionKeys)),
   isAdmin: z.boolean(),
 });
+export const sessionMetadataSchema = z.object({
+  id: entityIdSchema,
+  tokenRevision: z.number().int().positive(),
+  accessExpiresAt: utcInstantSchema,
+  refreshExpiresAt: utcInstantSchema,
+  absoluteExpiresAt: utcInstantSchema,
+});
+export const sessionSnapshotSchema = z.object({
+  user: sessionUserSchema,
+  authorizationRevision: z.string().regex(/^[0-9]+$/),
+  session: sessionMetadataSchema,
+});
+export const refreshSessionSchema = z.strictObject({ rotationId: z.uuid() });
+export const sessionDeviceSchema = z.object({
+  id: entityIdSchema,
+  current: z.boolean(),
+  createdAt: utcInstantSchema,
+  lastSeenAt: utcInstantSchema,
+  expiresAt: utcInstantSchema,
+  absoluteExpiresAt: utcInstantSchema,
+  userAgent: z.string(),
+});
+export const sessionDevicesSchema = z.array(sessionDeviceSchema);
+export const pendingOperationSchema = z.object({
+  operationId: entityIdSchema,
+  status: z.literal('pending'),
+});
+export const operationResultSchema = z.union([successSchema, pendingOperationSchema]);
+export type SessionSnapshot = z.infer<typeof sessionSnapshotSchema>;
+export type SessionMetadata = z.infer<typeof sessionMetadataSchema>;
+export type SessionDevice = z.infer<typeof sessionDeviceSchema>;
+export type PendingOperation = z.infer<typeof pendingOperationSchema>;
 export type CreateAccountInput = z.infer<typeof createAccountSchema>;
 export type UpdateAccountRolesInput = z.infer<typeof updateAccountRolesSchema>;
 export type UpdateAccountStatusInput = z.infer<typeof updateAccountStatusSchema>;

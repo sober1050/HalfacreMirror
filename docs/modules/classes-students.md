@@ -118,7 +118,7 @@
 
 ## 验证方式
 
-[integration.test.ts](../../apps/api/test/integration.test.ts) 检查所有班级/学生操作的账户隔离（含管理员）、CRUD、计数、可选字段、字面搜索、显式关联清理、伪造输入、即时撤权与 seed 保留撤销，以及批量原子性/顺序/大小限制。[classes.spec.ts](../../tests/browser/classes.spec.ts) 检查浏览器 CRUD、刷新、切班迟到响应、失败重试和文件流程。这里描述已读用例，运行及环境边界见 [测试指南](../standards/testing.md)。
+[integration.test.ts](../../apps/api/test/integration.test.ts) 检查所有班级/学生操作的账户隔离（含管理员）、CRUD、计数、可选字段、字面搜索、显式关联清理、伪造输入、Redis 投影应用后的撤权与 seed 保留撤销，以及批量原子性/顺序/大小限制。[classes.spec.ts](../../tests/browser/classes.spec.ts) 检查浏览器 CRUD、刷新、切班迟到响应、失败重试和文件流程。这里描述已读用例，运行及环境边界见 [测试指南](../standards/testing.md)。
 
 [分页契约测试](../../packages/contracts/test/pagination.test.ts) 检查分页输入边界、排序字段白名单和响应结构；[真实数据库分页测试](../../apps/api/test/list-pagination.test.ts) 检查学生多条件排序、总数、页码收敛、账户隔离，以及完整名册接口不被默认页大小截断。两者分别证明协议和数据库行为，不能用仅运行契约测试替代数据库验收。
 

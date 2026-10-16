@@ -224,6 +224,25 @@ export function AuditPage() {
 
 function AuditChanges({ changes }: { changes: Record<string, unknown> }) {
   const { t } = useTranslation('audit');
+  if (
+    typeof changes.operationId === 'string' &&
+    (changes.scope === 'terminal' || changes.scope === 'all')
+  ) {
+    return (
+      <dl>
+        <dt>{t('fields.operationId')}</dt>
+        <dd>{changes.operationId}</dd>
+        <dt>{t('fields.scope')}</dt>
+        <dd>{t('sessionScope.' + changes.scope)}</dd>
+        {typeof changes.sessionId === 'string' && (
+          <>
+            <dt>{t('fields.sessionId')}</dt>
+            <dd>{changes.sessionId}</dd>
+          </>
+        )}
+      </dl>
+    );
+  }
   const fields = [
     'username',
     'displayName',

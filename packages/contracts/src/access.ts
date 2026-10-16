@@ -32,6 +32,8 @@ export const actionKeys = [
   'accounts.roles',
   'accounts.status',
   'accounts.reset-password',
+  'accounts.sessions',
+  'accounts.revoke-sessions',
   'roles.create',
   'roles.update',
   'roles.delete',
@@ -102,6 +104,8 @@ export const RESOURCE_ACTION_ICONS: Record<ActionKey, IconKey> = {
   'accounts.roles': 'shield-check',
   'accounts.status': 'power',
   'accounts.reset-password': 'key-round',
+  'accounts.sessions': 'list',
+  'accounts.revoke-sessions': 'power',
   'roles.create': 'plus',
   'roles.update': 'pencil',
   'roles.delete': 'trash-2',
@@ -112,6 +116,9 @@ export const RESOURCE_ACTION_ICONS: Record<ActionKey, IconKey> = {
 };
 /** Function labels for real registered endpoints; URLs remain protocol data, never display names. */
 export const API_NAMES: Record<string, string> = {
+  'GET /api/accounts/:id/sessions': 'resources:apiNames.accountSessions',
+  'DELETE /api/accounts/:id/sessions/:sessionId': 'resources:apiNames.accountSessionRevoke',
+  'POST /api/accounts/:id/logout-all': 'resources:apiNames.accountSessionsRevoke',
   'GET /api/accounts': 'resources:apiNames.accountsList',
   'GET /api/accounts/page': 'resources:apiNames.accountsPage',
   'POST /api/accounts': 'resources:apiNames.accountCreate',
@@ -272,6 +279,21 @@ export const PAGE_BINDINGS: ResourceBindings['pages'] = [
 ];
 export const ACTION_BINDINGS: ResourceBindings['actions'] = [
   {
+    key: 'accounts.sessions',
+    pageKey: 'accounts',
+    name: 'accounts:sessions',
+    requiredApiKeys: ['GET /api/accounts/:id/sessions'],
+  },
+  {
+    key: 'accounts.revoke-sessions',
+    pageKey: 'accounts',
+    name: 'accounts:revokeSessions',
+    requiredApiKeys: [
+      'DELETE /api/accounts/:id/sessions/:sessionId',
+      'POST /api/accounts/:id/logout-all',
+    ],
+  },
+  {
     key: 'classes.create',
     pageKey: 'classes',
     name: 'common:create',
@@ -423,7 +445,7 @@ export const ACTION_BINDINGS: ResourceBindings['actions'] = [
   },
 ];
 
-export function flattenResources(nodes: readonly ResourceNode[]): ResourceNode[] {
+export function flattenResources<T extends { children: T[] }>(nodes: readonly T[]): T[] {
   return nodes.flatMap((node) => [node, ...flattenResources(node.children)]);
 }
 

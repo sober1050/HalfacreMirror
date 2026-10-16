@@ -2,7 +2,10 @@
   "openapi": "3.1.0",
   "info": { "title": "HalfacreMirror API", "version": "1.0.0" },
   "components": {
-    "securitySchemes": { "session": { "type": "apiKey", "in": "cookie", "name": "hm_session" } }
+    "securitySchemes": {
+      "session": { "type": "apiKey", "in": "cookie", "name": "hm_access" },
+      "refresh": { "type": "apiKey", "in": "cookie", "name": "hm_refresh" }
+    }
   },
   "paths": {
     "/api/health": {
@@ -224,88 +227,127 @@
                 "schema": {
                   "type": "object",
                   "properties": {
-                    "id": {
-                      "type": "string",
-                      "pattern": "^[1-9][0-9]{0,18}$",
-                      "description": "Positive decimal ID, at most 9223372036854775807; never a JSON number."
-                    },
-                    "username": { "type": "string" },
-                    "displayName": { "type": "string" },
-                    "roles": {
-                      "type": "array",
-                      "items": {
-                        "type": "object",
-                        "properties": {
-                          "id": {
-                            "type": "string",
-                            "pattern": "^[1-9][0-9]{0,18}$",
-                            "description": "Positive decimal ID, at most 9223372036854775807; never a JSON number."
-                          },
-                          "code": { "type": "string" },
-                          "name": { "type": "string" },
-                          "builtIn": { "type": "boolean" }
+                    "user": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "pattern": "^[1-9][0-9]{0,18}$",
+                          "description": "Positive decimal ID, at most 9223372036854775807; never a JSON number."
                         },
-                        "required": ["id", "code", "name", "builtIn"],
-                        "additionalProperties": false
-                      }
+                        "username": { "type": "string" },
+                        "displayName": { "type": "string" },
+                        "roles": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string",
+                                "pattern": "^[1-9][0-9]{0,18}$",
+                                "description": "Positive decimal ID, at most 9223372036854775807; never a JSON number."
+                              },
+                              "code": { "type": "string" },
+                              "name": { "type": "string" },
+                              "builtIn": { "type": "boolean" }
+                            },
+                            "required": ["id", "code", "name", "builtIn"],
+                            "additionalProperties": false
+                          }
+                        },
+                        "resources": {
+                          "type": "array",
+                          "items": { "$ref": "#/definitions/__schema0" }
+                        },
+                        "actionKeys": {
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "enum": [
+                              "classes.create",
+                              "classes.update",
+                              "classes.delete",
+                              "students.create",
+                              "students.update",
+                              "students.delete",
+                              "students.import",
+                              "students.export",
+                              "attendance.start",
+                              "attendance.update",
+                              "attendance.complete",
+                              "random-roll-call.draw",
+                              "random-roll-call.reset",
+                              "accounts.create",
+                              "accounts.update",
+                              "accounts.roles",
+                              "accounts.status",
+                              "accounts.reset-password",
+                              "accounts.sessions",
+                              "accounts.revoke-sessions",
+                              "roles.create",
+                              "roles.update",
+                              "roles.delete",
+                              "roles.grant",
+                              "resources.create",
+                              "resources.update",
+                              "resources.delete"
+                            ]
+                          }
+                        },
+                        "isAdmin": { "type": "boolean" }
+                      },
+                      "required": [
+                        "id",
+                        "username",
+                        "displayName",
+                        "roles",
+                        "resources",
+                        "actionKeys",
+                        "isAdmin"
+                      ],
+                      "additionalProperties": false
                     },
-                    "resourceIds": {
-                      "type": "array",
-                      "items": {
-                        "type": "string",
-                        "pattern": "^[1-9][0-9]{0,18}$",
-                        "description": "Positive decimal ID, at most 9223372036854775807; never a JSON number."
-                      }
-                    },
-                    "resources": {
-                      "type": "array",
-                      "items": { "$ref": "#/definitions/__schema0" }
-                    },
-                    "actionKeys": {
-                      "type": "array",
-                      "items": {
-                        "type": "string",
-                        "enum": [
-                          "classes.create",
-                          "classes.update",
-                          "classes.delete",
-                          "students.create",
-                          "students.update",
-                          "students.delete",
-                          "students.import",
-                          "students.export",
-                          "attendance.start",
-                          "attendance.update",
-                          "attendance.complete",
-                          "random-roll-call.draw",
-                          "random-roll-call.reset",
-                          "accounts.create",
-                          "accounts.update",
-                          "accounts.roles",
-                          "accounts.status",
-                          "accounts.reset-password",
-                          "roles.create",
-                          "roles.update",
-                          "roles.delete",
-                          "roles.grant",
-                          "resources.create",
-                          "resources.update",
-                          "resources.delete"
-                        ]
-                      }
-                    },
-                    "isAdmin": { "type": "boolean" }
+                    "authorizationRevision": { "type": "string", "pattern": "^[0-9]+$" },
+                    "session": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "pattern": "^[1-9][0-9]{0,18}$",
+                          "description": "Positive decimal ID, at most 9223372036854775807; never a JSON number."
+                        },
+                        "tokenRevision": {
+                          "type": "integer",
+                          "exclusiveMinimum": 0,
+                          "maximum": 9007199254740991
+                        },
+                        "accessExpiresAt": {
+                          "type": "string",
+                          "format": "date-time",
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                        },
+                        "refreshExpiresAt": {
+                          "type": "string",
+                          "format": "date-time",
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                        },
+                        "absoluteExpiresAt": {
+                          "type": "string",
+                          "format": "date-time",
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "tokenRevision",
+                        "accessExpiresAt",
+                        "refreshExpiresAt",
+                        "absoluteExpiresAt"
+                      ],
+                      "additionalProperties": false
+                    }
                   },
-                  "required": [
-                    "id",
-                    "username",
-                    "displayName",
-                    "roles",
-                    "resourceIds",
-                    "resources",
-                    "actionKeys",
-                    "isAdmin"
-                  ],
+                  "required": ["user", "authorizationRevision", "session"],
                   "additionalProperties": false,
                   "definitions": {
                     "__schema0": {
@@ -318,7 +360,7 @@
                           "pattern": "^[a-z][a-z0-9_.-]*$"
                         },
                         "name": { "type": "string", "minLength": 1, "maxLength": 100 },
-                        "type": { "type": "string", "enum": ["group", "menu", "button", "api"] },
+                        "type": { "type": "string", "enum": ["group", "menu", "button"] },
                         "parentId": {
                           "default": null,
                           "anyOf": [
@@ -419,6 +461,8 @@
                                 "accounts.roles",
                                 "accounts.status",
                                 "accounts.reset-password",
+                                "accounts.sessions",
+                                "accounts.revoke-sessions",
                                 "roles.create",
                                 "roles.update",
                                 "roles.delete",
@@ -431,25 +475,12 @@
                             { "type": "null" }
                           ]
                         },
-                        "method": {
-                          "default": null,
-                          "anyOf": [
-                            { "type": "string", "enum": ["GET", "POST", "PUT", "PATCH", "DELETE"] },
-                            { "type": "null" }
-                          ]
-                        },
-                        "url": {
-                          "default": null,
-                          "anyOf": [{ "type": "string", "maxLength": 240 }, { "type": "null" }]
-                        },
                         "id": {
                           "type": "string",
                           "pattern": "^[1-9][0-9]{0,18}$",
                           "description": "Positive decimal ID, at most 9223372036854775807; never a JSON number."
                         },
                         "granted": { "type": "boolean" },
-                        "grantable": { "type": "boolean" },
-                        "manageable": { "type": "boolean" },
                         "children": {
                           "type": "array",
                           "items": { "$ref": "#/definitions/__schema0" }
@@ -465,12 +496,8 @@
                         "pageKey",
                         "path",
                         "actionKey",
-                        "method",
-                        "url",
                         "id",
                         "granted",
-                        "grantable",
-                        "manageable",
                         "children"
                       ],
                       "additionalProperties": false
@@ -536,88 +563,127 @@
                 "schema": {
                   "type": "object",
                   "properties": {
-                    "id": {
-                      "type": "string",
-                      "pattern": "^[1-9][0-9]{0,18}$",
-                      "description": "Positive decimal ID, at most 9223372036854775807; never a JSON number."
-                    },
-                    "username": { "type": "string" },
-                    "displayName": { "type": "string" },
-                    "roles": {
-                      "type": "array",
-                      "items": {
-                        "type": "object",
-                        "properties": {
-                          "id": {
-                            "type": "string",
-                            "pattern": "^[1-9][0-9]{0,18}$",
-                            "description": "Positive decimal ID, at most 9223372036854775807; never a JSON number."
-                          },
-                          "code": { "type": "string" },
-                          "name": { "type": "string" },
-                          "builtIn": { "type": "boolean" }
+                    "user": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "pattern": "^[1-9][0-9]{0,18}$",
+                          "description": "Positive decimal ID, at most 9223372036854775807; never a JSON number."
                         },
-                        "required": ["id", "code", "name", "builtIn"],
-                        "additionalProperties": false
-                      }
+                        "username": { "type": "string" },
+                        "displayName": { "type": "string" },
+                        "roles": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string",
+                                "pattern": "^[1-9][0-9]{0,18}$",
+                                "description": "Positive decimal ID, at most 9223372036854775807; never a JSON number."
+                              },
+                              "code": { "type": "string" },
+                              "name": { "type": "string" },
+                              "builtIn": { "type": "boolean" }
+                            },
+                            "required": ["id", "code", "name", "builtIn"],
+                            "additionalProperties": false
+                          }
+                        },
+                        "resources": {
+                          "type": "array",
+                          "items": { "$ref": "#/definitions/__schema0" }
+                        },
+                        "actionKeys": {
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "enum": [
+                              "classes.create",
+                              "classes.update",
+                              "classes.delete",
+                              "students.create",
+                              "students.update",
+                              "students.delete",
+                              "students.import",
+                              "students.export",
+                              "attendance.start",
+                              "attendance.update",
+                              "attendance.complete",
+                              "random-roll-call.draw",
+                              "random-roll-call.reset",
+                              "accounts.create",
+                              "accounts.update",
+                              "accounts.roles",
+                              "accounts.status",
+                              "accounts.reset-password",
+                              "accounts.sessions",
+                              "accounts.revoke-sessions",
+                              "roles.create",
+                              "roles.update",
+                              "roles.delete",
+                              "roles.grant",
+                              "resources.create",
+                              "resources.update",
+                              "resources.delete"
+                            ]
+                          }
+                        },
+                        "isAdmin": { "type": "boolean" }
+                      },
+                      "required": [
+                        "id",
+                        "username",
+                        "displayName",
+                        "roles",
+                        "resources",
+                        "actionKeys",
+                        "isAdmin"
+                      ],
+                      "additionalProperties": false
                     },
-                    "resourceIds": {
-                      "type": "array",
-                      "items": {
-                        "type": "string",
-                        "pattern": "^[1-9][0-9]{0,18}$",
-                        "description": "Positive decimal ID, at most 9223372036854775807; never a JSON number."
-                      }
-                    },
-                    "resources": {
-                      "type": "array",
-                      "items": { "$ref": "#/definitions/__schema0" }
-                    },
-                    "actionKeys": {
-                      "type": "array",
-                      "items": {
-                        "type": "string",
-                        "enum": [
-                          "classes.create",
-                          "classes.update",
-                          "classes.delete",
-                          "students.create",
-                          "students.update",
-                          "students.delete",
-                          "students.import",
-                          "students.export",
-                          "attendance.start",
-                          "attendance.update",
-                          "attendance.complete",
-                          "random-roll-call.draw",
-                          "random-roll-call.reset",
-                          "accounts.create",
-                          "accounts.update",
-                          "accounts.roles",
-                          "accounts.status",
-                          "accounts.reset-password",
-                          "roles.create",
-                          "roles.update",
-                          "roles.delete",
-                          "roles.grant",
-                          "resources.create",
-                          "resources.update",
-                          "resources.delete"
-                        ]
-                      }
-                    },
-                    "isAdmin": { "type": "boolean" }
+                    "authorizationRevision": { "type": "string", "pattern": "^[0-9]+$" },
+                    "session": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "pattern": "^[1-9][0-9]{0,18}$",
+                          "description": "Positive decimal ID, at most 9223372036854775807; never a JSON number."
+                        },
+                        "tokenRevision": {
+                          "type": "integer",
+                          "exclusiveMinimum": 0,
+                          "maximum": 9007199254740991
+                        },
+                        "accessExpiresAt": {
+                          "type": "string",
+                          "format": "date-time",
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                        },
+                        "refreshExpiresAt": {
+                          "type": "string",
+                          "format": "date-time",
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                        },
+                        "absoluteExpiresAt": {
+                          "type": "string",
+                          "format": "date-time",
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "tokenRevision",
+                        "accessExpiresAt",
+                        "refreshExpiresAt",
+                        "absoluteExpiresAt"
+                      ],
+                      "additionalProperties": false
+                    }
                   },
-                  "required": [
-                    "id",
-                    "username",
-                    "displayName",
-                    "roles",
-                    "resourceIds",
-                    "resources",
-                    "actionKeys",
-                    "isAdmin"
-                  ],
+                  "required": ["user", "authorizationRevision", "session"],
                   "additionalProperties": false,
                   "definitions": {
                     "__schema0": {
@@ -630,7 +696,7 @@
                           "pattern": "^[a-z][a-z0-9_.-]*$"
                         },
                         "name": { "type": "string", "minLength": 1, "maxLength": 100 },
-                        "type": { "type": "string", "enum": ["group", "menu", "button", "api"] },
+                        "type": { "type": "string", "enum": ["group", "menu", "button"] },
                         "parentId": {
                           "default": null,
                           "anyOf": [
@@ -731,6 +797,8 @@
                                 "accounts.roles",
                                 "accounts.status",
                                 "accounts.reset-password",
+                                "accounts.sessions",
+                                "accounts.revoke-sessions",
                                 "roles.create",
                                 "roles.update",
                                 "roles.delete",
@@ -743,25 +811,12 @@
                             { "type": "null" }
                           ]
                         },
-                        "method": {
-                          "default": null,
-                          "anyOf": [
-                            { "type": "string", "enum": ["GET", "POST", "PUT", "PATCH", "DELETE"] },
-                            { "type": "null" }
-                          ]
-                        },
-                        "url": {
-                          "default": null,
-                          "anyOf": [{ "type": "string", "maxLength": 240 }, { "type": "null" }]
-                        },
                         "id": {
                           "type": "string",
                           "pattern": "^[1-9][0-9]{0,18}$",
                           "description": "Positive decimal ID, at most 9223372036854775807; never a JSON number."
                         },
                         "granted": { "type": "boolean" },
-                        "grantable": { "type": "boolean" },
-                        "manageable": { "type": "boolean" },
                         "children": {
                           "type": "array",
                           "items": { "$ref": "#/definitions/__schema0" }
@@ -777,12 +832,8 @@
                         "pageKey",
                         "path",
                         "actionKey",
-                        "method",
-                        "url",
                         "id",
                         "granted",
-                        "grantable",
-                        "manageable",
                         "children"
                       ],
                       "additionalProperties": false
@@ -835,10 +886,963 @@
         }
       }
     },
+    "/api/auth/refresh": {
+      "post": {
+        "operationId": "post__api_auth_refresh",
+        "security": [{ "refresh": [] }],
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "rotationId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                  }
+                },
+                "required": ["rotationId"],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "user": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "pattern": "^[1-9][0-9]{0,18}$",
+                          "description": "Positive decimal ID, at most 9223372036854775807; never a JSON number."
+                        },
+                        "username": { "type": "string" },
+                        "displayName": { "type": "string" },
+                        "roles": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string",
+                                "pattern": "^[1-9][0-9]{0,18}$",
+                                "description": "Positive decimal ID, at most 9223372036854775807; never a JSON number."
+                              },
+                              "code": { "type": "string" },
+                              "name": { "type": "string" },
+                              "builtIn": { "type": "boolean" }
+                            },
+                            "required": ["id", "code", "name", "builtIn"],
+                            "additionalProperties": false
+                          }
+                        },
+                        "resources": {
+                          "type": "array",
+                          "items": { "$ref": "#/definitions/__schema0" }
+                        },
+                        "actionKeys": {
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "enum": [
+                              "classes.create",
+                              "classes.update",
+                              "classes.delete",
+                              "students.create",
+                              "students.update",
+                              "students.delete",
+                              "students.import",
+                              "students.export",
+                              "attendance.start",
+                              "attendance.update",
+                              "attendance.complete",
+                              "random-roll-call.draw",
+                              "random-roll-call.reset",
+                              "accounts.create",
+                              "accounts.update",
+                              "accounts.roles",
+                              "accounts.status",
+                              "accounts.reset-password",
+                              "accounts.sessions",
+                              "accounts.revoke-sessions",
+                              "roles.create",
+                              "roles.update",
+                              "roles.delete",
+                              "roles.grant",
+                              "resources.create",
+                              "resources.update",
+                              "resources.delete"
+                            ]
+                          }
+                        },
+                        "isAdmin": { "type": "boolean" }
+                      },
+                      "required": [
+                        "id",
+                        "username",
+                        "displayName",
+                        "roles",
+                        "resources",
+                        "actionKeys",
+                        "isAdmin"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "authorizationRevision": { "type": "string", "pattern": "^[0-9]+$" },
+                    "session": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "pattern": "^[1-9][0-9]{0,18}$",
+                          "description": "Positive decimal ID, at most 9223372036854775807; never a JSON number."
+                        },
+                        "tokenRevision": {
+                          "type": "integer",
+                          "exclusiveMinimum": 0,
+                          "maximum": 9007199254740991
+                        },
+                        "accessExpiresAt": {
+                          "type": "string",
+                          "format": "date-time",
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                        },
+                        "refreshExpiresAt": {
+                          "type": "string",
+                          "format": "date-time",
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                        },
+                        "absoluteExpiresAt": {
+                          "type": "string",
+                          "format": "date-time",
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "tokenRevision",
+                        "accessExpiresAt",
+                        "refreshExpiresAt",
+                        "absoluteExpiresAt"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": ["user", "authorizationRevision", "session"],
+                  "additionalProperties": false,
+                  "definitions": {
+                    "__schema0": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 100,
+                          "pattern": "^[a-z][a-z0-9_.-]*$"
+                        },
+                        "name": { "type": "string", "minLength": 1, "maxLength": 100 },
+                        "type": { "type": "string", "enum": ["group", "menu", "button"] },
+                        "parentId": {
+                          "default": null,
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "pattern": "^[1-9][0-9]{0,18}$",
+                              "description": "Positive decimal ID, at most 9223372036854775807; never a JSON number."
+                            },
+                            { "type": "null" }
+                          ]
+                        },
+                        "sortOrder": {
+                          "default": 0,
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 100000
+                        },
+                        "iconKey": {
+                          "default": null,
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "enum": [
+                                "folder",
+                                "layout-grid",
+                                "graduation-cap",
+                                "users",
+                                "user-round",
+                                "shield-check",
+                                "book-open",
+                                "clipboard-check",
+                                "shuffle",
+                                "settings",
+                                "plus",
+                                "pencil",
+                                "trash-2",
+                                "upload",
+                                "download",
+                                "play",
+                                "check",
+                                "search",
+                                "list",
+                                "key-round",
+                                "power",
+                                "file-text",
+                                "building-2",
+                                "circle-check",
+                                "rotate-ccw"
+                              ]
+                            },
+                            { "type": "null" }
+                          ]
+                        },
+                        "pageKey": {
+                          "default": null,
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "enum": [
+                                "workspace",
+                                "classes",
+                                "attendance",
+                                "random-roll-call",
+                                "accounts",
+                                "roles",
+                                "resources",
+                                "audit"
+                              ]
+                            },
+                            { "type": "null" }
+                          ]
+                        },
+                        "path": {
+                          "default": null,
+                          "anyOf": [{ "type": "string", "maxLength": 240 }, { "type": "null" }]
+                        },
+                        "actionKey": {
+                          "default": null,
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "enum": [
+                                "classes.create",
+                                "classes.update",
+                                "classes.delete",
+                                "students.create",
+                                "students.update",
+                                "students.delete",
+                                "students.import",
+                                "students.export",
+                                "attendance.start",
+                                "attendance.update",
+                                "attendance.complete",
+                                "random-roll-call.draw",
+                                "random-roll-call.reset",
+                                "accounts.create",
+                                "accounts.update",
+                                "accounts.roles",
+                                "accounts.status",
+                                "accounts.reset-password",
+                                "accounts.sessions",
+                                "accounts.revoke-sessions",
+                                "roles.create",
+                                "roles.update",
+                                "roles.delete",
+                                "roles.grant",
+                                "resources.create",
+                                "resources.update",
+                                "resources.delete"
+                              ]
+                            },
+                            { "type": "null" }
+                          ]
+                        },
+                        "id": {
+                          "type": "string",
+                          "pattern": "^[1-9][0-9]{0,18}$",
+                          "description": "Positive decimal ID, at most 9223372036854775807; never a JSON number."
+                        },
+                        "granted": { "type": "boolean" },
+                        "children": {
+                          "type": "array",
+                          "items": { "$ref": "#/definitions/__schema0" }
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "name",
+                        "type",
+                        "parentId",
+                        "sortOrder",
+                        "iconKey",
+                        "pageKey",
+                        "path",
+                        "actionKey",
+                        "id",
+                        "granted",
+                        "children"
+                      ],
+                      "additionalProperties": false
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": { "type": "string" },
+                    "params": {
+                      "type": "object",
+                      "propertyNames": { "type": "string" },
+                      "additionalProperties": { "type": ["string", "number", "boolean", "null"] }
+                    },
+                    "issues": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "path": { "type": "array", "items": { "type": ["string", "number"] } },
+                          "code": { "type": "string" },
+                          "params": {
+                            "type": "object",
+                            "propertyNames": { "type": "string" },
+                            "additionalProperties": {
+                              "type": ["string", "number", "boolean", "null"]
+                            }
+                          }
+                        },
+                        "required": ["path", "code"],
+                        "additionalProperties": false
+                      }
+                    },
+                    "traceId": { "type": "string" }
+                  },
+                  "required": ["code", "traceId"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/auth/sessions": {
+      "get": {
+        "operationId": "get__api_auth_sessions",
+        "security": [{ "session": [] }],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "pattern": "^[1-9][0-9]{0,18}$",
+                        "description": "Positive decimal ID, at most 9223372036854775807; never a JSON number."
+                      },
+                      "current": { "type": "boolean" },
+                      "createdAt": {
+                        "type": "string",
+                        "format": "date-time",
+                        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                      },
+                      "lastSeenAt": {
+                        "type": "string",
+                        "format": "date-time",
+                        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                      },
+                      "expiresAt": {
+                        "type": "string",
+                        "format": "date-time",
+                        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                      },
+                      "absoluteExpiresAt": {
+                        "type": "string",
+                        "format": "date-time",
+                        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                      },
+                      "userAgent": { "type": "string" }
+                    },
+                    "required": [
+                      "id",
+                      "current",
+                      "createdAt",
+                      "lastSeenAt",
+                      "expiresAt",
+                      "absoluteExpiresAt",
+                      "userAgent"
+                    ],
+                    "additionalProperties": false
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": { "type": "string" },
+                    "params": {
+                      "type": "object",
+                      "propertyNames": { "type": "string" },
+                      "additionalProperties": { "type": ["string", "number", "boolean", "null"] }
+                    },
+                    "issues": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "path": { "type": "array", "items": { "type": ["string", "number"] } },
+                          "code": { "type": "string" },
+                          "params": {
+                            "type": "object",
+                            "propertyNames": { "type": "string" },
+                            "additionalProperties": {
+                              "type": ["string", "number", "boolean", "null"]
+                            }
+                          }
+                        },
+                        "required": ["path", "code"],
+                        "additionalProperties": false
+                      }
+                    },
+                    "traceId": { "type": "string" }
+                  },
+                  "required": ["code", "traceId"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/auth/sessions/{id}": {
+      "delete": {
+        "operationId": "delete__api_auth_sessions_id",
+        "security": [{ "session": [] }],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[1-9][0-9]{0,18}$",
+              "description": "Positive decimal ID, at most 9223372036854775807; never a JSON number."
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": { "ok": { "type": "boolean", "const": true } },
+                  "required": ["ok"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": { "type": "string" },
+                    "params": {
+                      "type": "object",
+                      "propertyNames": { "type": "string" },
+                      "additionalProperties": { "type": ["string", "number", "boolean", "null"] }
+                    },
+                    "issues": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "path": { "type": "array", "items": { "type": ["string", "number"] } },
+                          "code": { "type": "string" },
+                          "params": {
+                            "type": "object",
+                            "propertyNames": { "type": "string" },
+                            "additionalProperties": {
+                              "type": ["string", "number", "boolean", "null"]
+                            }
+                          }
+                        },
+                        "required": ["path", "code"],
+                        "additionalProperties": false
+                      }
+                    },
+                    "traceId": { "type": "string" }
+                  },
+                  "required": ["code", "traceId"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/auth/logout-all": {
+      "post": {
+        "operationId": "post__api_auth_logout_all",
+        "security": [{ "session": [] }],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": { "ok": { "type": "boolean", "const": true } },
+                  "required": ["ok"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": { "type": "string" },
+                    "params": {
+                      "type": "object",
+                      "propertyNames": { "type": "string" },
+                      "additionalProperties": { "type": ["string", "number", "boolean", "null"] }
+                    },
+                    "issues": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "path": { "type": "array", "items": { "type": ["string", "number"] } },
+                          "code": { "type": "string" },
+                          "params": {
+                            "type": "object",
+                            "propertyNames": { "type": "string" },
+                            "additionalProperties": {
+                              "type": ["string", "number", "boolean", "null"]
+                            }
+                          }
+                        },
+                        "required": ["path", "code"],
+                        "additionalProperties": false
+                      }
+                    },
+                    "traceId": { "type": "string" }
+                  },
+                  "required": ["code", "traceId"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/accounts/{id}/sessions": {
+      "get": {
+        "operationId": "get__api_accounts_id_sessions",
+        "security": [{ "session": [] }],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[1-9][0-9]{0,18}$",
+              "description": "Positive decimal ID, at most 9223372036854775807; never a JSON number."
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "pattern": "^[1-9][0-9]{0,18}$",
+                        "description": "Positive decimal ID, at most 9223372036854775807; never a JSON number."
+                      },
+                      "current": { "type": "boolean" },
+                      "createdAt": {
+                        "type": "string",
+                        "format": "date-time",
+                        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                      },
+                      "lastSeenAt": {
+                        "type": "string",
+                        "format": "date-time",
+                        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                      },
+                      "expiresAt": {
+                        "type": "string",
+                        "format": "date-time",
+                        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                      },
+                      "absoluteExpiresAt": {
+                        "type": "string",
+                        "format": "date-time",
+                        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                      },
+                      "userAgent": { "type": "string" }
+                    },
+                    "required": [
+                      "id",
+                      "current",
+                      "createdAt",
+                      "lastSeenAt",
+                      "expiresAt",
+                      "absoluteExpiresAt",
+                      "userAgent"
+                    ],
+                    "additionalProperties": false
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": { "type": "string" },
+                    "params": {
+                      "type": "object",
+                      "propertyNames": { "type": "string" },
+                      "additionalProperties": { "type": ["string", "number", "boolean", "null"] }
+                    },
+                    "issues": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "path": { "type": "array", "items": { "type": ["string", "number"] } },
+                          "code": { "type": "string" },
+                          "params": {
+                            "type": "object",
+                            "propertyNames": { "type": "string" },
+                            "additionalProperties": {
+                              "type": ["string", "number", "boolean", "null"]
+                            }
+                          }
+                        },
+                        "required": ["path", "code"],
+                        "additionalProperties": false
+                      }
+                    },
+                    "traceId": { "type": "string" }
+                  },
+                  "required": ["code", "traceId"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/accounts/{id}/sessions/{sessionId}": {
+      "delete": {
+        "operationId": "delete__api_accounts_id_sessions_sessionId",
+        "security": [{ "session": [] }],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[1-9][0-9]{0,18}$",
+              "description": "Positive decimal ID, at most 9223372036854775807; never a JSON number."
+            }
+          },
+          {
+            "name": "sessionId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[1-9][0-9]{0,18}$",
+              "description": "Positive decimal ID, at most 9223372036854775807; never a JSON number."
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": { "ok": { "type": "boolean", "const": true } },
+                      "required": ["ok"],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "operationId": {
+                          "type": "string",
+                          "pattern": "^[1-9][0-9]{0,18}$",
+                          "description": "Positive decimal ID, at most 9223372036854775807; never a JSON number."
+                        },
+                        "status": { "type": "string", "const": "pending" }
+                      },
+                      "required": ["operationId", "status"],
+                      "additionalProperties": false
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "Accepted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": { "ok": { "type": "boolean", "const": true } },
+                      "required": ["ok"],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "operationId": {
+                          "type": "string",
+                          "pattern": "^[1-9][0-9]{0,18}$",
+                          "description": "Positive decimal ID, at most 9223372036854775807; never a JSON number."
+                        },
+                        "status": { "type": "string", "const": "pending" }
+                      },
+                      "required": ["operationId", "status"],
+                      "additionalProperties": false
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": { "type": "string" },
+                    "params": {
+                      "type": "object",
+                      "propertyNames": { "type": "string" },
+                      "additionalProperties": { "type": ["string", "number", "boolean", "null"] }
+                    },
+                    "issues": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "path": { "type": "array", "items": { "type": ["string", "number"] } },
+                          "code": { "type": "string" },
+                          "params": {
+                            "type": "object",
+                            "propertyNames": { "type": "string" },
+                            "additionalProperties": {
+                              "type": ["string", "number", "boolean", "null"]
+                            }
+                          }
+                        },
+                        "required": ["path", "code"],
+                        "additionalProperties": false
+                      }
+                    },
+                    "traceId": { "type": "string" }
+                  },
+                  "required": ["code", "traceId"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/accounts/{id}/logout-all": {
+      "post": {
+        "operationId": "post__api_accounts_id_logout_all",
+        "security": [{ "session": [] }],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[1-9][0-9]{0,18}$",
+              "description": "Positive decimal ID, at most 9223372036854775807; never a JSON number."
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": { "ok": { "type": "boolean", "const": true } },
+                      "required": ["ok"],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "operationId": {
+                          "type": "string",
+                          "pattern": "^[1-9][0-9]{0,18}$",
+                          "description": "Positive decimal ID, at most 9223372036854775807; never a JSON number."
+                        },
+                        "status": { "type": "string", "const": "pending" }
+                      },
+                      "required": ["operationId", "status"],
+                      "additionalProperties": false
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "Accepted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": { "ok": { "type": "boolean", "const": true } },
+                      "required": ["ok"],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "operationId": {
+                          "type": "string",
+                          "pattern": "^[1-9][0-9]{0,18}$",
+                          "description": "Positive decimal ID, at most 9223372036854775807; never a JSON number."
+                        },
+                        "status": { "type": "string", "const": "pending" }
+                      },
+                      "required": ["operationId", "status"],
+                      "additionalProperties": false
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": { "type": "string" },
+                    "params": {
+                      "type": "object",
+                      "propertyNames": { "type": "string" },
+                      "additionalProperties": { "type": ["string", "number", "boolean", "null"] }
+                    },
+                    "issues": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "path": { "type": "array", "items": { "type": ["string", "number"] } },
+                          "code": { "type": "string" },
+                          "params": {
+                            "type": "object",
+                            "propertyNames": { "type": "string" },
+                            "additionalProperties": {
+                              "type": ["string", "number", "boolean", "null"]
+                            }
+                          }
+                        },
+                        "required": ["path", "code"],
+                        "additionalProperties": false
+                      }
+                    },
+                    "traceId": { "type": "string" }
+                  },
+                  "required": ["code", "traceId"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/auth/logout": {
       "post": {
         "operationId": "post__api_auth_logout",
-        "security": [],
+        "security": [{}, { "session": [] }, { "refresh": [] }],
         "parameters": [],
         "responses": {
           "200": {
@@ -2427,6 +3431,8 @@
                                 "accounts.roles",
                                 "accounts.status",
                                 "accounts.reset-password",
+                                "accounts.sessions",
+                                "accounts.revoke-sessions",
                                 "roles.create",
                                 "roles.update",
                                 "roles.delete",
@@ -2644,6 +3650,8 @@
                           "accounts.roles",
                           "accounts.status",
                           "accounts.reset-password",
+                          "accounts.sessions",
+                          "accounts.revoke-sessions",
                           "roles.create",
                           "roles.update",
                           "roles.delete",
@@ -2790,6 +3798,8 @@
                             "accounts.roles",
                             "accounts.status",
                             "accounts.reset-password",
+                            "accounts.sessions",
+                            "accounts.revoke-sessions",
                             "roles.create",
                             "roles.update",
                             "roles.delete",
@@ -2945,6 +3955,8 @@
                               "accounts.roles",
                               "accounts.status",
                               "accounts.reset-password",
+                              "accounts.sessions",
+                              "accounts.revoke-sessions",
                               "roles.create",
                               "roles.update",
                               "roles.delete",
@@ -3166,6 +4178,8 @@
                           "accounts.roles",
                           "accounts.status",
                           "accounts.reset-password",
+                          "accounts.sessions",
+                          "accounts.revoke-sessions",
                           "roles.create",
                           "roles.update",
                           "roles.delete",
@@ -3312,6 +4326,8 @@
                             "accounts.roles",
                             "accounts.status",
                             "accounts.reset-password",
+                            "accounts.sessions",
+                            "accounts.revoke-sessions",
                             "roles.create",
                             "roles.update",
                             "roles.delete",
@@ -6403,6 +7419,7 @@
                 "account.updated",
                 "account.password_reset",
                 "account.password_changed",
+                "account.sessions_revocation_requested",
                 "role.created",
                 "role.updated",
                 "role.deleted",
@@ -6485,6 +7502,7 @@
                               "account.updated",
                               "account.password_reset",
                               "account.password_changed",
+                              "account.sessions_revocation_requested",
                               "role.created",
                               "role.updated",
                               "role.deleted",

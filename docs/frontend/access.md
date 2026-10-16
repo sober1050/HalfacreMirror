@@ -14,8 +14,8 @@
 | can                       | ActionKey → boolean                                                          | 检查明确的 SessionUser.actionKeys                                                                   |
 | path                      | PageKey → string 或 null                                                     | 返回已授权页面资源配置路径                                                                          |
 | Access                    | action: ActionKey，children: ReactNode，preserveIcon?: boolean（默认 false） | 有对应按钮能力才渲染；默认把直接 Ant Button 子元素的图标替换为资源 iconKey，preserveIcon 保留原图标 |
-| pageResources             | ResourceNode[] → ResourceNode[]                                              | 只返回获授且具有 pageKey/path 的菜单                                                                |
-| navigationResources       | ResourceNode[] → ResourceNode[]                                              | 保留菜单与分组以及必要结构祖先                                                                      |
+| pageResources             | FrontendResourceNode[] → FrontendResourceNode[]                              | 只返回获授且具有 pageKey/path 的菜单                                                                |
+| navigationResources       | FrontendResourceNode[] → FrontendResourceNode[]                              | 保留菜单与分组以及必要结构祖先                                                                      |
 | authorizationResources    | 资源树 → 资源树                                                              | 过滤API节点，仅用于授权界面，不改变持久化                                                           |
 | selectableResourceIds     | 资源树、原始ID → string[]                                                    | 过滤仍存在的API ID，保留未知失效ID等待显式清理                                                      |
 | unavailableResourceIds    | 资源树、选中ID → string[]                                                    | 仅返回定义不存在的ID，已有API不会被误判失效                                                         |
@@ -38,7 +38,7 @@
 
 能力由 SessionProvider 的当前账户快照驱动，无独立持久化或查询。切换账户后重新计算，换语言仅改变名称；页面资源配置路径变化后导航与页面注册使用新路径。
 
-角色父链与页面入口只在保存授权时验证，授权 UI 仅展示分组/菜单/按钮。普通账户会话 resourceIds 保留失效 ID，resources/actionKeys 不包含已删除定义；授权抽屉显示失效 ID，并由用户显式清理草稿后再保存，不在读取时自动清理关联。直属 API 权限由服务端在运行时从已授权菜单/按钮派生，新增接口即时生效；没有任何匹配 API 的直属父节点获授时，请求返回 403。定义仍存在的历史 API ID 不单独产生权限，也不当作失效 ID 展示。定义仍存在的已授权页面与按钮仍显示。Access 不因为接口依赖缺失而隐藏能力，也不自动补授权。资源定义与角色关联的变更通过各自页面写入，再刷新会话。内建管理员会话返回当前全部资源定义和代码登记的全部按钮能力；缺少资源定义时仍保留固定修复入口，具体例外见[资源契约](../contracts/permissions.md)。
+角色父链与页面入口只在保存授权时验证，授权 UI 仅展示分组/菜单/按钮。前端会话不返回原始 resourceIds 或 API，resources/actionKeys 不包含已删除定义；角色授权接口保留失效 ID，授权抽屉显示失效 ID，并由用户显式清理草稿后再保存，不在读取时自动清理关联。直属 API 权限由服务端在运行时从已授权菜单/按钮派生，新增接口在 Redis 增量应用后生效；没有任何匹配 API 的直属父节点获授时，请求返回 403。定义仍存在的历史 API ID 不单独产生权限，也不当作失效 ID 展示。定义仍存在的已授权页面与按钮仍显示。Access 不因为接口依赖缺失而隐藏能力，也不自动补授权。资源定义与角色关联的变更通过各自页面写入，再刷新会话。内建管理员会话返回当前全部前端资源定义（不含 API）和代码登记的全部按钮能力；缺少资源定义时仍保留固定修复入口，具体例外见[资源契约](../contracts/permissions.md)。
 
 ## 真实消费者
 

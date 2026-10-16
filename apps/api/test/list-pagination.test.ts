@@ -1,3 +1,4 @@
+import { isolatedConfig, cookieHeader } from './session-fixtures.js';
 import { flattenResources, type Resource } from '@halfacre/contracts';
 import { pageResourceIds } from './resource-fixtures.js';
 import assert from 'node:assert/strict';
@@ -14,7 +15,7 @@ import type {
   AttendanceDetail,
   AuditEvent,
   PageResult,
-  SessionUser,
+  SessionSnapshot,
 } from '@halfacre/contracts';
 import { buildApp } from '../src/app.js';
 import { migrateDatabase } from '../src/platform/database/migrate.js';
@@ -50,8 +51,8 @@ describe(
       });
       assert.equal(response.statusCode, 200, response.body);
       return {
-        cookie: String(response.headers['set-cookie']).split(';')[0]!,
-        user: response.json<SessionUser>(),
+        cookie: cookieHeader(response.headers['set-cookie']),
+        user: response.json<SessionSnapshot>().user,
       };
     }
     async function get<T>(path: string, cookie = adminCookie) {
@@ -165,10 +166,11 @@ describe(
     });
     beforeEach(async () => {
       await pool.query(
-        'TRUNCATE audit_events, attendance_start_requests, attendance_entries, attendance_sessions, students, classes, sessions, account_roles, role_resources, resources, accounts, roles',
+        'TRUNCATE audit_events, attendance_start_requests, attendance_entries, attendance_sessions, students, classes, identity_outbox, identity_projection_state, account_roles, role_resources, resources, accounts, roles',
       );
       await seedDatabase(databaseUrl!, 'admin', password);
       app = await buildApp({
+        ...isolatedConfig(databaseUrl!),
         databaseUrl: databaseUrl!,
         appOrigin: origin,
         production: false,
@@ -179,7 +181,11 @@ describe(
       const admin = await login('admin');
       adminCookie = admin.cookie;
       adminId = admin.user.id;
-      catalog = flattenResources(admin.user.resources);
+      catalog = flattenResources(
+        (await app.inject({ url: '/api/resources', headers: { cookie: adminCookie } })).json<
+          import('@halfacre/contracts').ResourceNode[]
+        >(),
+      );
       teacherRoleId = (
         await pool.query<{ id: string }>("SELECT id FROM roles WHERE code='teacher'")
       ).rows[0]!.id;

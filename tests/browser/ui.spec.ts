@@ -1,8 +1,15 @@
+import { sessionSnapshot } from './rbac-fixtures';
 // Existing end-to-end business flows use the primary language.
 import { expect, test, type BrowserContext, type Locator, type Page } from '@playwright/test';
 import { writeFile } from 'node:fs/promises';
 import { accountsPageFixture, pageFixture } from './paged-fixtures';
-import { fixtureAccess, fixtureResourceBindings, resourceIdsForPages } from './rbac-fixtures';
+import {
+  fixtureAccess,
+  fixtureResourceBindings,
+  fixtureResourceTree,
+  fixtureResources,
+  resourceIdsForPages,
+} from './rbac-fixtures';
 test.use({ locale: 'zh-CN' });
 import {
   type Account,
@@ -118,14 +125,19 @@ async function mockApi(context: BrowserContext, signedIn = true) {
       const path = url.pathname;
       if (request.method() === 'POST' && path === '/api/auth/login') {
         signedIn = true;
-        await route.fulfill({ json: user });
+        await route.fulfill({ json: sessionSnapshot(user) });
         return;
       }
+      if (path === '/api/auth/refresh')
+        return route.fulfill({
+          status: 401,
+          json: { code: 'REFRESH_TOKEN_INVALID', traceId: 'browser-test' },
+        });
       if (request.method() === 'GET' && path === '/api/auth/me') {
         await route.fulfill(
           signedIn
-            ? { json: user }
-            : { status: 401, json: { code: 'UNAUTHORIZED', traceId: 'browser-test' } },
+            ? { json: sessionSnapshot(user) }
+            : { status: 401, json: { code: 'ACCESS_TOKEN_MISSING', traceId: 'browser-test' } },
         );
         return;
       }
@@ -202,7 +214,7 @@ async function mockApi(context: BrowserContext, signedIn = true) {
               absenceReason: (row) => row.absenceReason,
             },
           ),
-        '/api/resources': fixtureAccess().resources,
+        '/api/resources': fixtureResourceTree(fixtureResources, resourceIdsForPages()),
         '/api/resource-bindings': fixtureResourceBindings,
         '/api/audit/events': { items: [], total: 0, page: 1, pageSize: 20 },
       };

@@ -6,13 +6,14 @@
 
 半亩方塘服务单个学校或团队，由管理员开户。教师班级、学生和点名数据按账户隔离，内建系统管理员也没有跨账户访问例外。账户、角色、资源和审计属于组织管理资源，均按 RBAC 授权；资源维护与审计可以在管理范围内委派。
 
-系统采用 React Web、Fastify API、PostgreSQL 的模块化单体。生产由 Caddy 提供静态站点和 `/api` 同源代理；没有多租户、队列或独立微服务。当前数据库基线不支持旧开发版 UUID 数据升级，旧 URL、接口与浏览器进度不作兼容；原数据库不自动清理。运行结构见[部署](../operations/deployment.md)。
+系统采用 React Web、Fastify API、PostgreSQL 和 Redis 的模块化单体。生产由 Caddy 提供静态站点和 `/api` 同源代理；没有多租户、外部消息队列或独立微服务；身份增量同步使用数据库 outbox。当前数据库基线不支持旧开发版 UUID 数据升级，旧 URL、接口与浏览器进度不作兼容；原数据库不自动清理。运行结构见[部署](../operations/deployment.md)。
 
 ```mermaid
 flowchart LR
   Browser[浏览器 React Web] -->|HTTPS| Caddy[Caddy 静态站点与同源代理]
   Caddy -->|/api| API[Fastify 模块化单体]
   API --> DB[(PostgreSQL)]
+  API --> Redis[(Redis 会话与权限投影)]
 ```
 
 ## 仓库目录与依赖方向

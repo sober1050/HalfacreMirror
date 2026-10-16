@@ -1,10 +1,15 @@
-import type { SessionUser, Success } from '@halfacre/contracts';
-import { request } from './client';
+import {
+  changePassword,
+  login,
+  logout,
+  recoverSession,
+  revokeOwnSession,
+} from './session-coordinator';
 export const authenticationApi = {
-  me: () => request<SessionUser>('/auth/me'),
-  login: (body: { username: string; password: string }) =>
-    request<SessionUser>('/auth/login', { method: 'POST', body }),
-  logout: (signal?: AbortSignal) => request<Success>('/auth/logout', { method: 'POST', signal }),
-  changePassword: (body: { currentPassword: string; newPassword: string }) =>
-    request<Success>('/auth/change-password', { method: 'POST', body }),
+  me: () => recoverSession(),
+  login,
+  logout,
+  changePassword,
+  revokeSession: (id: string) => revokeOwnSession(id),
+  logoutAll: () => revokeOwnSession(),
 };

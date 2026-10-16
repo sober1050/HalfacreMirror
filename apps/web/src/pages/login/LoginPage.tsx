@@ -10,13 +10,11 @@ import { loginSchema } from '@halfacre/contracts';
 import { ArrowRight, LockKeyhole, UserRound } from 'lucide-react';
 import { Brand, ErrorNotice } from '../../components/index';
 import { normalizeError } from '../../api/client';
-import { useSession } from '../../stores/session';
 import { Copyright } from '../../layouts/AppLayout/Copyright';
 import { contractRule } from '../../components/form-validation';
 
 export function LoginPage() {
   useTranslation();
-  const { authenticate } = useSession();
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<AppError | null>(null);
   const submitting = useRef(false);
@@ -39,8 +37,7 @@ export function LoginPage() {
     setPending(true);
     setError(null);
     try {
-      const authenticated = await authenticationApi.login(parsed.data);
-      if (active.current) authenticate(authenticated);
+      await authenticationApi.login(parsed.data);
     } catch (cause) {
       if (active.current) setError(normalizeError(cause));
     } finally {

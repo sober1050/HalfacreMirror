@@ -1,4 +1,5 @@
-import { expect, test, type BrowserContext, type Locator, type Route } from '@playwright/test';
+import { sessionSnapshot, frontendTree } from './rbac-fixtures';
+import { expect, test, type BrowserContext, type Locator } from '@playwright/test';
 import {
   toResourceTree,
   effectiveResourceIds,
@@ -26,7 +27,9 @@ const treeNode = (scope: Locator, name: string) =>
   scope.locator('.ant-tree-treenode').filter({ hasText: name });
 
 async function mockSession(context: BrowserContext, session = user) {
-  await context.route('**/api/auth/me', (route) => route.fulfill({ json: session }));
+  await context.route('**/api/auth/me', (route) =>
+    route.fulfill({ json: sessionSnapshot(session) }),
+  );
 }
 
 for (const width of [1440, 1000, 390]) {
@@ -86,12 +89,13 @@ for (const width of [1440, 1000, 390]) {
     );
     await mockSession(context, {
       ...user,
-      resourceIds: catalog.map((resource) => resource.id),
-      resources: toResourceTree(catalog, () => ({
-        granted: true,
-        grantable: false,
-        manageable: false,
-      })),
+      resources: frontendTree(
+        toResourceTree(catalog, () => ({
+          granted: true,
+          grantable: false,
+          manageable: false,
+        })),
+      ),
       actionKeys: [],
     });
     await context.route('**/api/classes', (route) => route.fulfill({ json: [] }));
@@ -354,14 +358,13 @@ test('嵌套目录按后台路径加载页面，查询授权不展示写按钮',
   catalog.push(directory);
   await mockSession(context, {
     ...user,
-    resourceIds: catalog
-      .filter((resource) => resource.type !== 'button' && !resource.code.startsWith('action.'))
-      .map((resource) => resource.id),
-    resources: toResourceTree(catalog, (resource) => ({
-      granted: resource.type !== 'button' && !resource.code.startsWith('action.'),
-      grantable: false,
-      manageable: false,
-    })),
+    resources: frontendTree(
+      toResourceTree(catalog, (resource) => ({
+        granted: resource.type !== 'button' && !resource.code.startsWith('action.'),
+        grantable: false,
+        manageable: false,
+      })),
+    ),
     actionKeys: [],
   });
   const calls: string[] = [];
@@ -398,7 +401,9 @@ test('按钮的 API 定义删除后仍显示，403 保留表单与错误', async
   const catalog = fixtureResources.filter(
     (resource) => !(resource.method === 'POST' && resource.url === '/api/classes'),
   );
-  session.resources = fixtureResourceTree(catalog, session.resourceIds);
+  session.resources = frontendTree(
+    fixtureResourceTree(catalog, resourceIdsForPages(['workspace', 'classes'])),
+  );
   await mockSession(context, session);
   let attempts = 0;
   await context.route('**/api/classes', (route) => {
@@ -421,64 +426,6 @@ test('按钮的 API 定义删除后仍显示，403 保留表单与错误', async
   await expect(dialog.getByRole('button', { name: '创建班级', exact: true })).toBeEnabled();
   expect(attempts).toBe(1);
 });
-
-for (const response of ['success', 'failure'] as const) {
-  test(`旧退出请求取消后不影响重新登录的身份与Cookie ${response}`, async ({ page, context }) => {
-    let expired = false;
-    let loggedIn = false;
-    const nextUser = { ...user, id: '940000000000000099', displayName: '新登录账户' };
-    let captureLogout: (route: Route) => void = () => {};
-    const pendingLogout = new Promise<Route>((resolve) => {
-      captureLogout = resolve;
-    });
-    await context.route('**/api/auth/logout', captureLogout);
-    await context.route('**/api/auth/me', (route) => {
-      if (expired && !loggedIn)
-        return route.fulfill({ status: 401, json: { code: 'UNAUTHENTICATED' } });
-      return route.fulfill({ json: loggedIn ? nextUser : user });
-    });
-    await context.route('**/api/auth/login', (route) => {
-      loggedIn = true;
-      return route.fulfill({
-        json: nextUser,
-        headers: { 'Set-Cookie': 'hm_session=new-session; Path=/; HttpOnly; SameSite=Lax' },
-      });
-    });
-    await page.goto('/workspace');
-    await page.getByRole('button', { name: '委派管理员的账户菜单', exact: true }).click();
-    const cancelled = page.waitForEvent('requestfailed', {
-      predicate: (request) => new URL(request.url()).pathname === '/api/auth/logout',
-    });
-    await page.getByRole('menuitem', { name: '退出登录', exact: true }).click();
-    const logout = await pendingLogout;
-    expired = true;
-    await page.evaluate(() => window.dispatchEvent(new Event('focus')));
-    await expect(page.getByRole('button', { name: '登录工作空间', exact: true })).toBeVisible();
-    expect((await cancelled).failure()?.errorText).toContain('ABORTED');
-    await page.getByLabel('登录名', { exact: true }).fill('next.account');
-    await page.getByLabel('密码', { exact: true }).fill('new-password-123');
-    await page.getByRole('button', { name: '登录工作空间', exact: true }).click();
-    await expect(
-      page.getByRole('button', { name: '新登录账户的账户菜单', exact: true }),
-    ).toBeVisible();
-    await logout.fulfill({
-      status: response === 'success' ? 200 : 500,
-      json: response === 'success' ? { ok: true } : { code: 'INTERNAL_ERROR' },
-      headers: { 'Set-Cookie': 'hm_session=; Path=/; Max-Age=0; HttpOnly; SameSite=Lax' },
-    });
-    // Refresh after the old response is released so both local identity and browser cookie are checked.
-    const refreshed = page.waitForResponse('**/api/auth/me');
-    await page.evaluate(() => window.dispatchEvent(new Event('focus')));
-    await refreshed;
-    await expect(
-      page.getByRole('button', { name: '新登录账户的账户菜单', exact: true }),
-    ).toBeVisible();
-    await expect(page.locator('.ant-message-notice')).toHaveCount(0);
-    expect((await context.cookies()).find((cookie) => cookie.name === 'hm_session')?.value).toBe(
-      'new-session',
-    );
-  });
-}
 
 for (const width of [1440, 390]) {
   test(`清空资源图标后角色与学生删除仍有可见文字 ${width}px`, async ({
@@ -516,10 +463,13 @@ for (const width of [1440, 390]) {
         const path = new URL(request.url()).pathname;
         if (path === '/api/auth/me')
           return route.fulfill({
-            json: { ...user, resources: fixtureResourceTree(catalog, user.resourceIds) },
+            json: sessionSnapshot({
+              ...user,
+              resources: frontendTree(fixtureResourceTree(catalog, resourceIdsForPages())),
+            }),
           });
         if (path === '/api/resources')
-          return route.fulfill({ json: fixtureResourceTree(catalog, user.resourceIds) });
+          return route.fulfill({ json: fixtureResourceTree(catalog, resourceIdsForPages()) });
         if (path === '/api/resource-bindings')
           return route.fulfill({ json: fixtureResourceBindings });
         if (path.startsWith('/api/resources/') && request.method() === 'PATCH') {
@@ -599,7 +549,7 @@ for (const width of [1440, 390]) {
       route.fulfill({ json: { items: [role], total: 1, page: 1, pageSize: 10 } }),
     );
     await context.route('**/api/resources', (route) =>
-      route.fulfill({ json: fixtureAccess().resources }),
+      route.fulfill({ json: fixtureResourceTree(fixtureResources, resourceIdsForPages()) }),
     );
     await context.route(`**/api/roles/${role.id}/resources`, (route) => {
       const input = route.request().postDataJSON() as { resourceIds: string[] };
@@ -694,11 +644,10 @@ for (const width of [1440, 390]) {
     const grantWrites: string[][] = [];
     await context.route('**/api/auth/me', (route) =>
       route.fulfill({
-        json: {
+        json: sessionSnapshot({
           ...user,
-          resourceIds: [...granted],
-          resources: fixtureResourceTree(catalog, [...granted]),
-        },
+          resources: frontendTree(fixtureResourceTree(catalog, [...granted])),
+        }),
       }),
     );
     await context.route('**/api/roles/page?**', (route) =>

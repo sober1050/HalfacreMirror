@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { createHash } from 'node:crypto';
+import { createHash, randomBytes } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { entityIdSchema } from '@halfacre/contracts';
 import { Snowflake, ID_EPOCH, snowflake, slot } from '../src/platform/identifiers/index.js';
@@ -82,16 +82,19 @@ test('clock rollback, reservation failure and ownership loss stop allocation', a
   await assert.rejects(generator.next(), /ID_NODE_UNAVAILABLE/);
 });
 test('configuration is pure and refuses invalid API node ownership', () => {
-  const config = readConfig({ DATABASE_URL: 'postgresql://example/test', SNOWFLAKE_NODE_ID: '10' });
+  const required = {
+    DATABASE_URL: 'postgresql://example/test',
+    REDIS_URL: 'redis://localhost:6379',
+    AUTH_ROTATION_RECEIPT_KEY: randomBytes(32).toString('base64'),
+  };
+  const config = readConfig({ ...required, SNOWFLAKE_NODE_ID: '10' });
   assert.equal(config.nodeId, 10);
   assert.equal(config.appOrigin, 'http://localhost:5173');
   for (const node of ['0', '1', '1024', 'x'])
-    assert.throws(() =>
-      readConfig({ DATABASE_URL: 'postgresql://example/test', SNOWFLAKE_NODE_ID: node }),
-    );
+    assert.throws(() => readConfig({ ...required, SNOWFLAKE_NODE_ID: node }));
   assert.throws(() =>
     readConfig({
-      DATABASE_URL: 'postgresql://example/test',
+      ...required,
       NODE_ENV: 'production',
       APP_ORIGIN: 'http://example.com',
     }),
@@ -106,7 +109,9 @@ test('OpenAPI derives every public HTTP response and input from the live route c
   const serialized = JSON.stringify(document);
   assert.ok(serialized.includes('traceId'));
   assert.ok(serialized.includes('/api/audit/events'));
-  assert.ok(serialized.includes('hm_session'));
+  assert.ok(serialized.includes('hm_access'));
+  assert.ok(serialized.includes('hm_refresh'));
+  assert.ok(!serialized.includes('hm_session'));
 });
 test('fixed baseline identity matches the SQL and prohibits database reference constraints', async () => {
   const first = await readFile(new URL('../migrations/0001_platform.sql', import.meta.url), 'utf8');
@@ -116,6 +121,7 @@ test('fixed baseline identity matches the SQL and prohibits database reference c
     '0002_business.sql',
     '0003_audit.sql',
     '0004_resource_presentation.sql',
+    '0005_redis_sessions.sql',
   ]) {
     const sql = await readFile(new URL(`../migrations/${name}`, import.meta.url), 'utf8');
     assert.doesNotMatch(sql, /\bREFERENCES\b|\bFOREIGN\s+KEY\b|\bCREATE\s+TRIGGER\b/i);
@@ -225,6 +231,12 @@ test('registered writes prepare outside the transaction and send no success befo
     isAdmin: true,
   };
   registerAuthorization(app, {
+    async refresh() {
+      throw new Error('UNEXPECTED_REFRESH');
+    },
+    async logout() {
+      throw new Error('UNEXPECTED_LOGOUT');
+    },
     async read() {
       events.push('authorize-before-prepare');
       return user;

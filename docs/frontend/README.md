@@ -29,6 +29,7 @@
 
 | 能力                                       | 公开接口                                                                                                                                | 责任边界                                              |
 | ------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------- |
+| [登录设备](session-devices.md)             | SessionDevices(account?, onClose)                                                                                                       | 个人与受管账户终端查询、撤销及待同步状态              |
 | [HTTP 与会话](session-http.md)             | request、RequestError、advanceSessionGeneration；SessionProvider、useSession；withQuery                                                 | JSON 协议与身份快照；业务资源的迟到响应仍由调用方隔离 |
 | [机器错误适配](session-http.md#请求和错误) | AppError、ApplicationError、normalizeError、validationError                                                                             | 保存机器 code/params/issues，由反馈组件渲染当前语言   |
 | [三语与偏好](internationalization.md)      | Locale、locales、LANGUAGE_KEY、resolveLocale、i18n、t、LanguageSelector、useDocumentLanguage、LocalizedText、localizedMessage、roleName | 系统文案和偏好；不翻译业务数据、不重置页面状态        |

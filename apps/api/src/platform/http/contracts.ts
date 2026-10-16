@@ -28,6 +28,9 @@ export interface RouteContract {
   params?: z.ZodType;
   public?: boolean;
   access: 'public' | 'session' | 'resource';
+  credential?: 'access' | 'refresh' | 'logout';
+  execution?: 'database' | 'redis';
+  acceptsPending?: boolean;
 }
 export const routeContracts: RouteContract[] = [
   ...['/api/health', '/api/health/live', '/api/health/ready'].map((url) => ({
@@ -41,17 +44,72 @@ export const routeContracts: RouteContract[] = [
     method: 'POST',
     url: '/api/auth/login',
     body: c.loginSchema,
-    response: c.sessionUserSchema,
+    response: c.sessionSnapshotSchema,
     public: true,
     access: 'public' as const,
   },
-  { method: 'GET', url: '/api/auth/me', response: c.sessionUserSchema, access: 'session' },
+  { method: 'GET', url: '/api/auth/me', response: c.sessionSnapshotSchema, access: 'session' },
+  {
+    method: 'POST',
+    url: '/api/auth/refresh',
+    body: c.refreshSessionSchema,
+    response: c.sessionSnapshotSchema,
+    access: 'session',
+    credential: 'refresh',
+    execution: 'redis',
+  },
+  {
+    method: 'GET',
+    url: '/api/auth/sessions',
+    response: c.sessionDevicesSchema,
+    access: 'session',
+    execution: 'redis',
+  },
+  {
+    method: 'DELETE',
+    url: '/api/auth/sessions/:id',
+    params: path,
+    response: c.successSchema,
+    access: 'session',
+    execution: 'redis',
+  },
+  {
+    method: 'POST',
+    url: '/api/auth/logout-all',
+    response: c.successSchema,
+    access: 'session',
+    execution: 'redis',
+  },
+  {
+    method: 'GET',
+    url: '/api/accounts/:id/sessions',
+    params: path,
+    response: c.sessionDevicesSchema,
+    access: 'resource',
+  },
+  {
+    method: 'DELETE',
+    url: '/api/accounts/:id/sessions/:sessionId',
+    params: path.extend({ sessionId: c.entityIdSchema }),
+    response: c.operationResultSchema,
+    access: 'resource',
+    acceptsPending: true,
+  },
+  {
+    method: 'POST',
+    url: '/api/accounts/:id/logout-all',
+    params: path,
+    response: c.operationResultSchema,
+    access: 'resource',
+    acceptsPending: true,
+  },
   {
     method: 'POST',
     url: '/api/auth/logout',
     response: c.successSchema,
-    access: 'public',
-    public: true,
+    access: 'session',
+    credential: 'logout',
+    execution: 'redis',
   },
   {
     method: 'POST',
@@ -407,6 +465,7 @@ export function registerRoute(
     schema: {
       response: {
         [contract.status ?? 200]: jsonSchema(contract.response),
+        ...(contract.acceptsPending ? { 202: jsonSchema(contract.response) } : {}),
         '4xx': jsonSchema(c.apiErrorSchema),
         '5xx': jsonSchema(c.apiErrorSchema),
       },
@@ -421,13 +480,23 @@ export function registerRoute(
         );
         request.prepared = await configuration.prepare(request);
       }
-      return authorizeRequest(
+      const result = await authorizeRequest(
         app,
         request,
         contract.access,
-        !['GET', 'HEAD'].includes(contract.method),
+        contract.execution !== 'redis' && !['GET', 'HEAD'].includes(contract.method),
         async () => execute.call(this, request, reply),
+        contract.credential,
       );
+      if (request.identitySync) {
+        reply.header('X-Identity-Revision', request.identitySync.revision);
+        reply.header('X-Identity-Sync', request.identitySync.applied ? 'applied' : 'pending');
+      }
+      if (contract.acceptsPending) {
+        if (request.identitySync?.applied) return { ok: true };
+        reply.code(202);
+      }
+      return result;
     },
   });
 }
@@ -489,7 +558,13 @@ export function openApiDocument() {
     }
     (paths[url] ??= {})[route.method.toLowerCase()] = {
       operationId: contractId(route),
-      security: route.public ? [] : [{ session: [] }],
+      security: route.public
+        ? []
+        : route.credential === 'refresh'
+          ? [{ refresh: [] }]
+          : route.credential === 'logout'
+            ? [{}, { session: [] }, { refresh: [] }]
+            : [{ session: [] }],
       parameters,
       ...(route.body
         ? {
@@ -504,6 +579,14 @@ export function openApiDocument() {
           description: 'Success',
           content: { 'application/json': { schema: jsonSchema(route.response) } },
         },
+        ...(route.acceptsPending
+          ? {
+              202: {
+                description: 'Accepted',
+                content: { 'application/json': { schema: jsonSchema(route.response) } },
+              },
+            }
+          : {}),
         default: {
           description: 'Error',
           content: { 'application/json': { schema: jsonSchema(c.apiErrorSchema) } },
@@ -515,7 +598,10 @@ export function openApiDocument() {
     openapi: '3.1.0',
     info: { title: 'HalfacreMirror API', version: '1.0.0' },
     components: {
-      securitySchemes: { session: { type: 'apiKey', in: 'cookie', name: 'hm_session' } },
+      securitySchemes: {
+        session: { type: 'apiKey', in: 'cookie', name: 'hm_access' },
+        refresh: { type: 'apiKey', in: 'cookie', name: 'hm_refresh' },
+      },
     },
     paths,
   };

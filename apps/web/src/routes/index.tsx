@@ -16,8 +16,20 @@ import { pageRegistry } from './pages';
 
 export function ApplicationRoutes() {
   useTranslation();
-  const { user, loading, error, refresh } = useSession();
+  const { user, snapshot, loading, error, refresh } = useSession();
   const location = useLocation();
+  const [verifiedLocation, setVerifiedLocation] = useState<string | null>(null);
+  const expired = Boolean(snapshot && Date.parse(snapshot.session.accessExpiresAt) <= Date.now());
+  useEffect(() => {
+    if (!expired) return;
+    let active = true;
+    void refresh().finally(() => {
+      if (active) setVerifiedLocation(location.key);
+    });
+    return () => {
+      active = false;
+    };
+  }, [expired, location.key, refresh]);
   const pages = useMemo(() => pageResources(user?.resources ?? []), [user]);
   const homePath = pages.find((page) => page.pageKey === 'workspace')?.path ?? pages[0]?.path;
   const [knownPages, setKnownPages] = useState<{ accountId?: string; paths: string[] }>({
@@ -35,7 +47,7 @@ export function ApplicationRoutes() {
     }));
   }, [pages, user?.id]);
   const denied = knownPages.accountId === user?.id && knownPages.paths.includes(location.pathname);
-  if (loading) return <LoadingPage />;
+  if (loading || (expired && verifiedLocation !== location.key)) return <LoadingPage />;
   if (!user && error)
     return (
       <div className="connection-error">
@@ -55,7 +67,7 @@ export function ApplicationRoutes() {
   return (
     <Routes>
       <Route path="/login" element={user ? <Navigate to="/" replace /> : <LoginPage />} />
-      <Route element={<AppShell key={user?.id} />}>
+      <Route element={<AppShell key={snapshot?.session.id} />}>
         <Route
           path="/_system/resources"
           element={

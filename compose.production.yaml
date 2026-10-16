@@ -18,6 +18,18 @@ services:
       retries: 30
     restart: unless-stopped
 
+  redis:
+    image: redis:8-alpine@sha256:ba6e394f6acc2a695ef1b6944f161b9ca813711739be68319fa0db3470673f1d
+    command: ['redis-server', '--save', '', '--appendonly', 'no']
+    tmpfs:
+      - /data
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 3s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+
   api:
     build:
       context: .
@@ -29,6 +41,13 @@ services:
       HOST: 0.0.0.0
       PORT: 3001
       DATABASE_URL: ${DATABASE_URL:?Set DATABASE_URL in the deployment env file}
+      REDIS_URL: ${REDIS_URL:-redis://redis:6379}
+      REDIS_KEY_PREFIX: ${REDIS_KEY_PREFIX:-halfacre}
+      AUTH_ACCESS_TOKEN_TTL_SECONDS: ${AUTH_ACCESS_TOKEN_TTL_SECONDS:-900}
+      AUTH_REFRESH_TOKEN_TTL_SECONDS: ${AUTH_REFRESH_TOKEN_TTL_SECONDS:-604800}
+      AUTH_SESSION_ABSOLUTE_TTL_SECONDS: ${AUTH_SESSION_ABSOLUTE_TTL_SECONDS:-2592000}
+      AUTH_ROTATION_RECEIPT_TTL_SECONDS: ${AUTH_ROTATION_RECEIPT_TTL_SECONDS:-30}
+      AUTH_ROTATION_RECEIPT_KEY: ${AUTH_ROTATION_RECEIPT_KEY:?Set a base64 32-byte receipt key}
       APP_ORIGIN: ${APP_ORIGIN:?Set the public HTTPS origin}
       SNOWFLAKE_NODE_ID: ${SNOWFLAKE_NODE_ID:-10}
       SNOWFLAKE_MIGRATION_NODE_ID: ${SNOWFLAKE_MIGRATION_NODE_ID:-1}
@@ -38,6 +57,8 @@ services:
       TRUSTED_PROXY_CIDRS: ${TRUSTED_PROXY_CIDRS:-}
     depends_on:
       postgres:
+        condition: service_healthy
+      redis:
         condition: service_healthy
     healthcheck:
       test:

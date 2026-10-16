@@ -39,16 +39,23 @@
 
 ### API
 
-| 方法与路径                              | 权限                               | 输入                                           | 成功响应                                          |
-| --------------------------------------- | ---------------------------------- | ---------------------------------------------- | ------------------------------------------------- |
-| `GET /api/accounts`                     | 对应查询 API 资源                  | 可选 `search`、`status=active\|disabled`       | `200 Account[]`                                   |
-| `GET /api/accounts/page`                | 对应查询 API 资源                  | `search`、`status`、`page`、`pageSize`、`sort` | `200 { items: Account[], total, page, pageSize }` |
-| `POST /api/accounts`                    | 对应操作 API 资源                  | `{ username, displayName, password, roleIds }` | `201 Account`                                     |
-| `PATCH /api/accounts/:id`               | 资料编辑 API 资源与目标范围        | `{ displayName }`                              | `200 Account`                                     |
-| `PUT /api/accounts/:id/roles`           | 角色绑定 API 资源与目标/新角色范围 | `{ roleIds }`                                  | `200 Account`                                     |
-| `PUT /api/accounts/:id/status`          | 状态 API 资源与目标范围            | `{ status }`                                   | `200 Account`                                     |
-| `POST /api/accounts/:id/reset-password` | 对应操作 API 资源，另检查目标      | `{ password }`                                 | `200 { ok: true }`                                |
-| `GET /api/roles`                        | 对应角色查询 API 资源              | 可选 `search`                                  | `200 Role[]`，供账户角色选择器消费                |
+| 方法与路径                                     | 权限                                        | 输入                                           | 成功响应                                                   |
+| ---------------------------------------------- | ------------------------------------------- | ---------------------------------------------- | ---------------------------------------------------------- |
+| `GET /api/accounts`                            | 对应查询 API 资源                           | 可选 `search`、`status=active\|disabled`       | `200 Account[]`                                            |
+| `GET /api/accounts/page`                       | 对应查询 API 资源                           | `search`、`status`、`page`、`pageSize`、`sort` | `200 { items: Account[], total, page, pageSize }`          |
+| `POST /api/accounts`                           | 对应操作 API 资源                           | `{ username, displayName, password, roleIds }` | `201 Account`                                              |
+| `PATCH /api/accounts/:id`                      | 资料编辑 API 资源与目标范围                 | `{ displayName }`                              | `200 Account`                                              |
+| `PUT /api/accounts/:id/roles`                  | 角色绑定 API 资源与目标/新角色范围          | `{ roleIds }`                                  | `200 Account`                                              |
+| `PUT /api/accounts/:id/status`                 | 状态 API 资源与目标范围                     | `{ status }`                                   | `200 Account`                                              |
+| `POST /api/accounts/:id/reset-password`        | 对应操作 API 资源，另检查目标               | `{ password }`                                 | `200 { ok: true }`                                         |
+| `GET /api/roles`                               | 对应角色查询 API 资源                       | 可选 `search`                                  | `200 Role[]`，供账户角色选择器消费                         |
+| `GET /api/accounts/:id/sessions`               | accounts.sessions 对应接口及目标范围        | 无业务 body                                    | `200 SessionDevice[]`                                      |
+| `DELETE /api/accounts/:id/sessions/:sessionId` | accounts.revoke-sessions 对应接口及目标范围 | 指定终端 ID                                    | `{ ok: true }` 或 `202 { operationId, status: 'pending' }` |
+| `POST /api/accounts/:id/logout-all`            | accounts.revoke-sessions 对应接口及目标范围 | 无业务 body                                    | 已完成或同上 pending                                       |
+
+账户行的“登录设备”仅在点击后加载，撤销操作另需独立按钮能力；普通角色不会因新增按钮自动获授。[终端抽屉](../frontend/session-devices.md)显示终端摘要、当前设备、活动时间和有效期。管理员请求下线通过同事务审计与 outbox 发布，pending 表示处理中，不宣称已下线；完成结果以 Redis 应用及再次查询终端列表为准。个人终端入口使用[认证接口](authentication.md)，不要求账户管理菜单。
+
+身份变更成功响应包含 `X-Identity-Revision` 和 `X-Identity-Sync: applied|pending`。pending 的业务保存已提交，浏览器保留成功结果并显示精简同步状态，不自动重复提交。当前会话资源树可能在下次 `/me` 才反映新投影；服务端始终按 Redis 当前关系鉴权。
 
 `Account` 包含 `id, username, displayName, status, roleIds, roles, createdAt, manageable`；`roles` 包含稳定的 `id/code/name/builtIn`；`createdAt` 为 UTC ISO 字符串，由[公共 formatter](../frontend/date-time.md)按客户端时区展示完整创建时间，所有语言使用同一格式且不显示时区标签。返回不包含 `passwordHash`。`Role` 结构见 [角色管理](roles-authorization.md)。
 
@@ -71,7 +78,7 @@
 
 非管理员只能操作当前资源能力不超过自己的角色，且不能操作 `admin` 角色。更改账户或重置密码前，`assertManageableAccount` 会检查目标现有全部角色；创建/重新分配时，`assertAssignableRoles` 也检查新角色。账户列表的读取本身没有按“能否编辑”缩小范围，不能把页面按钮的可用状态理解为列表行过滤。
 
-角色绑定或状态更新事务确认至少还有一个 `active` 的管理员；若没有则 `409 LAST_ADMIN` 回滚，包含此前的账户更新及角色替换。停用和密码重置同时删除该账户全部会话；重新启用不复活旧会话。
+角色绑定或状态更新事务确认至少还有一个 `active` 的管理员；若没有则 `409 LAST_ADMIN` 回滚，包含此前的账户更新及角色替换。停用和密码重置在同一事务推进账户 credentialRevision 并记录 outbox；Redis 应用该版本后，旧终端及期间轮换的凭据失效。重新启用不回退版本，也不复活旧会话。
 
 | 错误                    | 触发条件                                                      |
 | ----------------------- | ------------------------------------------------------------- |
@@ -82,7 +89,9 @@
 | `409 ALREADY_EXISTS`    | 登录名唯一约束冲突                                            |
 | `409 LAST_ADMIN`        | 更新后将没有启用的管理员                                      |
 
-另有 [认证与通用错误](../backend/runtime.md#错误与响应)。权限修改在后续请求按数据库现状生效。
+另有 [认证与通用错误](../backend/runtime.md#错误与响应)。权限修改按 Redis 已应用的关系生效；数据库提交到发布之间允许延迟，不阻断同期请求。管理范围读取在一致数据库快照中比较操作者与目标，写入在同一持锁事务重新校验，不能把 Redis 旧管理员标志与新数据库资源混用。
+
+指定终端撤销在写入审计和 outbox 前还核对 Redis 中该终端的账户归属；已不存在的终端允许幂等完成，属于其他账户的终端返回 404，不记录成功的撤销请求。
 
 ## 使用与扩展
 
@@ -99,7 +108,7 @@
 | 场景               | 真实调用与结果                                                                                                                                                                                                          |
 | ------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 创建教师账户       | 具有账户创建 API 资源且可分配目标角色的操作者，向 `POST /api/accounts` 提交合法的 `username/displayName/password/roleIds`。收到 `201 Account` 后，`AccountsPage` 关闭创建表单并重查账户和角色列表；响应不包含密码摘要。 |
-| 不能停用最后管理员 | 向 `PUT /api/accounts/:id/status` 提交 `{ status: 'disabled' }`，若会使系统没有启用管理员，则返回 `409 LAST_ADMIN`。状态更新与会话撤销在同一事务回滚，页面应显示错误而非提前移除该管理员。                              |
+| 不能停用最后管理员 | 向 `PUT /api/accounts/:id/status` 提交 `{ status: 'disabled' }`，若会使系统没有启用管理员，则返回 `409 LAST_ADMIN`。状态、凭据版本、审计及待同步记录在同一事务回滚，页面应显示错误而非提前移除该管理员。                |
 
 ## 验证方式
 

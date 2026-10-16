@@ -5,12 +5,22 @@ import type {
   UpdateAccountRolesInput,
   UpdateAccountStatusInput,
   Success,
+  PendingOperation,
 } from '@halfacre/contracts';
 import { request } from './client';
 import { withQuery } from './paths';
 export const accountsPath = (query?: URLSearchParams) => withQuery('/accounts', query);
 export const accountsPagePath = (query?: URLSearchParams) => withQuery('/accounts/page', query);
 export const accountsApi = {
+  revokeSession: (id: string, sessionId: string) =>
+    request<Success | PendingOperation>(
+      `/accounts/${encodeURIComponent(id)}/sessions/${encodeURIComponent(sessionId)}`,
+      { method: 'DELETE' },
+    ),
+  logoutAll: (id: string) =>
+    request<Success | PendingOperation>(`/accounts/${encodeURIComponent(id)}/logout-all`, {
+      method: 'POST',
+    }),
   create: (body: CreateAccountInput) => request<Account>('/accounts', { method: 'POST', body }),
   update: (id: string, body: UpdateAccountInput) =>
     request<Account>(`/accounts/${encodeURIComponent(id)}`, { method: 'PATCH', body }),

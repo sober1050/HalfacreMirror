@@ -1,3 +1,4 @@
+import { SessionDevices } from '../../components/SessionDevices/SessionDevices';
 import { useAccess } from '../../hooks/useAccess';
 import { Access } from '../../components/Access';
 import { localizedMessage } from '../../components/LocalizedText';
@@ -66,6 +67,7 @@ export function AccountsPage() {
   const loading = accountList.loading;
   const error = accountList.error;
   const load = accountList.reload;
+  const [sessionsTarget, setSessionsTarget] = useState<Account | null>(null);
   const [rolesTarget, setRolesTarget] = useState<Account | null>(null);
   const canManage = (account: Account) => account.manageable;
 
@@ -322,6 +324,16 @@ export function AccountsPage() {
               key: 'actions',
               render: (_, account) => (
                 <div className="row-actions">
+                  <Access action="accounts.sessions">
+                    <Button
+                      type="text"
+                      size="small"
+                      disabled={!canManage(account)}
+                      onClick={() => setSessionsTarget(account)}
+                    >
+                      {t('sessions:title')}
+                    </Button>
+                  </Access>
                   <Access action="accounts.update">
                     <Button
                       size="small"
@@ -383,6 +395,13 @@ export function AccountsPage() {
         />
       </div>
 
+      {sessionsTarget && can('accounts.sessions') && (
+        <SessionDevices
+          key={sessionsTarget.id}
+          account={sessionsTarget}
+          onClose={() => setSessionsTarget(null)}
+        />
+      )}
       <AppModal
         title={editing === 'new' ? t('accounts:createTeacherAccount') : t('accounts:editAccount')}
         open={editing !== null && can(editing === 'new' ? 'accounts.create' : 'accounts.update')}

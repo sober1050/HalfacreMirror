@@ -62,3 +62,11 @@ Vite 使用独立的 `node_modules/.cache/vite-browser-isolated` 优化缓存，
 [文档检查器](../../scripts/check-docs.mjs)验证结构和链接，不执行任意代码块。[文档测试](../../tests/docs-check.test.mjs)会从白名单文档提取并执行真实示例。
 
 交付分别列出本次执行、跳过、未执行及环境阻塞；不得把测试文件、历史结果、模拟API或文档链接称为真实数据库或视觉验收结果。
+
+## Redis 与双 token 验收
+
+`pnpm test:integration` 和 `pnpm test:browser:isolated` 运行器始终创建本作业私有 Redis 容器，禁用 RDB/AOF，设置唯一前缀和随机回执密钥，结束后销毁自有容器。数据库仍可通过 `TEST_DATABASE_ADMIN_URL` 创建独立 `_test` 库；不使用开发 `.env` 或共享 Redis 兜底。直接运行 API 集成入口还必须提供 `TEST_REDIS_URL` 与隔离前缀，缺少环境不能当成完整验收成功。
+
+会话验收覆盖独立终端、双 token 轮换、同次回执恢复、单端与全部注销、密码/停用代数、Redis 不可用、API 重启和 Redis 重建。普通鉴权、`/me`、refresh 需要证明无 PostgreSQL 查询。权限变更测试区分数据库已提交与 Redis 已应用，验证迟到/重复发布不会倒退版本；不再以“数据库提交立即影响所有请求”为前提。
+
+浏览器验收覆盖桌面与移动设备、两标签页同时续期、拿锁后复核、旧 401 和旧 refresh 不误退出、新账户不执行旧写入、网络结果不明不重发业务写入，以及登录终端管理三语界面。`pnpm test:release` 使用生产 HTTPS 制品检查两份持久 Secure Cookie、刷新轮换、API 重启保留登录、Redis 重建拒绝旧双 token、数据库恢复后的新登录与业务隔离。

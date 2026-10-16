@@ -8,6 +8,27 @@
 
 业务层提供错误码和机器参数；HTTP 适配负责状态、关联标识和隐藏内部异常；[Web 错误适配](../../apps/web/src/common/errors.ts) 在当前语言下展示，未知 code 使用安全兜底。网络失败、非 JSON 响应和 Worker 错误同样转为机器对象。页面、列表及会话保存错误对象，切换语言无需重新请求即可更新现有反馈。
 
+## 会话恢复与同步结果
+
+登录错误 INVALID_CREDENTIALS 不触发自动续期。普通认证失败只有在注册鉴权层确认业务尚未执行时，客户端才可进入一次恢复并最多重发一次原请求；结果不明的写入不自动重发。
+
+| HTTP / code                                                                            | 语义与客户端处理                                                                           |
+| -------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
+| 401 ACCESS_TOKEN_MISSING / ACCESS_TOKEN_INVALID / ACCESS_TOKEN_EXPIRED                 | 锁内复核当前 Cookie，必要时尝试 refresh；索引已清除时不强行区分过期与未知                  |
+| 401 SESSION_REVOKED / ACCOUNT_DISABLED / REFRESH_TOKEN_EXPIRED / REFRESH_TOKEN_INVALID | 锁内确认没有更新的有效会话后清本地身份                                                     |
+| 409 REFRESH_STALE                                                                      | 旧 refresh 已消费；复核当前 Cookie 或同次回执，不直接注销新终端                            |
+| 409 SESSION_CHANGED                                                                    | X-Expected-Session 与真实会话不符；业务未执行，取消旧意图，不以新身份重放                  |
+| 403 FORBIDDEN                                                                          | 无当前 API 能力、管理范围不足或来源检查失败；不自动续期或重发，业务 403 可合并刷新前端权限 |
+| 503 SERVICE_UNAVAILABLE                                                                | Redis 不可用、初始化缺失或认证协调不可用；保留本地身份和草稿，不回退到旧缓存               |
+| 429 RATE_LIMITED                                                                       | 稍后重试，不当作注销                                                                       |
+| NETWORK_ERROR                                                                          | 网络结果不明，保留身份，不自动重复业务写入                                                 |
+
+普通 401、403、409 与 refresh 失败不发送清 Cookie 响应。只有显式注销清准确 name/path/domain；避免旧失败响应删除另一个标签页刚换好的 Cookie。Web Locks 串行认证 Cookie 操作，广播只发送非敏感元数据，具体边界见[HTTP 与会话](../frontend/session-http.md)。
+
+身份管理成功响应可附 `X-Identity-Revision: <数字版本>` 和 `X-Identity-Sync: applied|pending`。pending 不是错误：数据库业务、审计与增量记录已经提交，Redis 尚未确认应用；不阻断同期请求，也不能提示“保存失败”让用户重复提交。前端只在 pending 时显示精简同步状态，`/me` 的 authorizationRevision 追上后移除。
+
+管理员终端撤销成功应用返回 `{ ok: true }`；尚待应用返回 `202 { operationId, status: 'pending' }`。此状态与业务错误体分开，终端 UI 显示处理中，审计记录的是撤销请求。本人改密后的“密码已修改，退出未完成”是客户端组合操作状态，不伪造一个服务器密码保存失败码。
+
 ## 字段问题
 
 `validationIssues` 把 Zod 错误转换为 `{ path, code, params? }`。路径只包含字符串或数字；限制值用 `min/max` 表达，禁止传入原始字段值。

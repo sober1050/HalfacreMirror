@@ -9,6 +9,7 @@
 | 配置、启动、关闭、HTTP 和健康  | [运行时](runtime.md)               | bootstrap 拥有资源，入口拥有进程      |
 | 空库安装、lineage、模型和 seed | [数据库](database.md)              | 新库基线，旧库拒绝；保留现有本地库    |
 | 认证、权限、归属、最后管理员   | [授权](authorization.md)           | 锁内重新认证，不信任浏览器展示权限    |
+| Redis 连接、身份缓存与同步     | [增量投影](redis-projection.md)    | 共享关系、事务 outbox、无阻断发布     |
 | 跨模块原子性和删除影响         | [事务](transactions.md)            | 不透明 context，发起用例拥有提交      |
 | 雪花与节点生命周期             | [发号](identifiers.md)             | 专用连接占用，先提交水位再发号        |
 | 事件时间与测试时钟             | [Clock](clock.md)                  | UTC 时间点、明确来源                  |

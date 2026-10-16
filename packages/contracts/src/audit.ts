@@ -13,6 +13,7 @@ export const auditActions = [
   'account.updated',
   'account.password_reset',
   'account.password_changed',
+  'account.sessions_revocation_requested',
   'role.created',
   'role.updated',
   'role.deleted',

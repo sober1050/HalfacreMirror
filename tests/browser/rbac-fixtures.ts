@@ -9,6 +9,10 @@ import {
   type Resource,
   type ResourceBindings,
   type SessionUser,
+  type SessionSnapshot,
+  type ResourceNode,
+  type FrontendResourceNode,
+  frontendResourceNodeSchema,
 } from '../../packages/contracts/src/index';
 
 const ids = new Map(
@@ -73,13 +77,37 @@ export function fixtureResourceTree(resources: readonly Resource[], rawIds: read
 /** Session fixtures keep raw role IDs separate from runtime API inheritance. */
 export function fixtureAccess(
   pages: readonly PageKey[] = pageKeys,
-): Pick<SessionUser, 'resourceIds' | 'resources' | 'actionKeys'> {
+): Pick<SessionUser, 'resources' | 'actionKeys'> {
   const rawIds = resourceIdsForPages(pages);
   const effective = effectiveResourceIds(fixtureResources, rawIds);
   const resources = fixtureResources.filter((resource) => effective.has(resource.id));
   return {
-    resourceIds: rawIds,
-    resources: fixtureResourceTree(resources, rawIds),
+    resources: frontendTree(fixtureResourceTree(resources, rawIds)),
     actionKeys: resources.flatMap((resource) => (resource.actionKey ? [resource.actionKey] : [])),
+  };
+}
+
+/** Browser contracts intentionally omit every API node and backend-only field. */
+export function frontendTree(
+  nodes: readonly (ResourceNode | FrontendResourceNode)[],
+): FrontendResourceNode[] {
+  return nodes.flatMap((node) =>
+    node.type === 'api'
+      ? []
+      : [frontendResourceNodeSchema.parse({ ...node, children: frontendTree(node.children) })],
+  );
+}
+
+export function sessionSnapshot(user: SessionUser): SessionSnapshot {
+  return {
+    user: { ...user, resources: frontendTree(user.resources) },
+    authorizationRevision: '1',
+    session: {
+      id: user.id,
+      tokenRevision: 1,
+      accessExpiresAt: new Date(Date.now() + 900_000).toISOString(),
+      refreshExpiresAt: new Date(Date.now() + 604_800_000).toISOString(),
+      absoluteExpiresAt: new Date(Date.now() + 2_592_000_000).toISOString(),
+    },
   };
 }

@@ -1,3 +1,4 @@
+import { sessionSnapshot } from './rbac-fixtures';
 import { test, expect } from '@playwright/test';
 import { fixtureAccess } from './rbac-fixtures';
 
@@ -13,14 +14,14 @@ for (const width of [1440, 390, 320]) {
         const url = new URL(route.request().url());
         if (url.pathname === '/api/auth/me')
           return route.fulfill({
-            json: {
+            json: sessionSnapshot({
               id: '900719925474099312',
               username: 'teacher',
               displayName: '测试教师',
               roles: [],
               ...fixtureAccess(['workspace', 'audit']),
               isAdmin: true,
-            },
+            }),
           });
         if (url.pathname === '/api/audit/events') {
           queries.push(url);

@@ -120,7 +120,7 @@
     "cancel": "取消",
     "saveChanges": "保存修改",
     "resetPasswordFor": "重置「{{v0}}」的密码",
-    "resettingEndsAllSessionsForThisAccountImmediately": "重置后，该账户的所有登录会话将立即失效。",
+    "resettingEndsAllSessionsForThisAccountImmediately": "重置后，此账户的登录设备将下线。",
     "newPassword": "新密码",
     "atLeast12Characters": "12–128 位字符",
     "confirmPasswordReset": "确认重置密码",
@@ -128,7 +128,9 @@
     "enable": "启用",
     "theAccountFor": "{{v0}}「{{v1}}」的账户？",
     "theAccountWillBeSignedOutAndCannotSign": "账户将退出登录并停用，数据保留。",
-    "confirm": "确认{{v0}}"
+    "confirm": "确认{{v0}}",
+    "sessions": "登录设备",
+    "revokeSessions": "下线"
   },
   "attendance": {
     "attendanceRecords": "点名记录",
@@ -450,7 +452,7 @@
     "WRONG_PASSWORD": "当前密码不正确。",
     "PASSWORD_MISMATCH": "两次输入的新密码不一致，请检查后重试。",
     "ALREADY_EXISTS": "该记录已存在，请使用其他标识。",
-    "RATE_LIMITED": "请求过于频繁，请稍后重试。",
+    "RATE_LIMITED": "请求过于频繁，请稍后重试",
     "INVALID_INPUT": "输入不符合要求，请检查后重试。",
     "VALIDATION_FAILED": "输入不符合要求，请检查后重试。",
     "INVALID_REQUEST": "请求格式不符合要求，或内容过大。",
@@ -550,7 +552,17 @@
       "groupFields": "分组不能绑定页面或接口",
       "apiName": "请输入接口功能名称",
       "apiIcon": "接口不能设置图标"
-    }
+    },
+    "ACCESS_TOKEN_EXPIRED": "登录凭据已过期",
+    "ACCESS_TOKEN_MISSING": "请重新登录",
+    "ACCESS_TOKEN_INVALID": "登录凭据无效",
+    "SESSION_REVOKED": "此设备已下线",
+    "REFRESH_TOKEN_EXPIRED": "登录已过期，请重新登录",
+    "REFRESH_TOKEN_INVALID": "请重新登录",
+    "ACCOUNT_DISABLED": "账户已停用",
+    "REFRESH_STALE": "登录凭据已更新，请重试",
+    "SESSION_CHANGED": "登录账户已变更，请重试",
+    "SERVICE_UNAVAILABLE": "服务暂不可用，请稍后重试"
   },
   "audit": {
     "title": "审计日志",
@@ -587,7 +599,8 @@
         "created": "创建资源",
         "updated": "更新资源",
         "deleted": "删除资源"
-      }
+      },
+      "account.sessions_revocation_requested": "请求注销账户设备"
     },
     "targets": {
       "account": "账户",
@@ -614,11 +627,18 @@
       "actionKey": "操作",
       "method": "请求方法",
       "url": "接口路径",
-      "iconKey": "图标"
+      "iconKey": "图标",
+      "operationId": "操作编号",
+      "scope": "注销范围",
+      "sessionId": "终端编号"
     },
     "status": {
       "active": "正常",
       "disabled": "已停用"
+    },
+    "sessionScope": {
+      "terminal": "指定终端",
+      "all": "全部终端"
     }
   },
   "table": {
@@ -731,7 +751,10 @@
       "attendanceComplete": "完成点名",
       "randomClasses": "查询随机点名班级",
       "randomRoster": "查询随机点名名册",
-      "auditEvents": "查询审计记录"
+      "auditEvents": "查询审计记录",
+      "accountSessions": "查询账户登录设备",
+      "accountSessionRevoke": "注销账户指定设备",
+      "accountSessionsRevoke": "注销账户全部设备"
     },
     "icons": {
       "folder": "文件夹",
@@ -777,5 +800,25 @@
   "randomRollCall": {
     "draw": "抽取",
     "restart": "重新开始"
+  },
+  "sessions": {
+    "title": "登录设备",
+    "accountDevices": "{{name}} · 登录设备",
+    "revokeAll": "全部下线",
+    "revoke": "下线",
+    "current": "当前设备",
+    "device": "设备",
+    "activity": "活动时间",
+    "created": "登录时间",
+    "lastSeen": "最近活动",
+    "expires": "有效期至",
+    "empty": "暂无登录设备",
+    "unknownDevice": "未知设备",
+    "processing": "处理中",
+    "confirmAll": "此账户的全部登录设备将下线。",
+    "confirmOne": "此设备将下线，需要重新登录。",
+    "passwordSavedLogoutFailed": "密码已修改，退出未完成",
+    "refresh": "刷新",
+    "syncPending": "变更同步中"
   }
 }

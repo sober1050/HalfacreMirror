@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { randomUUID } from 'node:crypto';
+import { randomBytes, randomUUID } from 'node:crypto';
 import { mkdtemp, mkdir, rm, writeFile } from 'node:fs/promises';
 import { request } from 'node:https';
 import { tmpdir } from 'node:os';
@@ -27,6 +27,14 @@ const values = {
   POSTGRES_PASSWORD: password,
   POSTGRES_DB: database,
   DATABASE_URL: `postgresql://halfacre:${password}@postgres:5432/${database}`,
+  REDIS_URL: 'redis://redis:6379',
+  TEST_REDIS_OWNED: '1',
+  REDIS_KEY_PREFIX: project,
+  AUTH_ROTATION_RECEIPT_KEY: randomBytes(32).toString('base64'),
+  AUTH_ACCESS_TOKEN_TTL_SECONDS: '900',
+  AUTH_REFRESH_TOKEN_TTL_SECONDS: '604800',
+  AUTH_SESSION_ABSOLUTE_TTL_SECONDS: '2592000',
+  AUTH_ROTATION_RECEIPT_TTL_SECONDS: '30',
   APP_ORIGIN: origin,
   SITE_ADDRESS: 'localhost',
   TLS_CONFIG: 'tls internal',
@@ -153,7 +161,7 @@ try {
   await saveEnvironment();
   await compose(['build']);
   started = true;
-  await compose(['up', '--detach', '--wait', 'postgres']);
+  await compose(['up', '--detach', '--wait', 'postgres', 'redis']);
   await compose(['run', '--rm', '--no-deps', 'api', 'node', 'dist/migrate.js']);
   await compose(['run', '--rm', '--no-deps', 'api', 'node', 'dist/migrate.js']);
   await compose(['run', '--rm', '--no-deps', 'api', 'node', 'dist/seed.js']);
@@ -175,14 +183,39 @@ try {
     body: { username: 'admin', password: adminPassword },
   });
   assert.equal(login.status, 200, login.body);
-  const sessionCookie = login.headers['set-cookie']?.[0];
-  assert.ok(
-    sessionCookie &&
-      /HttpOnly/i.test(sessionCookie) &&
-      /Secure/i.test(sessionCookie) &&
-      /SameSite=Strict/i.test(sessionCookie),
+  const cookieHeader = (response) =>
+    (response.headers['set-cookie'] ?? [])
+      .filter((value) => value.startsWith('hm_access=') || value.startsWith('hm_refresh='))
+      .map((value) => value.split(';')[0])
+      .join('; ');
+  const tokenCookies = login.headers['set-cookie'].filter((value) =>
+    /^hm_(access|refresh)=/.test(value),
   );
-  const cookie = sessionCookie.split(';')[0];
+  assert.equal(tokenCookies.length, 2);
+  for (const cookie of tokenCookies) {
+    assert.match(cookie, /HttpOnly/i);
+    assert.match(cookie, /Secure/i);
+    assert.match(cookie, /SameSite=Strict/i);
+    assert.match(cookie, /Max-Age=\d+/i);
+  }
+  assert.match(
+    tokenCookies.find((value) => value.startsWith('hm_access=')),
+    /Path=\/api(?:;|$)/,
+  );
+  assert.match(
+    tokenCookies.find((value) => value.startsWith('hm_refresh=')),
+    /Path=\/api\/auth(?:;|$)/,
+  );
+  let cookie = cookieHeader(login);
+  const renewed = await http('/api/auth/refresh', {
+    method: 'POST',
+    cookie,
+    body: { rotationId: randomUUID() },
+  });
+  assert.equal(renewed.status, 200, renewed.body);
+  assert.notEqual(cookieHeader(renewed), cookie);
+  assert.equal((await http('/api/auth/me', { cookie })).status, 401);
+  cookie = cookieHeader(renewed);
   assert.equal(
     (
       await http('/api/classes', {
@@ -234,7 +267,7 @@ try {
     body: { username: 'restore-teacher', password: teacherPassword },
   });
   assert.equal(teacherLogin.status, 200, teacherLogin.body);
-  const teacherCookie = teacherLogin.headers['set-cookie'][0].split(';')[0];
+  let teacherCookie = cookieHeader(teacherLogin);
   assert.equal(
     (
       await http('/api/classes', {
@@ -310,12 +343,41 @@ try {
   );
   values.DATABASE_URL = `postgresql://halfacre:${password}@postgres:5432/${restored}`;
   await saveEnvironment();
+  await compose(['restart', 'redis']);
   await compose(['up', '--detach', '--no-deps', '--force-recreate', '--wait', 'api']);
   await waitUntilReady(async () => (await http('/api/health/ready')).status === 200);
   assert.equal(
+    (await http('/api/auth/me', { cookie })).status,
+    401,
+    'Redis restart must not restore old access',
+  );
+  assert.equal(
+    (
+      await http('/api/auth/refresh', {
+        method: 'POST',
+        cookie,
+        body: { rotationId: randomUUID() },
+      })
+    ).status,
+    401,
+    'Redis restart must not restore old refresh',
+  );
+  const restoredLogin = await http('/api/auth/login', {
+    method: 'POST',
+    body: { username: 'admin', password: adminPassword },
+  });
+  assert.equal(restoredLogin.status, 200, restoredLogin.body);
+  cookie = cookieHeader(restoredLogin);
+  const restoredTeacher = await http('/api/auth/login', {
+    method: 'POST',
+    body: { username: 'restore-teacher', password: teacherPassword },
+  });
+  assert.equal(restoredTeacher.status, 200, restoredTeacher.body);
+  teacherCookie = cookieHeader(restoredTeacher);
+  assert.equal(
     (await http(`/api/classes/${classroom.id}/students`, { cookie })).status,
     200,
-    'restored sessions and roster must remain usable',
+    'restored roster must remain usable after a fresh login',
   );
   const teacherClasses = await http('/api/classes', { cookie: teacherCookie });
   assert.equal(teacherClasses.status, 200, teacherClasses.body);
@@ -343,13 +405,16 @@ try {
       'fresh-install',
       'repeat-migration',
       'https-proxy',
-      'secure-cookie',
+      'persistent-dual-secure-cookie',
+      'refresh-rotation',
+      'api-restart-keeps-session',
       'forwarded-header-rate-limit',
       'private-metrics',
       'authorization',
       'no-foreign-keys',
       'backup-restore-all-rows',
-      'restored-session',
+      'redis-restart-invalidates-old-session',
+      'fresh-login-after-restore',
       'restored-account-isolation',
       'restored-audit',
       'generator-after-restore',
@@ -369,7 +434,10 @@ try {
     );
     await writeFile(
       join(root, 'test-results/release/compose.log'),
-      logs.replaceAll(password, '[REDACTED]').replaceAll(adminPassword, '[REDACTED]'),
+      logs
+        .replaceAll(password, '[REDACTED]')
+        .replaceAll(adminPassword, '[REDACTED]')
+        .replaceAll(values.AUTH_ROTATION_RECEIPT_KEY, '[REDACTED]'),
     );
   }
   throw error;

@@ -9,7 +9,7 @@
 | 任务                               | 模块说明                                 | 主要 Web 消费者                            | 主要数据与归属                           |
 | ---------------------------------- | ---------------------------------------- | ------------------------------------------ | ---------------------------------------- |
 | 调整工作台入口、个人概览           | [工作台](workspace.md)                   | `WorkspacePage`                            | 当前 `SessionUser`，无独立业务表         |
-| 登录、退出、改密、会话失效         | [身份认证](authentication.md)            | `LoginPage`、`SessionProvider`、`AppShell` | `accounts`、`sessions`                   |
+| 登录、续期、终端注销与改密         | [身份认证](authentication.md)            | `LoginPage`、`SessionProvider`、`AppShell` | PostgreSQL 账户、Redis 终端与权限投影    |
 | 创建账户、角色分配、停用、重置密码 | [账户管理](accounts.md)                  | `AccountsPage`                             | 全局账户与 `account_roles`               |
 | 维护角色名称、删除角色             | [角色管理](roles-authorization.md)       | `RolesPage`                                | 全局 `roles`                             |
 | 授予资源、维护权限边界             | [资源授权](roles-authorization.md)       | `RoleResourcesDrawer`                      | `role_resources` 与持久化资源树          |

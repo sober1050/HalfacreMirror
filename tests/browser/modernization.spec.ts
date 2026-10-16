@@ -1,8 +1,15 @@
+import { sessionSnapshot } from './rbac-fixtures';
 import { resolve } from 'node:path';
 import { createRequire } from 'node:module';
 import { test, expect, type BrowserContext, type Locator, type Page } from '@playwright/test';
 import { accountsPageFixture, pageFixture } from './paged-fixtures';
-import { fixtureAccess, fixtureResourceBindings, resourceIdsForPages } from './rbac-fixtures';
+import {
+  fixtureAccess,
+  fixtureResourceBindings,
+  fixtureResourceTree,
+  fixtureResources,
+  resourceIdsForPages,
+} from './rbac-fixtures';
 import {
   type Account,
   type Classroom,
@@ -66,11 +73,11 @@ async function mock(context: BrowserContext, admin = true) {
       calls.push(path);
       if (path === '/api/auth/me')
         return route.fulfill({
-          json: {
+          json: sessionSnapshot({
             ...user,
             isAdmin: admin,
             ...fixtureAccess(admin ? undefined : ['workspace', 'random-roll-call', 'audit']),
-          },
+          }),
         });
       if (path === '/api/accounts' && route.request().method() === 'POST')
         return route.fulfill({
@@ -125,7 +132,7 @@ async function mock(context: BrowserContext, admin = true) {
             },
             'code:asc',
           ),
-        '/api/resources': fixtureAccess().resources,
+        '/api/resources': fixtureResourceTree(fixtureResources, resourceIdsForPages()),
         '/api/resource-bindings': fixtureResourceBindings,
         '/api/classes': [classroom],
         [`/api/classes/${classId}/students`]: [student],
@@ -475,7 +482,16 @@ for (const { locale, width } of [
   }, testInfo) => {
     const writes = await prepareFormValidation(page, context, locale, width);
     await page.route('**/api/auth/me', (route) =>
-      route.fulfill({ status: 401, json: { code: 'UNAUTHENTICATED' } }),
+      route.fulfill({
+        status: 401,
+        json: { code: 'ACCESS_TOKEN_MISSING', traceId: 'login-fixture' },
+      }),
+    );
+    await page.route('**/api/auth/refresh', (route) =>
+      route.fulfill({
+        status: 401,
+        json: { code: 'REFRESH_TOKEN_INVALID', traceId: 'login-fixture' },
+      }),
     );
     await page.goto('/login');
     expect(await page.evaluate(() => navigator.language)).toBe('zh-CN');
@@ -498,7 +514,8 @@ for (const { locale, width } of [
     await expect(page.locator('html')).toHaveAttribute('lang', nextLocale);
     await expect(form.getByLabel(next.username, { exact: true })).toHaveValue('draft.teacher');
     await inlineError(page, form, next.password, next.minimum(1));
-    expect(writes).toEqual([]);
+    // Initial authentication recovery is expected; invalid form drafts never submit login.
+    expect(writes).toEqual(['POST /api/auth/refresh']);
     await page.screenshot({ path: testInfo.outputPath(`login-validation-${locale}-${width}.png`) });
   });
 

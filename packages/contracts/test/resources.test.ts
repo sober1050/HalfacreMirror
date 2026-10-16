@@ -188,7 +188,7 @@ test('resource schemas reject unsupported bindings and emit recursive response J
   for (const schema of [resourceNodeSchema, sessionUserSchema]) assert.ok(z.toJSONSchema(schema));
 });
 
-test('sessions preserve raw resource IDs even when deleted definitions are absent from their tree', () => {
+test('frontend sessions omit raw resource IDs and deleted definitions', () => {
   const user = sessionUserSchema.parse({
     id: '1',
     username: 'teacher',
@@ -199,7 +199,7 @@ test('sessions preserve raw resource IDs even when deleted definitions are absen
     actionKeys: [],
     isAdmin: false,
   });
-  assert.deepEqual(user.resourceIds, ['99999']);
+  assert.equal('resourceIds' in user, false);
   assert.deepEqual(user.resources, []);
   assert.deepEqual(user.actionKeys, []);
 });

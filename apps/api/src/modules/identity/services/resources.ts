@@ -1,3 +1,4 @@
+import type { AuthenticatedActor } from '../public.js';
 import {
   ACTION_BINDINGS,
   API_NAMES,
@@ -6,7 +7,6 @@ import {
   resourceSelectionDependencies,
   type Resource,
   type ResourceInput,
-  type SessionUser,
 } from '@halfacre/contracts';
 import type { Connection } from '../../../platform/database/client.js';
 import { routeContracts } from '../../../platform/http/contracts.js';
@@ -150,7 +150,7 @@ function semanticKey(resource: Resource | ResourceInput) {
 }
 export async function assertResourceScope(
   connection: Connection,
-  actor: SessionUser,
+  actor: AuthenticatedActor,
   all: Resource[],
   before: Resource | null,
   candidate: Resource | null,
