@@ -17,7 +17,7 @@
 | `ErrorContent` | 必填 `error: AppError`                             | 按当前语言渲染机器错误，未知 code/field 安全兜底；无网络副作用                    | 字段规则、ErrorNotice、message 反馈                        |
 | `ErrorNotice`  | 必填 `message: AppError`；可选 `retry: () => void` | `role="alert"`；当前语言的失败标题；有回调才显示“重试”                            | `DataTable`、`AppShell`、`LoginPage`、各管理/班级/点名表单 |
 | `LoadingPage`  | 无                                                 | `role="status"`、名称“正在加载”，全页 `Spin` 与提示                               | `ApplicationRoutes` 的首次会话加载                         |
-| `EmptyState`   | 必填 `description: string`                         | `Empty.PRESENTED_IMAGE_SIMPLE` 与简短空状态；没有按钮、请求状态或独立 live region | `DataTable.emptyDescription`、班级/授权选择器等            |
+| `EmptyState`   | 必填 `description: string`                         | `Empty.PRESENTED_IMAGE_SIMPLE` 与简短空状态；没有按钮、请求状态或独立 live region | `DataTable.emptyDescription`、班级与随机点名选择器         |
 
 使用 `LoadingPage` 表示整个应用尚未准备好；列表局部加载使用 `DataTable.loading`，避免替换掉可继续操作的全页内容。使用 `EmptyState` 表示真正的空结果，以“暂无班级”“无匹配结果”等短语区分未创建与查询无匹配；不附操作教程或权限解释。错误提示不能被空状态掩盖。
 
@@ -38,7 +38,7 @@
 
 ## 真实消费者
 
-- [ApplicationRoutes](../../apps/web/src/routes/index.tsx)仅在初次会话加载使用 `LoadingPage`。
+- [ApplicationRoutes](../../apps/web/src/routes/index.tsx)仅在初次会话加载时使用 `LoadingPage`；登录后的凭据续期保留当前业务树，临时恢复失败由壳的 `ErrorNotice` 显示。
 - [`DataTable/index.tsx`](../../apps/web/src/components/DataTable/index.tsx)、[`AppShell.tsx`](../../apps/web/src/layouts/AppLayout/AppShell.tsx) 和 [`LoginPage.tsx`](../../apps/web/src/pages/login/LoginPage.tsx) 呈现 `ErrorNotice`。
 - [`ClassesPage.tsx`](../../apps/web/src/pages/classes/ClassesPage.tsx)、[`ClassStudents.tsx`](../../apps/web/src/pages/classes/components/ClassStudents.tsx) 与 [`AttendanceSession.tsx`](../../apps/web/src/pages/attendance/components/AttendanceSession.tsx) 组合空结果、请求失败与重试。
 - [`RoleResourcesDrawer.tsx`](../../apps/web/src/pages/roles/RoleResourcesDrawer.tsx) 的失效资源、缺少上级与功能配置缺项使用 warning Alert；[`StudentImportModal.tsx`](../../apps/web/src/pages/classes/components/StudentImportModal.tsx) 的预览校验列表使用 error Alert，保留行号、前十条错误和额外错误数量。

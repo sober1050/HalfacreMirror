@@ -40,4 +40,4 @@ API收到SIGTERM后停止服务并关闭 Redis、数据库与发号占用连接�
 
 ## 验收边界
 
-`pnpm test:release`创建自己唯一的Compose项目与卷，使用相同生产制品完成HTTPS、安装、备份恢复和重启后发号，最终只清理本次项目。入口见[发布演练脚本](../../scripts/test-release.mjs)。通过本机内部CA验证不能替代真实域名证书和公网入口验收；线上配置及每次发布证据按[发布手册](release.md)记录。
+`pnpm test:release`创建自己唯一的Compose项目与卷，使用相同生产制品完成HTTPS、安装、备份恢复和重启后发号，最终只清理本次项目。入口见[发布演练脚本](../../scripts/test-release.mjs)。演练使用 Caddy 内部证书，测试客户端关闭证书信任校验；它验证 HTTPS 代理和响应行为，不验证证书信任链或真实域名。线上证书、公网入口及每次发布证据按[发布手册](release.md)单独核对。

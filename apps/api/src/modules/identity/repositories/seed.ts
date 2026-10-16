@@ -7,7 +7,7 @@ import { lockSecurity, listResources } from './repository.js';
 import { enqueueProjection } from '../projection/outbox.js';
 
 export async function seedIdentity(
-  runtime: Runtime,
+  runtime: Pick<Runtime, 'transactions' | 'ids' | 'clock'>,
   username = 'admin',
   password?: string,
 ): Promise<'created' | 'existing'> {

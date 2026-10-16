@@ -55,7 +55,7 @@ import { t } from '../../../locales';
 ## 真实消费者
 
 - [登录](../../apps/web/src/pages/login/LoginPage.tsx)、[改密](../../apps/web/src/pages/login/ChangePassword.tsx)：认证字段、密码长度和确认一致性。
-- [账户](../../apps/web/src/pages/accounts/AccountsPage.tsx)、[角色](../../apps/web/src/pages/roles/RolesPage.tsx)：创建、编辑与重置密码，保留角色选择和状态。
+- [账户](../../apps/web/src/pages/accounts/AccountsPage.tsx)、[角色](../../apps/web/src/pages/roles/RolesPage.tsx)：创建、资料编辑、重置密码与独立角色分配；启停由确认操作提交，不混入资料表单。
 - [班级](../../apps/web/src/pages/classes/ClassesPage.tsx)、[学生](../../apps/web/src/pages/classes/components/ClassStudents.tsx)：名称、学号、备注与原文草稿。
 - [资源管理](../../apps/web/src/pages/resources/ResourcesPage.tsx)：父节点、页面绑定等 nullable 字段保留 null/default，根资源允许不选择父节点。
 - [出勤更正](../../apps/web/src/pages/attendance/components/AttendanceSession.tsx)：可选缺勤原因；改为出勤时仍清空原因。

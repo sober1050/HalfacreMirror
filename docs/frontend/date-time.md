@@ -28,7 +28,7 @@
 
 ## 真实消费者
 
-账户、出勤、随机点名与审计共用上述入口。新增时间点显示应通过 dateTime 调用，不在页面直接显示 ISO、写 `toLocaleString('zh-CN')` 或手动平移时差。版权年份等非时间点字段维持自身语义。
+账户、出勤、随机点名与审计共用上述入口；[登录设备](../../apps/web/src/components/SessionDevices/SessionDevices.tsx)同样用 dateTime 显示登录、最近活动和有效期。新增时间点显示应通过 dateTime 调用，不在页面直接显示 ISO、写 `toLocaleString('zh-CN')` 或手动平移时差。版权年份等非时间点字段维持自身语义。
 
 ## 验证方式
 

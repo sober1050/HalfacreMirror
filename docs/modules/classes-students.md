@@ -31,9 +31,9 @@
 
 班级与学生页面只显示业务标题、名册、控件和必要状态，不展示账户隔离解释、欢迎教学、字段教程或表单导语。学生备注和其他用户内容继续完整保留；删除确认保留受影响对象与必要后果。
 
-`ClassesPage` 用 `useRemoteList('/classes')` 读取左侧班级，用 URL `?class=<id>` 记录选择。查询只在提交时执行；创建或改名成功后清除班级搜索并重新查全部班级，让保存结果仍可见。删除后清空选择并重查最近提交条件。
+`ClassesPage` 用 `useRemoteList('/classes')` 读取左侧班级，用 URL `?class=<id>` 记录选择。查询只在提交时执行；创建或改名成功后清除班级搜索并重新查全部班级，让保存结果仍可见。删除后清空 URL 选择并重查最近提交条件；没有匹配的选择 ID 时使用结果中的第一个班级。
 
-`ClassStudents` 使用 `key={selected.id}` 挂载，切班后旧实例卸载，搜索草稿、表单和在途操作不会转移到新班级。上层 [ApplicationRoutes](../../apps/web/src/routes/index.tsx) 还用 `user.id` 为整个班级页设 key，切换账户重建页面状态。
+`ClassStudents` 使用 `key={selected.id}` 挂载，切班后旧实例卸载，搜索草稿、表单和在途操作不会转移到新班级。上层 [ApplicationRoutes](../../apps/web/src/routes/index.tsx) 用 `user.id` 为班级页设 key，应用壳另以 session.id 隔离登录终端；切换账户或同账户重新登录都会重建页面状态。
 
 ### 学生前端流程与导入出口
 
@@ -93,7 +93,7 @@
 
 批量导入路由允许最高 2 MiB body（普通接口为 16 KiB），逐行用相同学生 schema 校验；错误消息尽可能带第几条学生信息。整批校验通过后才单次插入，失败不保留部分学生。
 
-常见错误为 `400 VALIDATION_FAILED`、`404 NOT_FOUND`、`413 INVALID_REQUEST`（body 超限）、`401 UNAUTHENTICATED`、`403 FORBIDDEN`。数据库错误处理见 [后端运行时](../backend/runtime.md#错误与响应)。
+常见错误为 `400 VALIDATION_FAILED`、`404 NOT_FOUND`、`413 INVALID_REQUEST`（body 超限）、`403 FORBIDDEN`。未登录或会话失效使用 `401 ACCESS_TOKEN_*`、`SESSION_REVOKED` 等认证错误，具体恢复边界见[错误协议](../contracts/error-protocol.md)；数据库错误处理见 [后端运行时](../backend/runtime.md#错误与响应)。
 
 ## 使用与扩展
 

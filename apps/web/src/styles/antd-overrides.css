@@ -308,30 +308,6 @@
   font-weight: 400;
 }
 
-.role-choice.ant-btn {
-  display: flex;
-  justify-content: flex-start;
-  text-align: left;
-  white-space: normal;
-  width: 100%;
-  height: auto;
-  min-height: 70px;
-  padding: 13px 11px;
-  border: 1px solid transparent;
-  background: transparent;
-  box-shadow: none;
-}
-
-.role-choice.ant-btn:hover {
-  background: rgba(0, 0, 0, 0.025);
-}
-
-.role-choice.ant-btn.selected {
-  border-color: #b4ceef;
-  color: #194fad;
-  background: var(--tint-soft);
-}
-
 .error-notice.ant-alert {
   font-size: var(--font-size-small);
 }
@@ -344,16 +320,6 @@
 @media (max-width: 960px) {
   .brand-compact strong {
     font-size: 19px;
-  }
-  .role-picker {
-    min-height: auto;
-  }
-  .role-picker-list {
-    flex-direction: row;
-    flex-wrap: wrap;
-  }
-  .role-choice.ant-btn {
-    width: calc(50% - 4px);
   }
 }
 
@@ -382,12 +348,6 @@
   }
   .section-heading h2 {
     font-size: 17px;
-  }
-}
-
-@media (max-width: 390px) {
-  .role-choice.ant-btn {
-    width: 100%;
   }
 }
 

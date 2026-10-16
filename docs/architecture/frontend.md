@@ -16,9 +16,9 @@ main.tsx
         BusinessPage → Outlet → 业务页
 ```
 
-[main.tsx](../../apps/web/src/main.tsx)初始化三语资源、CSS 变量和 Ant locale/theme/message 上下文；[App.tsx](../../apps/web/src/App.tsx)只委托[ApplicationRoutes](../../apps/web/src/routes/index.tsx)。首次会话读取期间显示全页加载；无身份且连接失败时显示重连入口；登录后会话刷新失败保留页面，由壳显示错误。
+[main.tsx](../../apps/web/src/main.tsx)初始化三语资源、CSS 变量和 Ant locale/theme/message 上下文；[App.tsx](../../apps/web/src/App.tsx)只委托[ApplicationRoutes](../../apps/web/src/routes/index.tsx)。首次会话读取期间显示全页加载；无身份且连接失败时显示重连入口；登录后普通后台复核或 access 过期恢复均保留业务树；同一终端、同一页面的弹窗与草稿不会因续期被销毁，临时失败由壳显示错误。确认身份失效、切换终端或主动切换业务页面时仍按正常生命周期卸载，不提供跨页面草稿持久化。
 
-[AppShell](../../apps/web/src/layouts/AppLayout/AppShell.tsx)根据当前会话的资源树组织导航与页面入口，提供一次性的 [BusinessPage](../../apps/web/src/layouts/AppLayout/BusinessPage.tsx)。业务页只输出自己的内容，不重复安装 Provider、主滚动区、导航或版权。`ProtectedRoute` 控制路由展示；服务端仍逐请求验证权限和账户归属。审计和资源维护都通过普通资源授权展示。
+[AppShell](../../apps/web/src/layouts/AppLayout/AppShell.tsx)根据当前会话的资源树组织导航与页面入口，提供一次性的 [BusinessPage](../../apps/web/src/layouts/AppLayout/BusinessPage.tsx)。业务页只输出自己的内容，不重复安装 Provider、主滚动区、导航或版权。`ApplicationRoutes` 仅为明确获授的页面资源生成路由；服务端仍逐请求验证权限和账户归属。审计和资源维护都通过普通资源授权展示。
 
 ## 目录与依赖职责
 

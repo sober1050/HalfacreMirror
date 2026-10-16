@@ -42,7 +42,7 @@
 
 refresh 使用真实 refresh Cookie 和 UUID rotationId，原子检查终端及账户状态，保持 sid、推进 tokenRevision，并同时更换两份 token。旧 token 不能再次独立授权；同一次轮换在短期内可通过加密回执重发同一代结果，支持响应丢失恢复。回执仍检查当前代数与撤销状态，不能下发跨代历史 Cookie。密文回执仅封装两份 token，并通过 AES-GCM 附加认证数据绑定 epoch、sid、rotationId 及轮换前后代数；回放按原子操作返回的当前代数解密，不信任预读版本。它是只保存摘要的短期例外，不进入日志或审计。
 
-已消费旧 refresh 使用不同 rotationId 返回 REFRESH_STALE，不自动撤销新终端；这不是 OAuth 中“发现重放就注销整个 token 家族”的策略。Redis 关键结构缺失或不可连接返回 503，不回退到 PostgreSQL 或旧权限。
+已消费旧 refresh 在退休索引有效期内使用不同 rotationId 返回 REFRESH_STALE，索引到期后返回 REFRESH_TOKEN_INVALID；两者都不自动撤销新终端。这不是 OAuth 中“发现重放就注销整个 token 家族”的策略。Redis 关键结构缺失或不可连接返回 503，不回退到 PostgreSQL 或旧权限。
 
 浏览器使用同源 Web Lock 串行登录、续期、退出和改密，单页共享恢复 Promise。拿锁后先原始 `/me`，当前 Cookie 已有效则复用；sid 变化取消旧业务意图。只有认证层已拒绝、handler 尚未执行的请求可以恢复后重发一次。403、超时、网络错误和普通 5xx 不自动重发。刷新失败需复核当前 Cookie 后才可清本地身份，旧响应不能直接注销新登录；完整状态规则见[HTTP 与会话](../frontend/session-http.md)。
 
@@ -52,7 +52,7 @@ refresh 使用真实 refresh Cookie 和 UUID rotationId，原子检查终端及�
 
 改密、管理员重置密码和停用在 PostgreSQL 事务中推进 credentialRevision 并记录 outbox；Redis 应用事件后，旧终端及其期间续期出的 token 都失效。重新启用不回退版本。本人改密成功后，浏览器在同一锁内继续注销当前终端；退出未确认时显示“密码已修改，退出未完成”，只重试退出。密码错误返回 WRONG_PASSWORD，事务回滚。
 
-Redis 重启或状态丢失使用新安全代际重建权限，旧终端重新登录；API 进程重启可以复用健康 Redis。恢复与部署限制见[权限投影](../backend/redis-projection.md)，不从旧认证快照恢复 token。
+Redis 重启或状态丢失后，认证请求和 readiness 保持 503；需按恢复流程准备空的专用 Redis，再重启 API，以新安全代际重建权限，旧终端重新登录。仅 API 进程重启可以复用健康 Redis。恢复与部署限制见[权限投影](../backend/redis-projection.md)，不从旧认证快照恢复 token。
 
 ## 数据与接口
 

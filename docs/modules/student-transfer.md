@@ -35,6 +35,8 @@
 
 插入顺序由[学生排序迁移](../../apps/api/migrations/0002_business.sql)及服务端 `sortOrder` 排序维持；内部序号不出现在 `Student` 响应。成功后弹窗关闭，`ClassStudents` 清空搜索、回到第一页并刷新班级人数。
 
+导入与导出按钮分别检查 `students.import` 和 `students.export`；服务端仍独立检查实际端点对应的 API 资源及当前班级归属。
+
 导出没有独立服务端接口。`ClassStudents` 重新请求不带搜索条件的 `GET /api/classes/:id/students`，取得当前班级全部学生后调用 `downloadRoster`，因此不受当前搜索或每页 10 条展示分页影响。离开当前班级会取消列表请求和文件处理。
 
 ## 数据与接口
@@ -86,7 +88,7 @@
 
 ### HTTP 导入契约
 
-确认导入调用 `POST /api/classes/:id/students/import`，请求体为 `{ students: StudentInput[] }`，成功返回 HTTP 201 与 `{ importedCount }`。路由实现见 [路由入口](../../apps/api/src/modules/classes/routes.ts)，数据访问实现见 [班级仓储](../../apps/api/src/modules/classes/repositories/repository.ts)。请求最多 2 MiB，超过时返回 413；无合法会话返回 401，无 对应 API 资源 权限或写请求安全标识不符返回 403；不属于当前账户的班级返回 404，管理员也无跨账户例外。
+确认导入调用 `POST /api/classes/:id/students/import`，请求体为 `{ students: StudentInput[] }`，成功返回 HTTP 201 与 `{ importedCount }`。路由实现见 [路由入口](../../apps/api/src/modules/classes/routes.ts)，数据访问实现见 [班级仓储](../../apps/api/src/modules/classes/repositories/repository.ts)。请求最多 2 MiB，超过时返回 413；无合法会话返回 401，无对应 API 资源权限或写请求安全标识不符返回 403；不属于当前账户的班级返回 404，管理员也无跨账户例外。
 
 ## 权限与异常
 
@@ -107,7 +109,7 @@
 
 ### 服务端事务与重试边界
 
-路由在 `mutate` 事务内校验整批输入，再调用 班级用例 `importStudents(context, ownerId, classId, students)`，用例向所属仓储注入当前连接和发号器。该存储函数先检查班级归属，再一次插入全部学生；它本身不创建事务、不重新解析输入，内部调用者应复用路由级校验和事务边界。字段错误返回 400，整批不写入；同名、同学号保留，不覆盖或自动合并原学生。
+路由在 `mutate` 事务内校验整批输入，再调用班级用例 `importStudents(context, ownerId, classId, students)`，用例向所属仓储注入当前连接和发号器。该存储函数先检查班级归属，再一次插入全部学生；它本身不创建事务、不重新解析输入，内部调用者应复用路由级校验和事务边界。字段错误返回 400，整批不写入；同名、同学号保留，不覆盖或自动合并原学生。
 
 导入接口没有幂等键：再次发起一批相同数据会追加新学生。前端禁用按钮只防止该弹窗的重复点击；客户端取消 HTTP 请求也不能保证撤销已经提交的数据库事务。响应丢失时应先刷新名册确认结果，再决定是否重新导入。
 

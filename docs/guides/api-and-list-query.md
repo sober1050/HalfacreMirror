@@ -24,7 +24,7 @@ handler 仍负责三个动作：使用注册层提供的当前身份和写入事
 
 [学生创建路由](../../apps/api/src/modules/classes/routes.ts)是当前接入参考：模块注册声明端点资源访问策略，写 handler 在身份事务内解析并调用 `service.createStudent`，显式返回 201。这里链接真实消费者，不重复维护一份可能与注册接口漂移的代码片段。
 
-`user.id` 来自锁内最新身份；写入使用 context 对应的连接。简单读取和学生修改可按当前班级模块直接调用本模块仓储，跨模块删除或快照使用 service 组织。具体分工见[后端架构](../architecture/backend.md)，不要把其他模块仓储作为快捷入口。
+`user.id` 来自锁内基于 Redis 当前投影重新验证的身份；写入使用 context 对应的连接。身份管理范围另在当前数据库事务中校验，数据库提交与 Redis 发布之间的窗口遵循[授权规则](../backend/authorization.md)。简单读取和学生修改可按当前班级模块直接调用本模块仓储，跨模块删除或快照使用 service 组织。具体分工见[后端架构](../architecture/backend.md)，不要把其他模块仓储作为快捷入口。
 
 ## 3. 实现查询与响应映射
 

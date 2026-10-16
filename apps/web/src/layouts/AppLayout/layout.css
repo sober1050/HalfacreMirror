@@ -170,18 +170,6 @@
   min-width: 0;
   max-width: 300px;
 }
-.role-picker .list-toolbar {
-  padding: 0;
-  gap: var(--space-sm);
-}
-.role-picker .list-toolbar-filters {
-  flex-basis: 100%;
-  flex-wrap: nowrap;
-}
-.role-picker .list-search {
-  flex: 1;
-  max-width: none;
-}
 
 @media (max-width: 1080px) {
   .app-layout {

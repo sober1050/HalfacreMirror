@@ -15,21 +15,6 @@ export async function seedDatabase(databaseUrl: string, username = 'admin', pass
     );
     return await seedIdentity(
       {
-        config: {
-          databaseUrl,
-          // Seed only enqueues durable projection deltas; it never connects to Redis.
-          redisUrl: '',
-          redisKeyPrefix: 'halfacre',
-          accessTokenTtlSeconds: 900,
-          refreshTokenTtlSeconds: 604800,
-          sessionAbsoluteTtlSeconds: 2592000,
-          rotationReceiptTtlSeconds: 30,
-          rotationReceiptKey: '',
-          appOrigin: 'http://localhost',
-          production: false,
-          port: 3001,
-          host: '127.0.0.1',
-        },
         ids,
         clock: systemClock,
         transactions: new Transactions(db),

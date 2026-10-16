@@ -30,7 +30,6 @@ import {
   entityIdSchema,
 } from '@halfacre/contracts';
 import type { Runtime } from '../../platform/database/runtime.js';
-import type { IdentityCapability } from './public.js';
 import {
   requestToken,
   requestTokens,
@@ -56,7 +55,6 @@ const path = z.object({ id: entityIdSchema });
 export function registerRoutes(
   app: FastifyInstance,
   runtime: Runtime,
-  _identity: IdentityCapability,
   service: IdentityService,
   sessions: SessionStore,
 ) {

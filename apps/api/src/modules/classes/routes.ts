@@ -12,17 +12,11 @@ import {
   entityIdSchema,
 } from '@halfacre/contracts';
 import type { Runtime } from '../../platform/database/runtime.js';
-import type { IdentityCapability } from '../identity/public.js';
 import type { ClassesService } from './services/service.js';
 import * as repository from './repositories/repository.js';
 const path = z.object({ id: entityIdSchema });
 const studentPath = path.extend({ studentId: entityIdSchema });
-export function registerRoutes(
-  app: FastifyInstance,
-  runtime: Runtime,
-  _identity: IdentityCapability,
-  service: ClassesService,
-) {
+export function registerRoutes(app: FastifyInstance, runtime: Runtime, service: ClassesService) {
   registerRoute(app, 'get__api_classes', async (request) => {
     const user = requestActor(request);
     return repository.listClasses(

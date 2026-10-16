@@ -3,11 +3,10 @@ import { registerRoute } from '../../platform/http/contracts.js';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { entityIdSchema, listClassesQuerySchema } from '@halfacre/contracts';
-import type { IdentityCapability } from '../identity/public.js';
 import type { ClassesCapability } from '../classes/public.js';
 export function createRandomRollCallModule(classes: ClassesCapability) {
   return {
-    register(app: FastifyInstance, _identity: IdentityCapability) {
+    register(app: FastifyInstance) {
       registerRoute(app, 'get__api_random_roll_call_classes', async (request) => {
         const user = requestActor(request);
         return classes.listOwnedClasses(user.id, listClassesQuerySchema.parse(request.query));

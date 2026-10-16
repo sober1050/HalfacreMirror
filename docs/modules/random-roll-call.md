@@ -4,21 +4,21 @@
 
 ## 职责与边界
 
-随机点名让教师从自己的班级名册中抽取一名学生，用于课堂提问等即时互动。入口为 `/random-roll-call`，支持不重复点名、完全随机、三种展示主题和全屏舞台。它不修改出勤状态，不创建[出勤点名](attendance.md)的记录或历史。
+随机点名让教师从自己的班级名册中抽取一名学生，用于课堂提问等即时互动。入口由资源菜单的 path 配置，初始为 `/random-roll-call`；支持不重复点名、完全随机、三种展示主题和全屏舞台。它不修改出勤状态，不创建[出勤点名](attendance.md)的记录或历史。
 
 服务端负责读取当前账户的班级和精简学生名册；抽取算法、模式、主题和抽取历史由浏览器拥有。记录保存在当前站点的 `localStorage`，按账户与班级区分，刷新、关闭页面或退出登录不会主动清空。没有自动过期时间或静默截断；用户通过“重新开始本班点名”控制本班历史的生命周期。清除站点数据、浏览器清理存储或更换浏览器会使本地记录不可用，记录不会跨浏览器或设备同步。
 
 ## 代码入口
 
-| 职责           | 真实入口                                                                                                                                                                                               | 使用者与责任                                                           |
-| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------- |
-| 页面和本地会话 | [RandomRollCallPage.tsx](../../apps/web/src/pages/random-roll-call/RandomRollCallPage.tsx)                                                                                                             | 班级选择、名册请求、模式与主题设置、本地恢复、并发提交、重开确认和全屏 |
-| 页面布局       | [random-roll-call.css](../../apps/web/src/pages/random-roll-call/random-roll-call.css)                                                                                                                 | 设置区、舞台框架、桌面与移动布局、窗口全屏降级                         |
-| 状态与抽取     | [state.ts](../../apps/web/src/pages/random-roll-call/state.ts)                                                                                                                                         | 本地状态格式、读写校验、候选集、随机选择和历史快照；由页面调用         |
-| 主题舞台       | [DrawStage.tsx](../../apps/web/src/pages/random-roll-call/components/DrawStage.tsx)、[stage.css](../../apps/web/src/pages/random-roll-call/components/stage.css)                                       | 根据页面已经确定的结果呈现主题动画，不自行决定抽中谁                   |
-| 契约和访问入口 | [共享契约](../../packages/contracts/src/index.ts)、[ApplicationRoutes](../../apps/web/src/routes/index.tsx)                                                                                            | `RandomRollCallStudent`、菜单与权限，及按账户重新挂载的受保护路由      |
-| 名册 API       | [路由入口](../../apps/api/src/modules/random-roll-call/module.ts)、[班级能力](../../apps/api/src/modules/classes/public.ts)、[班级仓储](../../apps/api/src/modules/classes/repositories/repository.ts) | 每次请求校验权限，复用班级和学生的账户归属查询，显式投影名册响应       |
-| 资源初始化     | [schema.ts](../../apps/api/src/modules/identity/models/schema.ts)、[seed.ts](../../apps/api/src/bootstrap/seed.ts)、[业务基线](../../apps/api/migrations/0002_business.sql)                            | 资源目录、新基线与首次默认授权，不新增随机记录表                       |
+| 职责           | 真实入口                                                                                                                                                                                               | 使用者与责任                                                                    |
+| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------- |
+| 页面和本地会话 | [RandomRollCallPage.tsx](../../apps/web/src/pages/random-roll-call/RandomRollCallPage.tsx)                                                                                                             | 班级选择、名册请求、模式与主题设置、本地恢复、并发提交、重开确认和全屏          |
+| 页面布局       | [random-roll-call.css](../../apps/web/src/pages/random-roll-call/random-roll-call.css)                                                                                                                 | 设置区、舞台框架、桌面与移动布局、窗口全屏降级                                  |
+| 状态与抽取     | [state.ts](../../apps/web/src/pages/random-roll-call/state.ts)                                                                                                                                         | 本地状态格式、读写校验、候选集、随机选择和历史快照；由页面调用                  |
+| 主题舞台       | [DrawStage.tsx](../../apps/web/src/pages/random-roll-call/components/DrawStage.tsx)、[stage.css](../../apps/web/src/pages/random-roll-call/components/stage.css)                                       | 根据页面已经确定的结果呈现主题动画，不自行决定抽中谁                            |
+| 契约和访问入口 | [共享契约](../../packages/contracts/src/index.ts)、[ApplicationRoutes](../../apps/web/src/routes/index.tsx)                                                                                            | `RandomRollCallStudent`、菜单与权限，及按终端 session.id 重新挂载的动态授权路由 |
+| 名册 API       | [路由入口](../../apps/api/src/modules/random-roll-call/module.ts)、[班级能力](../../apps/api/src/modules/classes/public.ts)、[班级仓储](../../apps/api/src/modules/classes/repositories/repository.ts) | 每次请求校验权限，复用班级和学生的账户归属查询，显式投影名册响应                |
+| 资源初始化     | [schema.ts](../../apps/api/src/modules/identity/models/schema.ts)、[seed.ts](../../apps/api/src/bootstrap/seed.ts)、[业务基线](../../apps/api/migrations/0002_business.sql)                            | 资源目录、新基线与首次默认授权，不新增随机记录表                                |
 
 [精简响应公开类型](../../apps/api/src/modules/random-roll-call/public.ts) 来自共享契约；Web 使用[随机点名 API](../../apps/web/src/api/random-roll-call.ts)，完整候选不受列表分页影响。读取经过注入的 ClassesCapability，随机模块不直接调用班级仓储；参数前提见[模块公共能力](../backend/module-capabilities.md)。
 
@@ -101,20 +101,20 @@
 
 ## 权限与异常
 
-随机点名页面、抽取与重置按钮分别明确授权，查询 API 从已授页面派生，无须同时授予班级管理或出勤点名。服务端通过 `IdentityCapability.read` 在每次名册读取中重新认证和检查权限，owner 只从会话取得。管理员和普通账户一样，不能读取他人班级；伪造他人班级 ID 与不存在班级均返回 404。
+随机点名页面、抽取与重置按钮分别明确授权，查询 API 从已授页面派生，无须同时授予班级管理或出勤点名。模块通过 `registerRoute` 声明资源策略，统一读取守卫按 Redis 当前投影认证和鉴权；handler 通过 `requestActor` 取得可信账户，owner 只从该身份取得。管理员和普通账户一样，不能读取他人班级；伪造他人班级 ID 与不存在班级均返回 404。
 
-前端路由按账户 ID 重新挂载，切班按班级 ID 重新挂载名册会话；`useRemoteList` 和公共请求层负责取消旧读取与身份隔离。浏览器中的账户/班级键是应用状态分区，不是服务端授权机制：已经下载并保存在本机的历史不会因后台撤权被远程删除，单次本地抽取也不重新请求服务器。重新读取名册时会应用最新权限，公共会话刷新后会更新页面入口。
+前端壳按终端 session.id 重新挂载，同账户重新登录也隔离旧页面；切班按班级 ID 重新挂载名册会话；`useRemoteList` 和公共请求层负责取消旧读取与身份隔离。浏览器中的账户/班级键是应用状态分区，不是服务端授权机制：已经下载并保存在本机的历史不会因后台撤权被远程删除，单次本地抽取也不重新请求服务器。重新读取名册时会应用 Redis 当前已同步的权限，公共会话刷新后会更新页面入口。
 
-| 场景                               | 错误或反馈              | 状态影响与恢复                                               |
-| ---------------------------------- | ----------------------- | ------------------------------------------------------------ |
-| 未登录、会话失效                   | `401 UNAUTHENTICATED`   | 公共会话逻辑处理失效，旧身份不能继续读取名册                 |
-| 没有对应 API 权限或权限已撤销      | `403 FORBIDDEN`         | 读取失败；管理员重新授权后可重试                             |
-| 他人班级或班级已删除               | `404 NOT_FOUND`         | 不泄漏目标名册；刷新班级列表并重新选择                       |
-| 非法实体 ID 或查询参数             | `400 VALIDATION_FAILED` | 不读取或保存随机结果                                         |
-| 空班级、唯一候选耗尽               | 空状态或已全部点过提示  | 不生成结果，可更新名册、重开或切换模式                       |
-| 本地记录损坏或版本不支持           | 明确提示，暂停抽取      | 保留原存储，允许重试读取或确认手动重开                       |
-| 存储读取被禁用、写入失败或配额耗尽 | 提示操作未完成          | 不开始新结果动画，不把未保存结果当成成功；恢复存储可用后重试 |
-| 原生全屏不支持或进入失败           | 窗口全屏提示            | 降级到窗口舞台，不影响已保存历史                             |
+| 场景                               | 错误或反馈                                 | 状态影响与恢复                                               |
+| ---------------------------------- | ------------------------------------------ | ------------------------------------------------------------ |
+| 未登录、会话失效                   | `401 ACCESS_TOKEN_*`、`SESSION_REVOKED` 等 | 公共会话逻辑处理失效，旧身份不能继续读取名册                 |
+| 没有对应 API 权限或权限已撤销      | `403 FORBIDDEN`                            | 读取失败；管理员重新授权后可重试                             |
+| 他人班级或班级已删除               | `404 NOT_FOUND`                            | 不泄漏目标名册；刷新班级列表并重新选择                       |
+| 非法实体 ID 或查询参数             | `400 VALIDATION_FAILED`                    | 不读取或保存随机结果                                         |
+| 空班级、唯一候选耗尽               | 空状态或已全部点过提示                     | 不生成结果，可更新名册、重开或切换模式                       |
+| 本地记录损坏或版本不支持           | 明确提示，暂停抽取                         | 保留原存储，允许重试读取或确认手动重开                       |
+| 存储读取被禁用、写入失败或配额耗尽 | 提示操作未完成                             | 不开始新结果动画，不把未保存结果当成成功；恢复存储可用后重试 |
+| 原生全屏不支持或进入失败           | 窗口全屏提示                               | 降级到窗口舞台，不影响已保存历史                             |
 
 ## 使用与扩展
 

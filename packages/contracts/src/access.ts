@@ -519,17 +519,11 @@ export function effectiveResourceIds(
   rawIds: readonly string[],
 ): Set<string> {
   const explicit = new Set(rawIds);
-  const grantedParents = new Set(
-    resources
-      .filter((resource) => resource.type !== 'api' && explicit.has(resource.id))
-      .map((resource) => resource.id),
-  );
   const apiParents = new Set(
     resources
       .filter(
         (resource) =>
-          (resource.type === 'menu' || resource.type === 'button') &&
-          grantedParents.has(resource.id),
+          (resource.type === 'menu' || resource.type === 'button') && explicit.has(resource.id),
       )
       .map((resource) => resource.id),
   );
@@ -538,7 +532,7 @@ export function effectiveResourceIds(
       .filter((resource) =>
         resource.type === 'api'
           ? resource.parentId !== null && apiParents.has(resource.parentId)
-          : grantedParents.has(resource.id),
+          : explicit.has(resource.id),
       )
       .map((resource) => resource.id),
   );

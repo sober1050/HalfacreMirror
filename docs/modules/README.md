@@ -27,7 +27,7 @@
 每篇接口表列出完整 `/api` 路径。Web 的 [request](../../apps/web/src/api/client.ts) 自动加 `/api` 前缀，调用方使用 `/classes` 等相对 API 路径。类型和输入校验来自 [共享契约](../../packages/contracts/src/index.ts)，响应类型由 schema 推导，路由描述与同源 schema 生成 OpenAPI。
 
 - 业务接口返回 JSON。账户、角色、学生、出勤历史和条目表格使用独立 `/page` 端点，审计使用 `/audit/events`，统一返回 `{ items, total, page, pageSize }`；完整数组保留给选择器、导出、名册与快照，详见[分页契约](../contracts/pagination.md)。
-- 创建账户、角色、班级、学生、批量导入、开始点名返回 `201`；其余成功操作一般为 `200`。
+- 创建账户、角色、资源、班级、学生、批量导入、开始点名返回 `201`；其余成功操作一般为 `200`。管理账户终端的注销命令已提交但尚未同步时返回 `202`，详见[账户管理](accounts.md)。
 - `Success` 为 `{ ok: true }`。错误体为 `{ code, params?, issues?, traceId }`，详见 [错误协议](../contracts/error-protocol.md)。
 - API 实体路径 ID 使用雪花十进制字符串校验；返回时间字段为 ISO 字符串。请求中的“可选”与 PATCH 的“部分修改”并不等价，具体以各模块 schema 为准。
 - `POST/PATCH/PUT/DELETE` 均要求可信 `Origin` 和 `X-Requested-With: HalfacreMirror`；Cookie、权限、归属由服务端检查。详见 [后端授权](../backend/authorization.md)。

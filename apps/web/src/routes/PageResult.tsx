@@ -1,11 +1,8 @@
-import type { ReactNode } from 'react';
 import { Button } from 'antd';
 import { ShieldCheck } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { t } from '../locales';
-import { flattenResources } from '../common/access';
-import { useSession } from '../stores/session';
 export function PageResult({ title }: { title: string }) {
   useTranslation();
   const navigate = useNavigate();
@@ -18,23 +15,4 @@ export function PageResult({ title }: { title: string }) {
       </Button>
     </section>
   );
-}
-
-export function ProtectedRoute({
-  resourceId,
-  children,
-}: {
-  resourceId: string;
-  children: ReactNode;
-}) {
-  useTranslation();
-  const { user } = useSession();
-  if (
-    !flattenResources(user?.resources ?? []).some(
-      (resource) => resource.id === resourceId && resource.granted,
-    )
-  ) {
-    return <PageResult title={t('common:thisFeatureIsNotAvailableToYou')} />;
-  }
-  return children;
 }

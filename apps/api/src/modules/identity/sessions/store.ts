@@ -11,6 +11,7 @@ import {
 } from '@halfacre/contracts';
 import type { Runtime } from '../../../platform/database/runtime.js';
 import type { RedisConnection } from '../../../platform/redis/index.js';
+import type { IssuedSession } from '../../../platform/http/actor.js';
 import { ApiFailure } from '../../../platform/http/errors.js';
 import { hashToken } from '../../../platform/security/password.js';
 import type { AuthenticatedActor, PermissionRequirement } from '../public.js';
@@ -50,12 +51,6 @@ export interface CookieTokens {
   access?: string;
   refresh?: string;
 }
-export interface IssuedSession {
-  accessToken: string;
-  refreshToken: string;
-  snapshot: SessionSnapshot;
-}
-
 const iso = (time: number) => new Date(time).toISOString();
 export class SessionStore {
   private readonly builds = new Map<string, Promise<SessionUser>>();

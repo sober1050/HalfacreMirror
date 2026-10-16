@@ -26,7 +26,6 @@ export interface RouteContract {
   body?: z.ZodType;
   query?: z.ZodType;
   params?: z.ZodType;
-  public?: boolean;
   access: 'public' | 'session' | 'resource';
   credential?: 'access' | 'refresh' | 'logout';
   execution?: 'database' | 'redis';
@@ -37,7 +36,6 @@ export const routeContracts: RouteContract[] = [
     method: 'GET',
     url,
     response: c.successSchema,
-    public: true,
     access: 'public' as const,
   })),
   {
@@ -45,7 +43,6 @@ export const routeContracts: RouteContract[] = [
     url: '/api/auth/login',
     body: c.loginSchema,
     response: c.sessionSnapshotSchema,
-    public: true,
     access: 'public' as const,
   },
   { method: 'GET', url: '/api/auth/me', response: c.sessionSnapshotSchema, access: 'session' },
@@ -558,13 +555,14 @@ export function openApiDocument() {
     }
     (paths[url] ??= {})[route.method.toLowerCase()] = {
       operationId: contractId(route),
-      security: route.public
-        ? []
-        : route.credential === 'refresh'
-          ? [{ refresh: [] }]
-          : route.credential === 'logout'
-            ? [{}, { session: [] }, { refresh: [] }]
-            : [{ session: [] }],
+      security:
+        route.access === 'public'
+          ? []
+          : route.credential === 'refresh'
+            ? [{ refresh: [] }]
+            : route.credential === 'logout'
+              ? [{}, { session: [] }, { refresh: [] }]
+              : [{ session: [] }],
       parameters,
       ...(route.body
         ? {

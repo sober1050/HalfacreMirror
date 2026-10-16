@@ -97,8 +97,9 @@ function resetSearch() {
 
 ## 真实消费者
 
-- [`AccountsPage.tsx`](../../apps/web/src/pages/accounts/AccountsPage.tsx)、[`RolesPage.tsx`](../../apps/web/src/pages/roles/RolesPage.tsx) 使用 usePagedList 加载表格；账户编辑用角色选择器仍使用 useRemoteList 取得完整角色。
-- [`RoleResourcesDrawer.tsx`](../../apps/web/src/pages/roles/RoleResourcesDrawer.tsx) 读取资源树并持有选中角色的授权草稿。
+- [`AccountsPage.tsx`](../../apps/web/src/pages/accounts/AccountsPage.tsx)、[`RolesPage.tsx`](../../apps/web/src/pages/roles/RolesPage.tsx) 使用 usePagedList 加载表格；账户创建和独立角色分配操作打开后，角色选择器使用 useRemoteList 取得完整角色；资料编辑不读取角色列表。
+- [`ResourcesPage.tsx`](../../apps/web/src/pages/resources/ResourcesPage.tsx)与 [`RoleResourcesDrawer.tsx`](../../apps/web/src/pages/roles/RoleResourcesDrawer.tsx) 用 useRemoteList 读取完整资源树；维护表单与角色授权草稿由各自页面持有。
+- [`SessionDevices.tsx`](../../apps/web/src/components/SessionDevices/SessionDevices.tsx) 用 useRemoteList 读取完整终端数组；个人或受管账户入口只在打开后挂载，受管账户按 ID 隔离。
 - [`ClassesPage.tsx`](../../apps/web/src/pages/classes/ClassesPage.tsx) 使用数组读取选择器；[`ClassStudents.tsx`](../../apps/web/src/pages/classes/components/ClassStudents.tsx) 按班级隔离 usePagedList 与表单，Excel 导出独立读取完整名册。
 - [`AttendancePage.tsx`](../../apps/web/src/pages/attendance/AttendancePage.tsx) 使用 useRemoteList 读取班级、usePagedList 读取历史；[`AttendanceSession.tsx`](../../apps/web/src/pages/attendance/components/AttendanceSession.tsx) 的明细表使用 usePagedList，完整详情继续服务下一位学生与全量统计。
 - [`AuditPage.tsx`](../../apps/web/src/pages/audit/AuditPage.tsx) 使用 usePagedList 保留已提交的日期/ID/事件过滤与服务器排序分页，日期草稿验证仍由页面持有。

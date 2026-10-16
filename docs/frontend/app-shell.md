@@ -10,22 +10,21 @@
 
 ## 公开接口
 
-| 符号                                | 参数                                        | 职责                                                 |
-| ----------------------------------- | ------------------------------------------- | ---------------------------------------------------- |
-| Application                         | 无                                          | 应用组件入口，委托 ApplicationRoutes                 |
-| ApplicationRoutes                   | 无                                          | 首次会话加载、连接错误、登录路由、业务路由和未知路径 |
-| AppShell                            | 无                                          | 未登录跳转、菜单、移动抽屉、顶栏、账户入口和 Outlet  |
-| ProtectedRoute                      | `resourceId: string`、`children: ReactNode` | 检查对应资源明确获授，不推断 API 依赖                |
-| PageResult                          | `title: string`                             | 无权限/未知路径状态及返回工作台操作                  |
-| designTokens / cssVariables / theme | 模块导出常量                                | 统一设计数值、CSS 变量映射及 Ant 主题                |
+| 符号                                | 参数            | 职责                                                 |
+| ----------------------------------- | --------------- | ---------------------------------------------------- |
+| Application                         | 无              | 应用组件入口，委托 ApplicationRoutes                 |
+| ApplicationRoutes                   | 无              | 首次会话加载、连接错误、登录路由、业务路由和未知路径 |
+| AppShell                            | 无              | 未登录跳转、菜单、移动抽屉、顶栏、账户入口和 Outlet  |
+| PageResult                          | `title: string` | 无权限/未知路径状态及返回工作台操作                  |
+| designTokens / cssVariables / theme | 模块导出常量    | 统一设计数值、CSS 变量映射及 Ant 主题                |
 
-[ProtectedRoute / PageResult](../../apps/web/src/routes/ProtectedRoute.tsx)用于应用内部路由组合。它们依赖 Ant `ConfigProvider` / `App`、React Router 和 [SessionProvider](session-http.md)。[ChangePassword](../../apps/web/src/pages/login/ChangePassword.tsx)是壳使用的认证业务组件，参数为 `open` 与 `onClose`，业务规则归[认证模块](../modules/authentication.md)。
+[PageResult](../../apps/web/src/routes/PageResult.tsx)提供无权限、未知路径和空工作区状态，依赖 Ant `ConfigProvider` / `App` 与 React Router。[ChangePassword](../../apps/web/src/pages/login/ChangePassword.tsx)是壳使用的认证业务组件，参数为 `open` 与 `onClose`，业务规则归[认证模块](../modules/authentication.md)。
 
 ## 使用示例
 
 入口 [main.tsx](../../apps/web/src/main.tsx)按 `StrictMode → ConfigProvider → Ant App → BrowserRouter → SessionProvider → Application` 组合。`ConfigProvider` 选取当前语言 locale 和统一 theme，`Ant App` 提供消息上下文；业务组件用 `App.useApp()` 取得 message。真实入口是完整参考，不另行复制一套启动代码。
 
-新增独立页面在 pageRegistry 登记组件，通过会话资源生成 `AppShell` 子路由并包 `ProtectedRoute`，以当前终端 session.id 为壳 key；具体步骤见[页面、菜单与权限](../guides/page-and-permissions.md)。[随机点名页面](../../apps/web/src/pages/random-roll-call/RandomRollCallPage.tsx)也按账户隔离，其本地持久记录另按账户和班级分区，见[业务模块](../modules/random-roll-call.md)。
+新增独立页面在 pageRegistry 登记组件，通过明确获授的页面资源生成 `AppShell` 子路由，以当前终端 session.id 为壳 key；具体步骤见[页面、菜单与权限](../guides/page-and-permissions.md)。[随机点名页面](../../apps/web/src/pages/random-roll-call/RandomRollCallPage.tsx)也按账户隔离，其本地持久记录另按账户和班级分区，见[业务模块](../modules/random-roll-call.md)。
 
 设计数值来自 [tokens.ts](../../apps/web/src/styles/tokens.ts)；[base.css](../../apps/web/src/styles/base.css)维护公共表面与降级，[antd-overrides.css](../../apps/web/src/styles/antd-overrides.css)集中适配 Ant 控件，[layout.css](../../apps/web/src/layouts/AppLayout/layout.css)维护壳与留白。页面调用 `.surface` 提供外层面板；DataTable 本身不提供外部卡片。
 
@@ -51,13 +50,13 @@
 
 ## 状态与副作用
 
-- `ApplicationRoutes` 初次 loading 时显示 `LoadingPage`；无身份且有连接错误时提供重试。登录后的刷新错误由壳显示，保留业务页面。
+- `ApplicationRoutes` 初次 loading 时显示 `LoadingPage`；无身份且有连接错误时提供重试。登录后的普通后台复核和 access 过期恢复保持业务子树挂载，临时失败由壳显示错误并提供重试；同一终端内续期不销毁当前页面草稿。确认身份失效或终端切换仍销毁旧页面，主动跨业务页面导航也遵循正常卸载规则。
 - 已登录访问 `/login` 回根路径，根路径优先导航至当前工作台资源，再回退首个可用页面；壳无身份时跳登录。当前身份已访问过、后被撤权的路径显示无权限状态，其他未知路径显示 `PageResult`。
 - 内建管理员账户菜单另保留固定 `/_system/resources` 修复入口，避免动态目录误配导致无法恢复；该保留路径不可由资源定义占用，普通资源维护者使用自己的动态菜单入口。
 - 菜单来自 `SessionUser.resources`，按明确授予的菜单 path/pageKey 生成路由；结构祖先只提供层级，不取得页面授权。审计与资源管理都按普通资源展示。桌面和移动导航共用同一份树，点击链接后关闭抽屉。
 - 菜单同时有页面和子菜单时，标题链接打开页面，右侧箭头展开/收起；无页面目录只展开/收起。选中底色只标记当前页面；子页所在父目录保持普通目录样式，进入路由时自动展开其祖先。长名称换行并保留箭头空间，不挤压展开入口。链接的 Enter 只执行导航，目录的 Enter 由 Ant 切换收展。
 - 当前标题按资源 path 与 location.pathname 查找；query 不影响 pathname，新增嵌套路径需核对匹配规则。
-- 壳不提供业务草稿导航拦截或写入锁。ProtectedRoute 只控制展示，API 独立验证最新权限和归属。
+- 壳不提供业务草稿导航拦截或写入锁。动态路由按明确获授的页面资源控制展示，API 独立验证最新权限和归属。
 - 退出通过认证协调器持有同源 Web Lock，先核对当前终端，再完成服务端退出和本地清理；不能通过页面取消提前释放认证锁。AppShell 按终端 session.id 挂载，同账户重新登录也隔离旧页面状态。
 - 改密由 ChangePassword 持有表单和同步锁，认证协调器同锁内保存密码并退出；若密码已保存但退出失败，只提供退出重试，不重复改密。
 - 账户菜单提供[登录设备](session-devices.md)，只在打开后查询；目标终端和全部下线均需确认。语言切换只重新翻译，不改变页面身份。
@@ -65,7 +64,7 @@
 ## 真实消费者
 
 - [main.tsx](../../apps/web/src/main.tsx)安装上下文并渲染 [Application](../../apps/web/src/App.tsx)。
-- [ApplicationRoutes](../../apps/web/src/routes/index.tsx)根据 [pageRegistry](../../apps/web/src/routes/pages.tsx) 组合 AppShell、ProtectedRoute、PageResult 和业务页；[资源展示 helper](../../apps/web/src/common/access.ts)计算页面和导航结构，[resourceName](../../apps/web/src/common/resource-name.ts)翻译初始化名称 key 或保留自建原文。
+- [ApplicationRoutes](../../apps/web/src/routes/index.tsx)根据 [pageRegistry](../../apps/web/src/routes/pages.tsx) 组合 AppShell、PageResult 和业务页；[资源展示 helper](../../apps/web/src/common/access.ts)计算页面和导航结构，[resourceName](../../apps/web/src/common/resource-name.ts)翻译初始化名称 key 或保留自建原文。
 - [AppShell](../../apps/web/src/layouts/AppLayout/AppShell.tsx)组合 ChangePassword、BusinessPage、导航和账户操作，业务页经 Outlet 进入。
 
 ## 验证方式

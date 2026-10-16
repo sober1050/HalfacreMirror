@@ -26,7 +26,7 @@
 
 ## 4. 接入页面与展示
 
-[动态路由](../../apps/web/src/routes/index.tsx)按会话资源的 path/pageKey 生成页面，以当前终端 session.id 隔离壳与业务状态；[ProtectedRoute](../../apps/web/src/routes/ProtectedRoute.tsx)检查资源是否明确获授。导航、工作台和标题共用 SessionSnapshot.user.resources，不重新维护静态菜单目录。该会话树只含分组/菜单/按钮，角色摘要与 actionKeys 同样来自 Redis；不得将完整资源管理树、原始 resourceIds 或 API 方法路径返回 `/me`。
+[动态路由](../../apps/web/src/routes/index.tsx)先通过 pageResources 筛选明确获授且已绑定页面的菜单，再按 path/pageKey 生成页面，以当前终端 session.id 隔离壳与业务状态。撤权路径和未知路径由 [PageResult](../../apps/web/src/routes/PageResult.tsx)显示对应状态。导航、工作台和标题共用 SessionSnapshot.user.resources，不重新维护静态菜单目录。该会话树只含分组/菜单/按钮，角色摘要与 actionKeys 同样来自 Redis；不得将完整资源管理树、原始 resourceIds 或 API 方法路径返回 `/me`。
 
 `AppShell` 已经提供 `BusinessPage`、滚动区和页脚。页面只组合现有业务面板、表格、工具栏和表单。按钮根据会话 actionKeys 控制展示，不用 API 是否当前可调用推断按钮显隐；资源改动造成缺依赖的既有按钮也应保留并呈现请求错误。
 

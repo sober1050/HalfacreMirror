@@ -19,7 +19,10 @@ import {
   type ProjectionDelta,
 } from './payload.js';
 
-export async function ensureProjectionState(runtime: Runtime, context: OperationContext) {
+export async function ensureProjectionState(
+  runtime: Pick<Runtime, 'transactions' | 'ids'>,
+  context: OperationContext,
+) {
   const connection = runtime.transactions.connection(context);
   let [state] = await connection.select().from(identityProjectionState);
   if (!state) {
@@ -33,7 +36,7 @@ export async function ensureProjectionState(runtime: Runtime, context: Operation
 
 /** Called in the same security transaction as the business write. Payloads never reread future state. */
 export async function enqueueProjection(
-  runtime: Runtime,
+  runtime: Pick<Runtime, 'transactions' | 'ids' | 'clock'>,
   context: OperationContext,
   change: ProjectionChange,
 ): Promise<string> {

@@ -14,6 +14,7 @@ import {
 import {
   parseSort,
   effectiveResourceIds,
+  flattenResources,
   actionKeys as allActionKeys,
   type Account,
   type ListAccountsPageQuery,
@@ -282,12 +283,7 @@ export async function assertAssignableRoles(
   return selected;
 }
 export function assertManageableRole(actor: AuthenticatedActor, role: Role): void {
-  if (
-    !actor.isAdmin &&
-    ((role.builtIn && role.code === 'admin') ||
-      role.resourceIds.some((id) => !manageableResourceIds(actor).has(id)))
-  )
-    forbidden();
+  if (!roleWithScope(role, actor).manageable) forbidden();
 }
 export async function assertManageableAccount(
   connection: Connection,
@@ -397,9 +393,6 @@ export async function replaceRoleResources(
 }
 export async function listResources(connection: Connection): Promise<Resource[]> {
   return connection.select().from(resources).orderBy(asc(resources.sortOrder), asc(resources.id));
-}
-export function flattenResources(nodes: ResourceNode[]): ResourceNode[] {
-  return nodes.flatMap((node) => [node, ...flattenResources(node.children)]);
 }
 export function grantedResourceIds(user: AuthenticatedActor): Set<string> {
   return new Set(user.resourceIds);

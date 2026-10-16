@@ -4,7 +4,7 @@
 
 ## 职责与边界
 
-[Clock](../../apps/api/src/platform/clock/index.ts)提供可替换的当前时间与异步等待，供业务事件、会话期限和发号测试使用。时间点保存为 timestamptz，JSON 输出带 Z 的 UTC ISO；ID 中的时间不代替事件字段。
+[Clock](../../apps/api/src/platform/clock/index.ts)提供可替换的当前时间与异步等待，供业务事件、会话期限和发号测试使用。PostgreSQL 时间点保存为 timestamptz，Redis 会话时间保存为毫秒时间戳，HTTP 响应输出带 Z 的 UTC ISO；ID 中的时间不代替事件字段。
 
 ## 公开接口
 
@@ -16,7 +16,7 @@
 
 ## 使用示例
 
-[身份服务](../../apps/api/src/modules/identity/services/service.ts)用一次 now 计算会话创建与到期时间；[出勤服务](../../apps/api/src/modules/attendance/services/service.ts)注入 Clock 决定开始与完成时间；[审计能力](../../apps/api/src/modules/audit/capabilities/AuditCapability.ts)记录事件时间。此处为真实消费者说明，不是独立示例执行声明。
+[会话存储](../../apps/api/src/modules/identity/sessions/store.ts)用 Clock 计算终端创建、token 到期与活动时间；[出勤服务](../../apps/api/src/modules/attendance/services/service.ts)注入 Clock 决定开始与完成时间；[审计能力](../../apps/api/src/modules/audit/capabilities/AuditCapability.ts)记录事件时间。此处为真实消费者说明，不是独立示例执行声明。
 
 ## 状态与副作用
 

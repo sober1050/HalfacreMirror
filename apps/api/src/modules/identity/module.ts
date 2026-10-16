@@ -22,7 +22,7 @@ export function createIdentityModule(
     capability,
     projection,
     sessions,
-    register: (app: FastifyInstance) => registerRoutes(app, runtime, capability, service, sessions),
+    register: (app: FastifyInstance) => registerRoutes(app, runtime, service, sessions),
   };
 }
 export { seedIdentity } from './repositories/seed.js';

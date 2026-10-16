@@ -19,7 +19,7 @@ PostgreSQL 是账户、角色、资源及授权关联的持久来源；Redis 保
 | `IdentityProjection(runtime, redis, reportError?)` | Runtime、Redis 必填；可选安全诊断回调                           | 由 bootstrap 拥有实例及生命周期；构造本身不连接或读写                    |
 | `initialize()`                                     | `Promise<void>`                                                 | 首次构建完整投影并创建 epoch；API 重启复用有效 epoch，随后补发待同步增量 |
 | `enqueue(context, change)`                         | 当前事务上下文与 `ProjectionChange`；返回十进制 revision 字符串 | 事务内固化增量和提交版本，不能在业务提交后另开事务补记                   |
-| `enqueueProjection(runtime, context, change)`      | 同上，额外 Runtime                                              | seed 等没有 Redis 实例的维护入口使用；不连接 Redis                       |
+| `enqueueProjection(runtime, context, change)`      | 同上，仅需 Runtime 的 transactions、ids、clock                  | seed 等没有 Redis 实例的维护入口使用；不连接 Redis                       |
 | `enqueuedRevision(context)`                        | 当前上下文；返回 revision 或 undefined                          | 提交后判定本次请求是否有身份变更；不查询数据库或 Redis                   |
 | `publishPending()`                                 | `Promise<string>`                                               | 按版本发布最多 100 条记录，返回本轮 Redis revision；同实例并发调用合并   |
 | `getStatus()`                                      | `{ epoch, revision, initialized }`                              | 只读 Redis 元数据；认证还需核对关键结构，不能只凭 PING 判断可用          |
@@ -33,7 +33,7 @@ PostgreSQL 是账户、角色、资源及授权关联的持久来源；Redis 保
 
 [身份服务](../../apps/api/src/modules/identity/services/service.ts)在持有安全锁的业务事务内完成账户、角色或资源写入，再调用 `enqueue`；返回 revision 后由外层在提交成功后尝试发布。若发布未完成，保存仍已成功，HTTP 同步状态由调用方表达，不将其伪装成业务回滚。
 
-[身份 seed](../../apps/api/src/modules/identity/repositories/seed.ts)使用无 Redis 依赖的 `enqueueProjection`，只为本次真正新建的账户、角色和资源固化增量。重复 seed 不补回删除的授权，也不无故推进投影版本。以上为真实源码调用说明，没有独立执行文档代码片段。
+[身份 seed](../../apps/api/src/modules/identity/repositories/seed.ts)与 `enqueueProjection` 只接收 Runtime 的 transactions、ids、clock，不要求 HTTP、Redis 或会话配置；只为本次真正新建的账户、角色和资源固化增量。重复 seed 不补回删除的授权，也不无故推进投影版本。以上为真实源码调用说明，没有独立执行文档代码片段。
 
 ## 状态与副作用
 
@@ -53,7 +53,7 @@ Redis 已应用而数据库确认丢失时，下一轮依据 Redis revision 补�
 
 各投影 HASH 保留 `_initialized=1` 标记，以区分合法空集合和关键结构缺失；身份消费者聚合时过滤该标记。元数据同时保存协议版本。终端使用 epoch 命名空间，普通权限更新只推进 revision，不改变 epoch。
 
-部署使用专用、无持久化的单主 Redis；进程重启、状态丢失或数据库灾备恢复必须重建并重新登录。配置与恢复边界见[运行配置](../operations/configuration.md)和[备份恢复](../operations/backup-restore.md)。不能通过恢复旧 Redis 认证快照延续终端。
+部署使用专用、无持久化的单主 Redis；Redis 进程重启、状态丢失或数据库灾备恢复必须重建并重新登录。运行中的 API 不自动重建缺失投影，认证和 readiness 保持 503；应按恢复流程准备空的专用 Redis，再重启 API 执行初始化。若元数据仍有效但其他关键 HASH 缺失，启动也会拒绝，不能仅靠重启 API 修复不完整投影。配置与恢复边界见[运行配置](../operations/configuration.md)和[备份恢复](../operations/backup-restore.md)。不能通过恢复旧 Redis 认证快照延续终端。
 
 ## 真实消费者
 

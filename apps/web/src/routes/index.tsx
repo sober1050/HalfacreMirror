@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { ResourcesPage } from '../pages/resources/ResourcesPage';
-import { ProtectedRoute, PageResult } from './ProtectedRoute';
+import { PageResult } from './PageResult';
 import { ErrorContent } from '../components/ErrorContent';
 import { t } from '../locales';
 import { useTranslation } from 'react-i18next';
@@ -18,17 +18,9 @@ export function ApplicationRoutes() {
   useTranslation();
   const { user, snapshot, loading, error, refresh } = useSession();
   const location = useLocation();
-  const [verifiedLocation, setVerifiedLocation] = useState<string | null>(null);
   const expired = Boolean(snapshot && Date.parse(snapshot.session.accessExpiresAt) <= Date.now());
   useEffect(() => {
-    if (!expired) return;
-    let active = true;
-    void refresh().finally(() => {
-      if (active) setVerifiedLocation(location.key);
-    });
-    return () => {
-      active = false;
-    };
+    if (expired) void refresh();
   }, [expired, location.key, refresh]);
   const pages = useMemo(() => pageResources(user?.resources ?? []), [user]);
   const homePath = pages.find((page) => page.pageKey === 'workspace')?.path ?? pages[0]?.path;
@@ -47,7 +39,7 @@ export function ApplicationRoutes() {
     }));
   }, [pages, user?.id]);
   const denied = knownPages.accountId === user?.id && knownPages.paths.includes(location.pathname);
-  if (loading || (expired && verifiedLocation !== location.key)) return <LoadingPage />;
+  if (loading) return <LoadingPage />;
   if (!user && error)
     return (
       <div className="connection-error">
@@ -81,15 +73,7 @@ export function ApplicationRoutes() {
         {pages.map((resource) => {
           const Page = pageRegistry[resource.pageKey!];
           return Page ? (
-            <Route
-              key={resource.id}
-              path={resource.path!}
-              element={
-                <ProtectedRoute resourceId={resource.id}>
-                  <Page key={user?.id} />
-                </ProtectedRoute>
-              }
-            />
+            <Route key={resource.id} path={resource.path!} element={<Page key={user?.id} />} />
           ) : null;
         })}
         {!pages.some((resource) => resource.path === '/') && (

@@ -170,6 +170,114 @@ test('旧请求发现新终端不重放写入且续期503保留页面', async ({
 });
 
 for (const width of [1440, 390])
+  test(`快照过期续期保留表单草稿，身份改变时清理 ${width}px`, async ({
+    context,
+    page,
+  }, testInfo) => {
+    const now = Date.now();
+    let snapshot = initial();
+    snapshot.user = { ...snapshot.user, ...fixtureAccess(['workspace', 'classes']) };
+    snapshot.session.accessExpiresAt = new Date(now + 1000).toISOString();
+    let expired = false;
+    let revoked = false;
+    let unavailable = true;
+    let rotations = 0;
+    let resumeRefresh!: () => void;
+    const refreshGate = new Promise<void>((resolve) => {
+      resumeRefresh = resolve;
+    });
+    await page.setViewportSize({ width, height: 1000 });
+    await page.clock.setFixedTime(new Date(now));
+    await context.route(
+      (url) => url.pathname.startsWith('/api/'),
+      async (route) => {
+        const path = new URL(route.request().url()).pathname;
+        if (path === '/api/auth/me')
+          return route.fulfill({
+            status: revoked || expired ? 401 : 200,
+            json: revoked
+              ? authError('SESSION_REVOKED')
+              : expired
+                ? authError('ACCESS_TOKEN_EXPIRED')
+                : snapshot,
+          });
+        if (path === '/api/auth/refresh') {
+          rotations++;
+          await refreshGate;
+          if (revoked)
+            return route.fulfill({ status: 401, json: authError('REFRESH_TOKEN_INVALID') });
+          if (unavailable)
+            return route.fulfill({ status: 503, json: authError('SERVICE_UNAVAILABLE') });
+          expired = false;
+          snapshot = {
+            ...snapshot,
+            session: {
+              ...snapshot.session,
+              tokenRevision: snapshot.session.tokenRevision + 1,
+              accessExpiresAt: new Date(now + 60_000).toISOString(),
+            },
+          };
+          return route.fulfill({ json: snapshot });
+        }
+        if (path === '/api/classes') return route.fulfill({ json: [] });
+        return route.abort();
+      },
+    );
+    try {
+      await page.goto('/classes');
+      await page.getByRole('button', { name: '创建班级', exact: true }).click();
+      const dialog = page.getByRole('dialog', { name: '创建班级', exact: true });
+      const input = dialog.getByLabel('班级名称', { exact: true });
+      await input.fill('未保存的班级');
+      const originalInput = await input.elementHandle();
+      expect(originalInput).not.toBeNull();
+      expired = true;
+      await page.clock.setFixedTime(new Date(now + 2000));
+      await page.evaluate(() => {
+        const state = { ...history.state, key: 'expired-snapshot' };
+        history.pushState(state, '', '/classes?renewal=1');
+        window.dispatchEvent(new PopStateEvent('popstate', { state }));
+      });
+      await expect.poll(() => rotations).toBe(1);
+      expect(await originalInput!.evaluate((node) => node.isConnected)).toBe(true);
+      await expect(input).toHaveValue('未保存的班级');
+      await expect(input).toBeFocused();
+      await input.fill('续期期间继续编辑');
+      resumeRefresh();
+      await expect(page.getByText('服务暂不可用，请稍后重试', { exact: true })).toBeVisible();
+      expect(await originalInput!.evaluate((node) => node.isConnected)).toBe(true);
+      await expect(input).toHaveValue('续期期间继续编辑');
+      await expect(input).toBeFocused();
+      await page.screenshot({
+        path: testInfo.outputPath(`expired-session-draft-unavailable-${width}.png`),
+        fullPage: true,
+      });
+      unavailable = false;
+      expect(await invoke(page, 'recoverSession')).toBe('ok');
+      await expect(page.getByText('服务暂不可用，请稍后重试', { exact: true })).toHaveCount(0);
+      expect(await originalInput!.evaluate((node) => node.isConnected)).toBe(true);
+      await expect(input).toHaveValue('续期期间继续编辑');
+      await page.screenshot({
+        path: testInfo.outputPath(`expired-session-draft-recovered-${width}.png`),
+        fullPage: true,
+      });
+      snapshot = { ...snapshot, session: { ...snapshot.session, id: '940000000000000099' } };
+      expect(await invoke(page, 'recoverSession')).toBe('ok');
+      await expect(dialog).toHaveCount(0);
+      expect(await originalInput!.evaluate((node) => node.isConnected)).toBe(false);
+      await page.getByRole('button', { name: '创建班级', exact: true }).click();
+      await expect(input).toHaveValue('');
+      await input.fill('新终端的草稿');
+      revoked = true;
+      expect(await invoke(page, 'recoverSession')).toBe('REFRESH_TOKEN_INVALID');
+      await expect(page).toHaveURL(/\/login$/);
+      await expect(dialog).toHaveCount(0);
+    } finally {
+      resumeRefresh();
+    }
+  });
+
+for (const width of [1440, 390])
   test(`登录设备抽屉三语与键盘操作 ${width}px`, async ({ context, page }, testInfo) => {
     const snapshot = initial();
     let revoked = false;

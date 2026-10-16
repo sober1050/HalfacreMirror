@@ -28,7 +28,7 @@
 
 bootstrap 只调用一次 `registerResponseContracts(app)` 安装注册检查和输出校验。所有业务 handler 的成功响应执行描述符 response.safeParse，并使用解析后的结果序列化；不能直接返回多余数据库字段。错误协议的字段与跨端责任见[共享错误](../contracts/error-protocol.md)。
 
-[HTTP 契约实现](../../apps/api/src/platform/http/contracts.ts)是 URL、方法、输入/响应描述符的唯一登记点；真实模块不重复手写 URL。启动检查未登记与遗漏注册，自动 HEAD 与内部 metrics 明确例外。响应不符合契约是服务器错误，不伪装为用户输入错误。
+[HTTP 契约实现](../../apps/api/src/platform/http/contracts.ts)是 URL、方法、输入/响应描述符的唯一登记点；真实模块不重复手写 URL。访问策略统一由 `access` 声明，运行时鉴权与 OpenAPI 安全声明共用该字段。启动检查未登记与遗漏注册，自动 HEAD 与内部 metrics 明确例外。响应不符合契约是服务器错误，不伪装为用户输入错误。
 
 Zod 错误转换为路径、规则码、长度等参数；唯一冲突返回 ALREADY_EXISTS、限流返回 RATE_LIMITED、未知异常返回 INTERNAL_ERROR。发号器抛出的 `ID_*` 错误与显式就绪失败返回 `503 SERVICE_UNAVAILABLE`；预留水位失败时原样抛出的数据库错误仍走通用映射，未匹配专用分支时返回 `500 INTERNAL_ERROR`，见[发号失败边界](identifiers.md#状态与副作用)。详细诊断经脱敏留在日志，traceId 关联客户端失败与服务端请求。
 

@@ -175,10 +175,10 @@ export async function buildApp(config: AppConfig, options: { logger?: boolean } 
           );
       });
       identity.register(app);
-      classes.register(app, identity.capability);
-      attendance.register(app, identity.capability);
-      random.register(app, identity.capability);
-      audit.register(app, identity.capability);
+      classes.register(app);
+      attendance.register(app);
+      random.register(app);
+      audit.register(app);
     });
     await app.ready();
     identity.projection.start();

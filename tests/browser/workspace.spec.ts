@@ -1,8 +1,13 @@
 // Existing end-to-end business flows use the primary language.
 import { test, expect, type Page, type Response } from '@playwright/test';
 test.use({ locale: 'zh-CN' });
-import type { Account, PageResult, Role } from '../../packages/contracts/src/index';
-import { resourceIdsForPages } from './rbac-fixtures';
+import {
+  flattenResources,
+  type Account,
+  type PageResult,
+  type Role,
+} from '../../packages/contracts/src/index';
+import { fixtureAccess, resourceIdsForPages, sessionSnapshot } from './rbac-fixtures';
 
 const writeHeaders = {
   Origin: process.env.APP_ORIGIN ?? 'http://localhost:5173',
@@ -161,6 +166,44 @@ test('管理员登录、公共框架、管理入口与移动端导航可用', as
   await expect(page.getByLabel('密码', { exact: true })).toBeVisible();
   expect(failures).toEqual([]);
 });
+
+for (const width of [1440, 390])
+  test(`工作台动态图标配色随页面绑定且保留资源标识 ${width}px`, async ({ page }, testInfo) => {
+    const access = fixtureAccess();
+    const pages = flattenResources(access.resources).filter((node) => node.pageKey);
+    for (const resource of pages) resource.path = `/tools/${resource.pageKey}`;
+    await page.route('**/api/auth/me', (route) =>
+      route.fulfill({
+        json: sessionSnapshot({
+          id: '940000000000000081',
+          username: 'workspace_colors',
+          displayName: '配色教师',
+          roles: [],
+          isAdmin: false,
+          ...access,
+        }),
+      }),
+    );
+    await page.setViewportSize({ width, height: 1000 });
+    await page.goto('/tools/workspace');
+    for (const [pageKey, color] of Object.entries({
+      classes: 'rgb(37, 99, 235)',
+      attendance: 'rgb(8, 127, 104)',
+      'random-roll-call': 'rgb(121, 84, 201)',
+      accounts: 'rgb(164, 90, 19)',
+      roles: 'rgb(71, 93, 129)',
+      resources: 'rgb(8, 127, 145)',
+    })) {
+      const card = page.locator(`.shortcut-card-link[data-page="${pageKey}"]`);
+      await expect(card).toHaveAttribute(
+        'data-menu',
+        pages.find((node) => node.pageKey === pageKey)!.id,
+      );
+      await expect(card).toHaveAttribute('href', `/tools/${pageKey}`);
+      await expect(card.locator('.shortcut-icon')).toHaveCSS('color', color);
+    }
+    await page.screenshot({ path: testInfo.outputPath('workspace-colors.png'), fullPage: true });
+  });
 
 test('账户仅提交查询，编辑与清空不查询，重置立即恢复全部条件', async ({ page }, testInfo) => {
   await login(page);

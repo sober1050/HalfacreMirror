@@ -24,7 +24,7 @@
 
 表格变化同时核对工具栏、外部筛选、行操作、排序/列设置、分页与固定列遮挡；服务器模式仍原样呈现当前页，本地模式仍对完整记录投影。弹窗变化同时检查关闭入口、busy 与 children 禁用、草稿重置和原生全屏容器，见[表格](../frontend/data-table.md)与[弹窗](../frontend/modal.md)。
 
-HTTP/会话变化同时检查[请求层](../../apps/web/src/api/client.ts)、[SessionProvider](../../apps/web/src/stores/session.tsx)、领域 API 和页面。请求泛型不等于运行时校验，session generation 不等于资源取消；旧 401、旧成功响应和当前读取失败分别验证。接口说明见[会话与 HTTP](../frontend/session-http.md)。
+HTTP/会话变化同时检查[请求层](../../apps/web/src/api/client.ts)、[SessionProvider](../../apps/web/src/stores/session.tsx)、领域 API 和页面。请求泛型不等于运行时校验，session generation 不等于资源取消；旧 401、旧成功响应和当前读取失败分别验证；双 token 轮换另核对同源认证锁、恢复后的有限重发、Cookie 迟到回包与跨标签页身份切换。接口说明见[会话与 HTTP](../frontend/session-http.md)。
 
 ### 3. 按实际消费者选择验证
 
@@ -33,7 +33,7 @@ HTTP/会话变化同时检查[请求层](../../apps/web/src/api/client.ts)、[Se
 | 表格投影、列顺序、缓存    | [data-table.test.ts](../../apps/web/test/data-table.test.ts)                                                                                         | 桌面/手机视觉和真实服务器分页    |
 | 表格交互与布局            | [ui.spec.ts](../../tests/browser/ui.spec.ts)                                                                                                         | 模拟 API 未验证数据库排序或授权  |
 | 真实列表与资源切换        | [classes.spec.ts](../../tests/browser/classes.spec.ts)、[workspace.spec.ts](../../tests/browser/workspace.spec.ts)                                   | 不覆盖所有公共能力的独立单元边界 |
-| HTTP 机器错误、旧身份 401 | [api-client.test.ts](../../apps/web/test/api-client.test.ts)                                                                                         | 每个页面的迟到写回保护           |
+| HTTP 机器错误、旧身份 401 | [api-client.test.ts](../../apps/web/test/api-client.test.ts)、[session-coordinator.test.ts](../../apps/web/test/session-coordinator.test.ts)         | 每个页面的迟到写回保护           |
 | 字段、动态翻译与时间      | [modernization.test.ts](../../apps/web/test/modernization.test.ts)、[modernization.spec.ts](../../tests/browser/modernization.spec.ts)               | 真实服务器授权与数据库事务       |
 | 全屏弹窗或快捷键          | [random-roll-call-errors.spec.ts](../../tests/browser/random-roll-call-errors.spec.ts)、[attendance.spec.ts](../../tests/browser/attendance.spec.ts) | 其他页面的无障碍和失败恢复       |
 | 服务器排序或共享事务      | [list-pagination.test.ts](../../apps/api/test/list-pagination.test.ts)、[integration.test.ts](../../apps/api/test/integration.test.ts)               | Web 的交互和视觉                 |

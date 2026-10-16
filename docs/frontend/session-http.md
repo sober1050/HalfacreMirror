@@ -12,15 +12,15 @@
 
 ### 会话与认证
 
-| 接口                                        | 参数与返回                                                | 边界                                                             |
-| ------------------------------------------- | --------------------------------------------------------- | ---------------------------------------------------------------- |
-| useSession                                  | 返回 user、snapshot、loading、error、syncPending、refresh | 必须位于 SessionProvider 内；snapshot 为 SessionSnapshot 或 null |
-| refresh                                     | 无参数，Promise<void>                                     | 合并并发恢复；失败保留现有身份并展示机器错误                     |
-| authenticationApi.me                        | Promise<SessionSnapshot>                                  | 锁内复核，必要时续期                                             |
-| authenticationApi.login                     | username/password → SessionSnapshot                       | 同源锁内登录，不自动重发密码请求                                 |
-| authenticationApi.logout                    | Promise<Success>                                          | 锁内复核预期 sid，确认服务端退出后清本地                         |
-| authenticationApi.changePassword            | currentPassword/newPassword → Promise<void>               | 同锁内改密后注销；保存成功但注销失败抛 PasswordLogoutError       |
-| authenticationApi.revokeSession / logoutAll | 指定 sid 或无参数 → Promise<Success>                      | 仅自己终端；注销当前终端后清 Cookie 与本地身份                   |
+| 接口                                        | 参数与返回                                                | 边界                                                               |
+| ------------------------------------------- | --------------------------------------------------------- | ------------------------------------------------------------------ |
+| useSession                                  | 返回 user、snapshot、loading、error、syncPending、refresh | 必须位于 SessionProvider 内；snapshot 为 SessionSnapshot 或 null   |
+| refresh                                     | 无参数，Promise<void>                                     | 合并并发恢复；确认认证失效时清身份，暂时失败保留身份并展示机器错误 |
+| authenticationApi.me                        | Promise<SessionSnapshot>                                  | 锁内复核，必要时续期                                               |
+| authenticationApi.login                     | username/password → SessionSnapshot                       | 同源锁内登录，不自动重发密码请求                                   |
+| authenticationApi.logout                    | Promise<Success>                                          | 锁内复核预期 sid，确认服务端退出后清本地                           |
+| authenticationApi.changePassword            | currentPassword/newPassword → Promise<void>               | 同锁内改密后注销；保存成功但注销失败抛 PasswordLogoutError         |
+| authenticationApi.revokeSession / logoutAll | 指定 sid 或无参数 → Promise<Success>                      | 仅自己终端；注销当前终端后清 Cookie 与本地身份                     |
 
 ### 请求和错误
 
@@ -52,19 +52,21 @@
 
 未完成续期的随机 rotationId 存于 localStorage，重试复用同次 ID。服务端短期回执只回放同代凭据。存储受限时仍使用锁，并在内存保留同一页面未完成的 rotationId；跨页面关闭后的回执恢复无法依靠该内存记录。重发请求发现 SESSION_CHANGED 时只同步新身份，不发第三次业务请求。BroadcastChannel 只发布 sid 与 tokenRevision；消息不承担互斥或认证。无 Web Locks 的非安全环境不使用 localStorage 伪造锁，显示暂不可用。
 
-| 结果                                           | 行为                                             |
-| ---------------------------------------------- | ------------------------------------------------ |
-| ACCESS_TOKEN_*、SESSION_REVOKED 等认证前置失败 | 锁内复核和最多一次续期；原请求最多重发一次       |
-| 重发仍认证失败                                 | 再锁内复核，不第三次发送业务请求                 |
-| REFRESH_STALE 或 SESSION_CHANGED               | 复核当前 Cookie；不同 sid 不重放旧操作           |
-| refresh 确认失效，且复核无有效新会话           | 清本地身份，不让旧错误清掉有效新会话             |
-| 当前身份非 /auth/ 请求 403                     | 通知 Provider 合并刷新权限，不续期或重放业务写入 |
-| 网络失败、503、429、结果不明的写入             | 保留身份与草稿，不自动重发                       |
-| 旧身份的成功或失败                             | 不写入新身份、不触发新身份权限刷新               |
+| 结果                                           | 行为                                       |
+| ---------------------------------------------- | ------------------------------------------ |
+| ACCESS_TOKEN_*、SESSION_REVOKED 等认证前置失败 | 锁内复核和最多一次续期；原请求最多重发一次 |
+| 重发仍认证失败                                 | 再锁内复核，不第三次发送业务请求           |
+| REFRESH_STALE 或 SESSION_CHANGED               | 复核当前 Cookie；不同 sid 不重放旧操作     |
+| refresh 确认失效，且复核无有效新会话           | 清本地身份，不让旧错误清掉有效新会话       |
+| 当前身份非 /auth/ 请求 403                     | 通知 Provider 合并复核会话；不重放原请求   |
+| 网络失败、503、429、结果不明的写入             | 保留身份与当前页面草稿，不自动重发         |
+| 旧身份的成功或失败                             | 不写入新身份、不触发新身份权限刷新         |
+
+403 本身不触发凭据轮换；Provider 复核时若发现 access 已过期，仍按正常认证恢复流程续期，但不会重发产生 403 的业务请求。
 
 已知身份的 GET 与写请求均带预期 sid；服务端在 handler 前拒绝不匹配。旧身份切换后的请求结果仍由页面的取消、资源 key 和卸载保护隔离。前端不能阻止浏览器处理迟到 Set-Cookie，安全性依赖同源锁、服务端凭据代数、失败不清 Cookie 与终端撤销共同保证。
 
-Cookie 写操作不接受业务组件的取消信号来提前释放认证锁。logout 等待完整响应；切账号、注销、改密同锁。Provider 卸载移除订阅、焦点事件和广播监听。首次恢复与 access 过期时的路由切换等待恢复；暂时不可用保留已登录业务数据。
+Cookie 写操作不接受业务组件的取消信号来提前释放认证锁。logout 等待完整响应；切账号、注销、改密同锁。Provider 卸载移除订阅、焦点事件和广播监听。首次恢复显示 LoadingPage；登录后 access 过期或导航时仍由协调器恢复，业务树保持挂载，同一终端、同一页面的弹窗输入、焦点和草稿不会因续期而丢失。临时错误保留身份，由壳提供错误反馈与重试。确认身份失效、切换终端或主动切换业务页面时仍正常卸载，会话层不跨页面持久保存草稿。
 
 成功身份管理响应的 `X-Identity-Sync=pending` 和版本通过内部事件通知 Provider。只有对应当前 sid 的 pending 被保留，壳显示一次“变更同步中”；之后 `/me` 的 authorizationRevision 追上或身份切换时消除。成功 applied 响应不重复弹消息，不把 pending 当作失败重发。
 
@@ -77,7 +79,7 @@ Cookie 写操作不接受业务组件的取消信号来提前释放认证锁。l
 
 ## 验证方式
 
-[api-client.test.ts](../../apps/web/test/api-client.test.ts)验证错误协议与身份代数；[session-coordinator.test.ts](../../apps/web/test/session-coordinator.test.ts)验证并发续期、有限重发、rotationId 恢复、切 sid、防并发 Cookie 写和网络错误保留身份。[sessions.spec.ts](../../tests/browser/sessions.spec.ts)使用真实 Chrome 标签页与模拟响应验证同源锁和终端抽屉。[sessions-live.spec.ts](../../tests/browser/sessions-live.spec.ts)连接隔离 API、PostgreSQL 和 Redis，关闭并重开独立持久浏览器目录，验证 Cookie 恢复、access Cookie 缺失时双页只轮换一次、独立终端与单端/全部注销。测试只清理本次创建的浏览器目录；模拟响应不替代服务端集成测试。运行 `pnpm --filter @halfacre/web test` 与隔离浏览器入口，实际结果另行记录。
+[api-client.test.ts](../../apps/web/test/api-client.test.ts)验证错误协议与身份代数；[session-coordinator.test.ts](../../apps/web/test/session-coordinator.test.ts)验证并发续期、有限重发、rotationId 恢复、切 sid、防并发 Cookie 写和网络错误保留身份。[sessions.spec.ts](../../tests/browser/sessions.spec.ts)使用真实 Chrome 标签页与模拟响应验证同源锁和终端抽屉，并将会话快照时钟推进到 access 到期后，覆盖慢续期、503、同终端恢复时保留草稿，以及切换终端或确认失效时清理旧草稿。[sessions-live.spec.ts](../../tests/browser/sessions-live.spec.ts)连接隔离 API、PostgreSQL 和 Redis，关闭并重开独立持久浏览器目录，验证 Cookie 恢复、access Cookie 缺失时双页只轮换一次、独立终端与单端/全部注销。测试只清理本次创建的浏览器目录；模拟响应不替代服务端集成测试。运行 `pnpm --filter @halfacre/web test` 与隔离浏览器入口，实际结果另行记录。
 
 ## 维护清单
 

@@ -4,7 +4,7 @@
 
 ## 职责与边界
 
-[IdentityCapability](../../apps/api/src/modules/identity/capabilities/IdentityCapability.ts)负责会话认证与资源授权，跨模块只依赖[公开类型](../../apps/api/src/modules/identity/public.ts)。模块注册接口访问策略，由 HTTP 注册层统一实施拦截。`registerAuthorization(app, capability)` 注入身份实现；`requestActor(request)` 读取已验证身份，`requestMutation(request, action)` 在注册层已建立的当前事务内执行写用例，缺少上下文时拒绝调用。菜单、页面与按钮控制浏览器展示，不能替代 API 权限及数据归属检查。
+[IdentityCapability](../../apps/api/src/modules/identity/capabilities/IdentityCapability.ts)负责会话认证与资源授权，跨模块只依赖[公开类型](../../apps/api/src/modules/identity/public.ts)。bootstrap 通过 `registerAuthorization(app, capability)` 统一注入身份实现，各模块的 `register(app)` 只注册路由，由 HTTP 注册层实施拦截。`requestActor(request)` 读取已验证身份，`requestMutation(request, action)` 在注册层已建立的当前事务内执行写用例，缺少上下文时拒绝调用。菜单、页面与按钮控制浏览器展示，不能替代 API 权限及数据归属检查。
 
 ## 公开接口
 

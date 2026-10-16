@@ -45,6 +45,7 @@
 - [`AppShell.tsx`](../../apps/web/src/layouts/AppLayout/AppShell.tsx) 的 `ChangePassword` 用 busy 保护改密提交。
 - [`ClassesPage.tsx`](../../apps/web/src/pages/classes/ClassesPage.tsx) / [`ClassStudents.tsx`](../../apps/web/src/pages/classes/components/ClassStudents.tsx) 管理班级和学生的编辑/删除弹窗。
 - [`StudentImportModal.tsx`](../../apps/web/src/pages/classes/components/StudentImportModal.tsx) 组合导入流程；[`AttendanceSession.tsx`](../../apps/web/src/pages/attendance/components/AttendanceSession.tsx) 组合出勤更正。
+- [SessionDevices](../../apps/web/src/components/SessionDevices/SessionDevices.tsx)用 busy 保护单终端或全部注销的确认操作。
 - [`AccountsPage.tsx`](../../apps/web/src/pages/accounts/AccountsPage.tsx)、[`RolesPage.tsx`](../../apps/web/src/pages/roles/RolesPage.tsx)、[`ResourcesPage.tsx`](../../apps/web/src/pages/resources/ResourcesPage.tsx)、[`RoleResourcesDrawer.tsx`](../../apps/web/src/pages/roles/RoleResourcesDrawer.tsx) 管理各自的草稿与确认。
 - [`RandomRollCallPage.tsx`](../../apps/web/src/pages/random-roll-call/RandomRollCallPage.tsx) 管理本班点名重开确认、保存锁和本地状态；全屏时提供 `portalContainer`，使确认框在全屏容器内展示。
 

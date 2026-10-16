@@ -12,7 +12,6 @@ import {
   updateAttendanceEntrySchema,
 } from '@halfacre/contracts';
 import type { Runtime } from '../../platform/database/runtime.js';
-import type { IdentityCapability } from '../identity/public.js';
 import type { ClassesCapability } from '../classes/public.js';
 import type { AttendanceCapability } from './public.js';
 import { AttendanceService } from './services/service.js';
@@ -28,7 +27,7 @@ export function createAttendanceModule(runtime: Runtime, classes: ClassesCapabil
   };
   return {
     capability,
-    register(app: FastifyInstance, _identity: IdentityCapability) {
+    register(app: FastifyInstance) {
       registerRoute(app, 'get__api_attendance_classes', async (request) => {
         const user = requestActor(request);
         return classes.listOwnedClasses(user.id, listClassesQuerySchema.parse(request.query));

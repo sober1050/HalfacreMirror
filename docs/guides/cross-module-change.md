@@ -18,7 +18,7 @@
 
 ## 2. 把协作放进同一用例事务
 
-写入口遵守[认证与授权](../backend/authorization.md)：建立事务 → 安全锁 → 最新身份权限 → 业务动作 → 提交。service 从 `runtime.transactions.connection(context)` 取得连接，并将同一 context 传给其他模块。不能拿事务外的用户快照跳过重验，也不能在下游重新开事务、切连接或自行提交。
+写入口遵守[认证与授权](../backend/authorization.md)：建立事务 → 安全锁 → Redis 当前身份与接口权限 → 业务动作 → 提交。身份管理范围另在同一数据库事务中重建；数据库已提交但尚未发布的权限变更不阻断请求。service 从 `runtime.transactions.connection(context)` 取得连接，并将同一 context 传给其他模块。不能拿事务外的用户快照跳过重验，也不能在下游重新开事务、切连接或自行提交。
 
 **开始出勤的真实顺序**见[AttendanceService.start](../../apps/api/src/modules/attendance/services/service.ts)：
 
@@ -52,7 +52,7 @@
 | 只授予出勤或随机菜单也能使用自己的名册            | [integration.test.ts](../../apps/api/test/integration.test.ts)的工具独立权限与账户隔离用例 |
 | 删除学生/班级后历史仍可读，requestId 仍定位原记录 | 同文件的出勤快照与开始幂等用例                                                             |
 | 父删除与子创建同时发生                            | 同文件的 class deletion / student creation 并发用例                                        |
-| 等锁期间撤权                                      | 同文件的 waiting writer 用例，锁内必须重新检查权限                                         |
+| 等锁期间撤权                                      | 同文件的 waiting writer 用例，Redis 已应用撤权后，锁内重验必须拒绝旧权限请求               |
 | 审计存储失败                                      | 同文件的管理变更审计用例，业务与事件共同回滚                                               |
 | 名册不被默认页大小截断                            | [list-pagination.test.ts](../../apps/api/test/list-pagination.test.ts)的完整数组兼容用例   |
 

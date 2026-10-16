@@ -15,7 +15,7 @@
 
 ## 运行日志与指标
 
-使用API结构化日志定位请求，关联稳定请求ID、路由模板、状态和机器错误码。禁止记录密码、Cookie、Authorization、token摘要、轮换回执密钥、完整数据库或Redis连接串或教师名册请求体。指标只使用低基数类别，不把账户、学生、资源ID或错误文案作为标签。
+API 默认请求日志包含请求 ID、方法、URL、响应状态和耗时；HTTP 响应的 `X-Trace-Id` 与错误体 `traceId` 使用同一请求 ID。业务错误码由响应体 `code` 返回，不会自动作为日志字段输出；运行异常通过[安全诊断](../../apps/api/src/platform/observability/diagnostics.ts)记录错误类型、允许的数据库错误码和堆栈位置。当前没有单独的路由模板日志字段。禁止记录密码、Cookie、Authorization、token摘要、轮换回执密钥、完整数据库或Redis连接串或教师名册请求体。指标只使用低基数类别，不把账户、学生、资源ID或错误文案作为标签。
 
 内部采集器可通过Compose网络访问API指标；[Caddy配置](../../deploy/Caddyfile)不会把它公开到互联网。部署者决定监控后端、告警阈值和日志保留；本仓库没有默认外部监控账号。
 

@@ -21,7 +21,7 @@
 
 ## 状态与副作用
 
-[仓储](../../apps/api/src/modules/audit/repositories/repository.ts)只操作[审计表](../../apps/api/src/modules/audit/models/schema.ts)，不导入账户/角色表。操作者名称与变化内容是操作时快照，不随后续改名改变。角色资源授权的 before/after 包含明确资源 ID；资源变更记录允许的定义字段。登录、退出和失败尝试不作为组织成功操作审计事件。
+[仓储](../../apps/api/src/modules/audit/repositories/repository.ts)只操作[审计表](../../apps/api/src/modules/audit/models/schema.ts)，不导入账户/角色表。操作者名称与变化内容是操作时快照，不随后续改名改变。角色资源授权的 before/after 包含明确资源 ID；资源变更记录允许的定义字段。管理者撤销账户终端记录 `account.sessions_revocation_requested`，表示请求与 outbox 已提交，不能据此判定 Redis 已完成下线；changes 包含 operationId、scope 和可选 sessionId。个人登录、续期、退出和失败尝试不作为组织成功操作审计事件。
 
 ## 真实消费者
 

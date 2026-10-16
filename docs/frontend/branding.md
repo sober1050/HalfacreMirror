@@ -26,7 +26,7 @@
 
 ## 状态与副作用
 
-图标使用 lucide-react 并设置 `aria-hidden="true"`，文字由调用者提供。iconKey 是共享白名单中的可空字段；API 不允许图标，其他类型清空 iconKey 后不显示图标。它不返回菜单，也不检查用户权限。工作台按 `data-menu` 用公共 CSS 为入口图标添加功能强调色，不改变图标映射、菜单文字或权限。`Brand` 和图标映射没有加载、错误或取消行为。
+图标使用 lucide-react 并设置 `aria-hidden="true"`，文字由调用者提供。iconKey 是共享白名单中的可空字段；API 不允许图标，其他类型清空 iconKey 后不显示图标。它不返回菜单，也不检查用户权限。工作台入口通过 `data-page` 按稳定的 pageKey 应用功能强调色，`data-menu` 仍保留资源 ID；改名或改路径不改变配色。默认图标表面为浅蓝渐变，资源管理沿用青色强调；图标内容来自资源 iconKey，外观不改变菜单文字或权限。`Brand` 和图标映射没有加载、错误或取消行为。
 
 ## 真实消费者
 
@@ -36,7 +36,7 @@
 
 ## 验证方式
 
-[`workspace.spec.ts`](../../tests/browser/workspace.spec.ts) 覆盖登录、工作台入口和导航等真实消费者。[资源界面测试](../../tests/browser/resources-ui.spec.ts)覆盖三语、桌面/手机图标选择和导航实际图标。品牌本身没有专用单测；标识尺寸、文字换行和紧凑模式仍需对照这些页面实际观察。
+[`workspace.spec.ts`](../../tests/browser/workspace.spec.ts) 覆盖登录、工作台入口和导航等真实消费者；其中配色用例使用模拟会话，验证桌面与手机动态路径仍按 pageKey 配色，并保留资源 ID 标记。[资源界面测试](../../tests/browser/resources-ui.spec.ts)覆盖三语、桌面/手机图标选择和导航实际图标。品牌本身没有专用单测；标识尺寸、文字换行和紧凑模式仍需对照这些页面实际观察。
 
 按变更选择 Web 类型检查、纯测试和对应浏览器消费者；环境与运行入口见[测试规范](../standards/testing.md)及[命令目录](../operations/commands.md)。真实业务用例与模拟 API 用例的证据边界分别报告，测试链接不表示本次执行结果。
 

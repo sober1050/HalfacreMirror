@@ -4,6 +4,7 @@ import {
   API_NAMES,
   PAGE_BINDINGS,
   endpointKey,
+  flattenResources,
   resourceSelectionDependencies,
   type Resource,
   type ResourceInput,
@@ -175,15 +176,13 @@ export async function assertResourceScope(
     const roleIds = await repository.resourceRoleIds(connection, [...impactIds]);
     if (
       roleIds.length &&
-      !repository
-        .flattenResources(actor.resources)
-        .some(
-          (resource) =>
-            resource.granted &&
-            resource.type === 'api' &&
-            resource.method === 'PUT' &&
-            resource.url === '/api/roles/:id/resources',
-        )
+      !flattenResources(actor.resources).some(
+        (resource) =>
+          resource.granted &&
+          resource.type === 'api' &&
+          resource.method === 'PUT' &&
+          resource.url === '/api/roles/:id/resources',
+      )
     )
       forbidden();
     for (const role of await repository.listRoles(connection, {}, roleIds))

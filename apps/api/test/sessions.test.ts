@@ -7,6 +7,7 @@ import { readConfig } from '../src/platform/config/index.js';
 import { createDatabase } from '../src/platform/database/client.js';
 import { Transactions } from '../src/platform/database/transactions.js';
 import type { Runtime } from '../src/platform/database/runtime.js';
+import type { IssuedSession } from '../src/platform/http/actor.js';
 import { createRedis, closeRedis, type RedisConnection } from '../src/platform/redis/index.js';
 import { migrateDatabase } from '../src/platform/database/migrate.js';
 import { hashToken } from '../src/platform/security/password.js';
@@ -20,11 +21,7 @@ import {
   roleResources,
 } from '../src/modules/identity/models/schema.js';
 import { IdentityProjection } from '../src/modules/identity/projection/index.js';
-import {
-  SessionStore,
-  type IssuedSession,
-  type SessionRecord,
-} from '../src/modules/identity/sessions/store.js';
+import { SessionStore, type SessionRecord } from '../src/modules/identity/sessions/store.js';
 import { LOGOUT, ROTATE_SESSION } from '../src/modules/identity/sessions/scripts.js';
 
 const databaseUrl = process.env.TEST_DATABASE_URL;

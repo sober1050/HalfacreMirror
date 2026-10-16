@@ -31,23 +31,23 @@
   color: #2563eb;
   box-shadow: 0 3px 8px #2563eb0c;
 }
-.shortcut-card-link[data-menu='attendance'] .shortcut-icon {
+.shortcut-card-link[data-page='attendance'] .shortcut-icon {
   background: linear-gradient(145deg, #f5fffb, #d4f2e5);
   color: #087f68;
 }
-.shortcut-card-link[data-menu='random-roll-call'] .shortcut-icon {
+.shortcut-card-link[data-page='random-roll-call'] .shortcut-icon {
   background: linear-gradient(145deg, #fbf8ff, #e9e0ff);
   color: #7954c9;
 }
-.shortcut-card-link[data-menu='accounts'] .shortcut-icon {
+.shortcut-card-link[data-page='accounts'] .shortcut-icon {
   background: linear-gradient(145deg, #fffaf4, #ffe8d0);
   color: #a45a13;
 }
-.shortcut-card-link[data-menu='roles'] .shortcut-icon {
+.shortcut-card-link[data-page='roles'] .shortcut-icon {
   background: linear-gradient(145deg, #f6f9ff, #e2e9f4);
   color: #475d81;
 }
-.shortcut-card-link[data-menu='authorization'] .shortcut-icon {
+.shortcut-card-link[data-page='resources'] .shortcut-icon {
   background: linear-gradient(145deg, #f4fdff, #d9f1f5);
   color: #087f91;
 }
