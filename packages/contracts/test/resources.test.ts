@@ -20,6 +20,7 @@ import {
   updateAccountSchema,
   updateAccountRolesSchema,
   updateAccountStatusSchema,
+  updateResourceSchema,
   type Resource,
 } from '../src/index.js';
 
@@ -32,6 +33,50 @@ const resources: Resource[] = DEFAULT_RESOURCE_TEMPLATES.map(({ parentCode, ...i
   parentId: parentCode ? ids.get(parentCode)! : null,
 }));
 const byCode = (code: string) => resources.find((item) => item.code === code)!;
+
+test('blank resource bindings normalize to null in writes and existing session responses', () => {
+  for (const schema of [resourceInputSchema, updateResourceSchema]) {
+    for (const value of [undefined, null, '', ' \t\n ', '\u3000']) {
+      const parsed = schema.parse({
+        code: 'directory.blank',
+        name: 'Directory',
+        type: 'menu',
+        path: value,
+        url: value,
+      });
+      assert.equal(parsed.path, null);
+      assert.equal(parsed.url, null);
+    }
+    assert.equal(
+      schema.parse({
+        code: 'page.custom',
+        name: 'Page',
+        type: 'menu',
+        path: ' /custom ',
+      }).path,
+      '/custom',
+    );
+    assert.equal(z.toJSONSchema(schema, { io: 'input' }).type, 'object');
+  }
+  const resource = {
+    ...byCode('group.workspace'),
+    path: '',
+    url: '',
+  };
+  assert.equal(resourceSchema.parse(resource).path, null);
+  assert.equal(resourceSchema.parse(resource).url, null);
+  const user = sessionUserSchema.parse({
+    id: '1',
+    username: 'admin',
+    displayName: 'Admin',
+    roles: [],
+    actionKeys: [],
+    isAdmin: true,
+    resources: [{ ...resource, granted: true, children: [] }],
+  });
+  assert.equal(user.resources[0]?.path, null);
+  assert.equal(z.toJSONSchema(resourceSchema).type, 'object');
+});
 
 test('the initial catalog has unique resources, complete bindings, and legal positive IDs', () => {
   assert.equal(new Set(resources.map((item) => item.code)).size, resources.length);

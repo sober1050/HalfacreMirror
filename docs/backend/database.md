@@ -29,6 +29,8 @@
 
 [0001_platform.sql](../../apps/api/migrations/0001_platform.sql)创建发号状态和迁移登记；[0002_business.sql](../../apps/api/migrations/0002_business.sql)创建身份、班级、出勤表；[0003_audit.sql](../../apps/api/migrations/0003_audit.sql)创建审计；[0004_resource_presentation.sql](../../apps/api/migrations/0004_resource_presentation.sql)为已有 RBAC 资源补充 icon_key，并仅把自动生成的接口地址名称替换为功能翻译 key，保留自定义名称、角色关联和业务历史。[0005_redis_sessions.sql](../../apps/api/migrations/0005_redis_sessions.sql)增加账户 credential_revision、身份投影版本与事务 outbox，删除旧 PostgreSQL sessions 表；旧单 token 登录在切换时失效，不转换为双 token。所有表以雪花 BIGINT 为主键，保留关系组合唯一性、outbox revision 唯一性和请求幂等唯一性。`request_id` 仍为客户端 UUID，学生 `sort_order` 仍为排序 identity。
 
+[0006_resource_blank_bindings.sql](../../apps/api/migrations/0006_resource_blank_bindings.sql)仅将已有资源的 `path = ''`、`url = ''` 更新为 NULL，使历史数据符合[资源绑定空值契约](../modules/resources.md#数据与接口)。它不修改表结构、资源 ID 或角色关联，也不改变 Redis 权限派生与增量同步语义。升级时先停止 API，执行迁移，再启动新版 API，具体步骤见[发布手册](../operations/release.md#发布步骤)。
+
 所有模块内及跨模块均禁止 FOREIGN KEY、REFERENCES、数据库级联、SET NULL 与模拟级联触发器。只保留主键、唯一约束、普通索引和业务 CHECK。模型分别由[身份](../../apps/api/src/modules/identity/models/schema.ts)、[班级](../../apps/api/src/modules/classes/models/schema.ts)、[出勤](../../apps/api/src/modules/attendance/models/schema.ts)、[审计](../../apps/api/src/modules/audit/models/schema.ts)拥有。
 
 ### 迁移执行

@@ -24,6 +24,7 @@ export interface RouteContract {
   response: z.ZodType;
   status?: number;
   body?: z.ZodType;
+  bodyRequired?: boolean;
   query?: z.ZodType;
   params?: z.ZodType;
   access: 'public' | 'session' | 'resource';
@@ -395,6 +396,7 @@ export const routeContracts: RouteContract[] = [
     access: 'resource',
     params: path,
     body: z.strictObject({}),
+    bodyRequired: false,
     response: c.attendanceDetailSchema,
   },
   {
@@ -553,6 +555,25 @@ export function openApiDocument() {
           schema: value,
         });
     }
+    if (['POST', 'PATCH', 'PUT', 'DELETE'].includes(route.method)) {
+      parameters.push(
+        {
+          name: 'X-Requested-With',
+          in: 'header',
+          required: true,
+          schema: { type: 'string', enum: ['HalfacreMirror'] },
+          description: 'Required for every write request; missing or invalid values return 403.',
+        },
+        {
+          name: 'Origin',
+          in: 'header',
+          required: true,
+          schema: { type: 'string' },
+          description:
+            'Must equal the application origin derived from APP_ORIGIN; missing or mismatched values return 403. Browsers send this header automatically; non-browser clients must set it explicitly.',
+        },
+      );
+    }
     (paths[url] ??= {})[route.method.toLowerCase()] = {
       operationId: contractId(route),
       security:
@@ -567,7 +588,7 @@ export function openApiDocument() {
       ...(route.body
         ? {
             requestBody: {
-              required: true,
+              required: route.bodyRequired ?? true,
               content: { 'application/json': { schema: jsonSchema(route.body, true) } },
             },
           }

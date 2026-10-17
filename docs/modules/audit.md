@@ -43,7 +43,7 @@
 
 多条件按传入顺序依次比较，最后始终以 bigint 事件 ID 倒序打破平局，保证相同排序值跨页时次序稳定。计数与分页读取使用相同筛选条件，先排序再执行 `LIMIT/OFFSET`；超出最后一页的有效页码收敛至最后一页，空结果返回 `items: []`、`total: 0`、`page: 1`。响应的 `page` 是实际展示页码。
 
-`from` 包含、`to` 不包含；接口时间点必须带时区，前端将当地时间转换为 UTC。日期字段使用 Ant Design `DatePicker` 的 `showTime`，显示与输入统一为 `YYYY:MM:DD HH:mm:ss`，复用入口的主题和三语 locale。选择日期与时间或键入有效值后可直接查询，无需额外确认；移动端将日期和时间面板上下排列，并限制弹层高度以保留滚动。
+`from` 包含、`to` 不包含；接口时间点必须带时区，最多三位小数秒，遵守[毫秒精度契约](../contracts/time-and-timezones.md#时间点与显示)。不带小数秒或带一、二、三位小数秒的正向区间均可查询，超过精度返回 `400 VALIDATION_FAILED`，不会截断后改变筛选边界。前端将当地时间转换为 UTC；日期字段使用 Ant Design `DatePicker` 的 `showTime`，显示与输入仍统一为 `YYYY:MM:DD HH:mm:ss`，复用入口的主题和三语 locale。选择日期与时间或键入有效值后可直接查询，无需额外确认；移动端将日期和时间面板上下排列，并限制弹层高度以保留滚动。
 
 公共查询表单使用 `noValidate` 关闭浏览器原生校验气泡。选择器通过 `preserveInvalidOnBlur` 保留非法或不完整文本，并关闭 `previewValue`，避免日历悬浮预览覆盖手动草稿。提交时从公开 ref 的 `nativeElement` 读取输入框当前可见草稿，以 Day.js `customParseFormat` 严格解析，避免 `onChange` 仅报告有效日期时误用上一次有效值。解析失败阻止请求，并显示当前语言的 `INVALID_FORMAT` 字段错误，不将不完整输入当作未设置条件。清空字段移除对应时间条件；重置筛选同时清除选择器和未完成日期草稿。区间必须正向。查询条件与分页参数由共享 schema 解析，未知字段被拒绝。
 

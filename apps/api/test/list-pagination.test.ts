@@ -7,6 +7,7 @@ import pg from 'pg';
 import type { FastifyInstance } from 'fastify';
 import type {
   Account,
+  ApiError,
   Role,
   Classroom,
   Student,
@@ -532,6 +533,50 @@ describe(
         0,
       );
       assert.equal((await page<AuditEvent>('/api/audit/events')).pageSize, 20);
+    });
+
+    it('audit time filters retain millisecond half-open boundaries and reject finer input', async () => {
+      await pool.query('TRUNCATE audit_events');
+      const ids: string[] = [];
+      for (const milliseconds of ['122', '123', '124']) {
+        const id = nextId();
+        ids.push(id);
+        await pool.query(
+          'INSERT INTO audit_events (id,actor_id,actor_name,action,target_type,target_id,occurred_at,trace_id) VALUES ($1,$2,$3,$4,$5,$6,$7,$8)',
+          [
+            id,
+            adminId,
+            'Admin',
+            'account.updated',
+            'account',
+            adminId,
+            `2026-10-17T00:00:00.${milliseconds}Z`,
+            'millisecond-test',
+          ],
+        );
+      }
+      const result = await page<AuditEvent>('/api/audit/events', {
+        from: '2026-10-17T08:00:00.123+08:00',
+        to: '2026-10-17T00:00:00.124Z',
+      });
+      assert.equal(result.total, 1);
+      assert.deepEqual(idOrder(result.items), [ids[1]]);
+      assert.equal(result.items[0]?.occurredAt, '2026-10-17T00:00:00.123Z');
+      for (const field of ['from', 'to']) {
+        for (const fraction of ['1234', '123001']) {
+          const response = await app.inject({
+            url: `/api/audit/events?${new URLSearchParams({
+              [field]: `2026-10-17T00:00:00.${fraction}Z`,
+            })}`,
+            headers: { cookie: adminCookie },
+          });
+          assert.equal(response.statusCode, 400, response.body);
+          assert.equal(response.json<ApiError>().code, 'VALIDATION_FAILED');
+          assert.deepEqual(response.json<ApiError>().issues, [
+            { path: [field], code: 'INVALID_FORMAT' },
+          ]);
+        }
+      }
     });
 
     it('all paged routes reject invalid order and page inputs before exposing data', async () => {

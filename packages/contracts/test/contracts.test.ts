@@ -12,6 +12,7 @@ import {
   createRoleSchema,
   entityIdSchema,
   grantResourcesSchema,
+  instantSchema,
   listAuditEventsQuerySchema,
   listSearchSchema,
   loginSchema,
@@ -23,6 +24,7 @@ import {
   updateAttendanceEntrySchema,
   updateResourceSchema,
   updateRoleSchema,
+  utcInstantSchema,
   validationIssues,
 } from '../src/index.js';
 
@@ -213,6 +215,41 @@ test('audit queries have bounded pagination and require ordered timezone-qualifi
     { actorId: '01' },
   ]) {
     assert.equal(listAuditEventsQuerySchema.safeParse(input).success, false);
+  }
+});
+
+test('instants preserve up to millisecond precision and reject finer fractions on the wire', () => {
+  for (const schema of [instantSchema, utcInstantSchema]) {
+    const json = z.toJSONSchema(schema);
+    assert.equal(json.format, 'date-time');
+    const patterns = [json, ...(json.allOf ?? [])]
+      .filter((part) => typeof part === 'object' && typeof part.pattern === 'string')
+      .map((part) => new RegExp((part as { pattern: string }).pattern));
+    for (const fraction of ['', '.1', '.12', '.123', '.000']) {
+      const value = `2026-10-17T00:00:00${fraction}Z`;
+      assert.equal(schema.parse(value), value);
+      assert.ok(patterns.every((pattern) => pattern.test(value)));
+    }
+    for (const fraction of ['.1234', '.123001', '.0000']) {
+      const value = `2026-10-17T00:00:00${fraction}Z`;
+      const result = schema.safeParse(value);
+      assert.equal(result.success, false);
+      assert.ok(patterns.some((pattern) => !pattern.test(value)));
+      if (!result.success) assert.equal(validationIssues(result.error)[0]?.code, 'INVALID_FORMAT');
+    }
+  }
+  const from = '2026-10-17T08:00:00.123+08:00';
+  const to = '2026-10-17T00:00:00.124Z';
+  assert.equal(instantSchema.parse(from), from);
+  assert.equal(utcInstantSchema.safeParse(from).success, false);
+  assert.equal(listAuditEventsQuerySchema.parse({ from, to }).from, from);
+  for (const field of ['from', 'to']) {
+    const result = listAuditEventsQuerySchema.safeParse({
+      [field]: '2026-10-17T00:00:00.123001Z',
+    });
+    assert.equal(result.success, false);
+    if (!result.success)
+      assert.deepEqual(validationIssues(result.error), [{ path: [field], code: 'INVALID_FORMAT' }]);
   }
 });
 

@@ -30,11 +30,13 @@
 
 节点记录 ID、code、名称字符串（初始化翻译 key 或自建原文）、类型、parentId、sortOrder，可选 iconKey，以及按类型使用的 pageKey/path、actionKey 或 method/url。iconKey 仅允许共享白名单的 25 个键或 null，API 必须为 null；空图标表示不展示图标。资源树响应提供 children 和当前账户的 granted/grantable/manageable 状态。code 为 1–100 位稳定小写标识，name trim 后为 1–100 位非空字符串并拒绝 NUL，sortOrder 为 0–100000 整数；未使用的类型绑定字段为 null。非法名称以 `400 VALIDATION_FAILED` 和 `INVALID_CHARACTERS` 字段问题返回。父子关系由应用事务校验，数据库保留主键、索引和唯一约束，不建立外键或级联。
 
+`path/url` 输入先 trim，空字符串和全空白文本统一解析为 `null`，创建与更新都使用解析结果。资源和会话响应解析同样归一化空白绑定，对外返回非空字符串或 `null`，兼容已有 Redis 投影中的历史空字符串。无页面绑定的目录菜单不保存空路径，也不占用路径唯一值。已绑定页面的菜单仍须提供有效路径，API 仍须提供已注册的 method/url，不能用空值绕过类型校验。
+
 根节点允许分组或菜单；分组下可以有分组或菜单，菜单下可以有菜单、按钮或 API，按钮下只有 API。按钮必须直接挂在其 actionKey 所属页面菜单下。code、非空 path/pageKey/actionKey 唯一；相同父节点内禁止重复 method/url，跨父节点允许共用接口。页面路径为应用内绝对路径，拒绝 `/`、`/login`、`/api` 和 `/_system` 保留空间、参数路由、查询字符串与外链。
 
 资源接口为 `GET/POST /api/resources`、`PATCH/DELETE /api/resources/:id`，`GET /api/resource-bindings` 返回已注册页面、按钮及端点选择；资源创建返回 201，编辑返回资源，删除返回成功状态。角色授权使用 `PUT /api/roles/:id/resources` 独立保存明确集合。普通账户的 SessionSnapshot.user 只返回过滤失效定义与 API 后的前端资源树、角色摘要和 actionKeys，不返回原始 resourceIds、method 或 url；内建管理员也使用相同前端白名单，返回全部前端资源与代码登记的全部按钮能力。资源管理目录仍可返回 API 和 granted/grantable/manageable，不能把管理响应直接作为 `/me` 响应。完整字段与方法以[共享资源契约](../contracts/permissions.md)及[接口注册](../../apps/api/src/platform/http/contracts.ts)为准。
 
-当前 RBAC 基线的新库初始化建立初始资源与角色关联；已有 RBAC 数据库通过新增顺序迁移升级图标字段，保留已应用迁移、角色原始关联和历史业务数据。旧菜单枚举、旧角色菜单表或旧授权路径不提供兼容层。
+当前 RBAC 基线的新库初始化建立初始资源与角色关联；已有 RBAC 数据库通过新增顺序迁移升级图标字段，并由 `0006_resource_blank_bindings.sql` 将历史空字符串 path/url 清理为 null。迁移保留资源 ID、角色原始关联和历史业务数据，不改变表结构或授权语义；执行顺序见[发布手册](../operations/release.md#发布步骤)。旧菜单枚举、旧角色菜单表或旧授权路径不提供兼容层。
 
 ## 权限与异常
 

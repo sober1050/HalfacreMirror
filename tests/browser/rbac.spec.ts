@@ -624,7 +624,7 @@ for (const width of [1440, 390]) {
     });
   });
 
-  test(`受委派账户删除资源保留授权ID，显式清理失效授权后保存 ${width}px`, async ({
+  test(`目录菜单空白路径归一化，删除后显式清理失效授权 ${width}px`, async ({
     page,
     context,
   }, testInfo) => {
@@ -693,9 +693,17 @@ for (const width of [1440, 390]) {
     let dialog = page.getByRole('dialog', { name: '创建资源', exact: true });
     await dialog.getByLabel('名称', { exact: true }).fill('自建资源目录');
     await dialog.getByLabel('标识', { exact: true }).fill('browser.resource');
-    await dialog.getByRole('combobox', { name: /类型$/ }).click();
-    await page.getByRole('option', { name: '分组', exact: true }).click();
+    await dialog.getByLabel('页面路径', { exact: true }).fill('   ');
+    const created = page.waitForRequest(
+      (request) =>
+        request.method() === 'POST' && new URL(request.url()).pathname === '/api/resources',
+    );
     await dialog.getByRole('button', { name: '保存修改', exact: true }).click();
+    expect((await created).postDataJSON()).toMatchObject({
+      type: 'menu',
+      pageKey: null,
+      path: null,
+    });
     await expect(dialog).not.toBeVisible();
     await expect(
       page

@@ -18,6 +18,12 @@
 | `registerResponseContracts(app)`                   | Fastify 实例                     | 仅由 bootstrap 安装注册检查与响应校验钩子                     |
 | `openApiDocument()`                                | 无参数                           | 由同一描述符及共享 Zod schema 生成 OpenAPI                    |
 
+### 请求体与写请求头
+
+`RouteContract.body` 声明请求体 schema；存在 body 时，`bodyRequired?: boolean` 默认按 `true` 生成 OpenAPI 的 `requestBody.required`，显式设为 `false` 表示允许省略整个请求体。没有 body schema 时不生成 requestBody。该字段只描述协议，handler 仍须实现一致的输入处理；例如[出勤完成路由](../../apps/api/src/modules/attendance/routes.ts)将缺省 body 按空对象解析，同时拒绝额外字段，其描述符显式设置 `bodyRequired: false`。
+
+`openApiDocument()` 为所有 POST、PATCH、PUT、DELETE 端点声明两个必填请求头：`X-Requested-With` 是仅允许 `HalfacreMirror` 的字符串，`Origin` 必须等于配置解析得到的 `new URL(APP_ORIGIN).origin`，不包含路径或尾斜线。生成器不读取实际配置，也不将某个部署域名固定在协议中。浏览器自动发送 Origin；非浏览器客户端须按目标部署配置它，并设置 X-Requested-With。缺失或不匹配时，[统一请求守卫](../../apps/api/src/bootstrap/application.ts)返回 `403 FORBIDDEN`，登录等公开写端点同样适用。
+
 ## 使用示例
 
 新增接口先在 `routeContracts` 登记，再把 `contractId` 对应的 ID 交给 `registerRoute`；可选 options 用于 bodyLimit、路由级配置或 prepare；prepare 先经过读鉴权，再于写事务外完成密码摘要等准备，handler 执行前仍在事务内重新鉴权。handler 显式解析输入；创建响应显式设置 `reply.status(201)`。描述符不会自动完成这两步。
@@ -45,5 +51,5 @@ Zod 错误转换为路径、规则码、长度等参数；唯一冲突返回 ALR
 ## 维护清单
 
 - 新错误码同步三语翻译与恢复行为，不向 params 放自然语言解释。
-- 新增/变更接口更新共享 schema、描述符、真实消费者及 OpenAPI 产物。
+- 新增/变更接口更新共享 schema、描述符、真实消费者及 OpenAPI 产物；核对请求体可省略性和写请求的必填头与运行时守卫一致。
 - 客户端幂等 requestId 与服务端 traceId 分工不同，不能互换。

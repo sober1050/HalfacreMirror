@@ -113,6 +113,42 @@ test('OpenAPI derives every public HTTP response and input from the live route c
   assert.ok(serialized.includes('hm_refresh'));
   assert.ok(!serialized.includes('hm_session'));
 });
+test('OpenAPI declares required same-origin headers on every write, including login and logout', () => {
+  for (const [path, methods] of Object.entries(openApiDocument().paths)) {
+    for (const [method, operation] of Object.entries(methods)) {
+      const { parameters } = operation as {
+        parameters: { in: string; name: string; required: boolean; schema: unknown }[];
+      };
+      const headers = parameters.filter((parameter) => parameter.in === 'header');
+      if (['post', 'patch', 'put', 'delete'].includes(method)) {
+        const requestedWith = headers.find((header) => header.name === 'X-Requested-With');
+        assert.equal(requestedWith?.required, true, `${method} ${path}`);
+        assert.deepEqual(requestedWith.schema, { type: 'string', enum: ['HalfacreMirror'] });
+        const origin = headers.find((header) => header.name === 'Origin');
+        assert.equal(origin?.required, true, `${method} ${path}`);
+        assert.deepEqual(origin.schema, { type: 'string' });
+      } else {
+        assert.deepEqual(headers, [], `${method} ${path}`);
+      }
+    }
+  }
+});
+test('OpenAPI allows an absent completion body but keeps login input required', () => {
+  const { paths } = openApiDocument();
+  const complete = paths['/api/attendance/{id}/complete']!.post as { requestBody: unknown };
+  assert.deepEqual(complete.requestBody, {
+    required: false,
+    content: {
+      'application/json': {
+        schema: { type: 'object', properties: {}, additionalProperties: false },
+      },
+    },
+  });
+  const login = paths['/api/auth/login']!.post as { requestBody: { required: boolean } };
+  assert.equal(login.requestBody.required, true);
+  const logout = paths['/api/auth/logout']!.post as { requestBody?: unknown };
+  assert.equal(logout.requestBody, undefined);
+});
 test('fixed baseline identity matches the SQL and prohibits database reference constraints', async () => {
   const first = await readFile(new URL('../migrations/0001_platform.sql', import.meta.url), 'utf8');
   assert.equal(createHash('sha256').update(first).digest('hex'), BASELINE_CHECKSUM);
@@ -122,6 +158,7 @@ test('fixed baseline identity matches the SQL and prohibits database reference c
     '0003_audit.sql',
     '0004_resource_presentation.sql',
     '0005_redis_sessions.sql',
+    '0006_resource_blank_bindings.sql',
   ]) {
     const sql = await readFile(new URL(`../migrations/${name}`, import.meta.url), 'utf8');
     assert.doesNotMatch(sql, /\bREFERENCES\b|\bFOREIGN\s+KEY\b|\bCREATE\s+TRIGGER\b/i);

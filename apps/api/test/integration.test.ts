@@ -446,6 +446,85 @@ describe(
       );
     });
 
+    it('normalizes blank bindings on multiple directory creations and updates', async () => {
+      const headers = { ...writeHeaders, cookie: adminCookie };
+      const created: Resource[] = [];
+      for (const [index, blank] of ['', ' \t '].entries()) {
+        const response = await app.inject({
+          method: 'POST',
+          url: '/api/resources',
+          headers,
+          payload: {
+            code: `blank.directory.${index}`,
+            name: `Directory ${index}`,
+            type: 'menu',
+            path: blank,
+            url: blank,
+          },
+        });
+        assert.equal(response.statusCode, 201, response.body);
+        const resource = response.json<Resource>();
+        assert.equal(resource.path, null);
+        assert.equal(resource.url, null);
+        created.push(resource);
+      }
+      for (const [index, { id, ...resource }] of created.entries()) {
+        const response = await app.inject({
+          method: 'PATCH',
+          url: `/api/resources/${id}`,
+          headers,
+          payload: { ...resource, name: `Updated ${index}`, path: ' \t ', url: '' },
+        });
+        assert.equal(response.statusCode, 200, response.body);
+        assert.equal(response.json<Resource>().path, null);
+        assert.equal(response.json<Resource>().url, null);
+      }
+      const stored = await pool.query<{ path: string | null; url: string | null }>(
+        'SELECT path,url FROM resources WHERE id = ANY($1::bigint[])',
+        [created.map((resource) => resource.id)],
+      );
+      assert.deepEqual(stored.rows, [
+        { path: null, url: null },
+        { path: null, url: null },
+      ]);
+      const terminals = await app.inject({ url: '/api/auth/sessions', headers });
+      assert.equal(terminals.statusCode, 200, terminals.body);
+      const current = terminals
+        .json<{ id: string; current: boolean }[]>()
+        .find((row) => row.current);
+      assert.ok(current);
+      const { createRedis, closeRedis } = await import('../src/platform/redis/index.js');
+      const redis = await createRedis(config.redisUrl);
+      const key = `${config.redisKeyPrefix}:projection:resources`;
+      const legacyId = created[0]!.id;
+      let original: string | null = null;
+      try {
+        original = await redis.hGet(key, legacyId);
+        assert.ok(original);
+        // Simulate the pre-upgrade projection without resetting its epoch or existing sessions.
+        await redis.hSet(
+          key,
+          legacyId,
+          JSON.stringify({ ...JSON.parse(original), path: '', url: '' }),
+        );
+        const snapshot = await app.inject({ url: '/api/auth/me', headers });
+        assert.equal(snapshot.statusCode, 200, snapshot.body);
+        assert.equal(snapshot.json<SessionSnapshot>().session.id, current.id);
+        const projected = flattenResources(snapshot.json<SessionSnapshot>().user.resources);
+        for (const resource of created) {
+          const actual = projected.find((entry) => entry.id === resource.id);
+          assert.ok(actual);
+          assert.equal(actual.path, null);
+        }
+      } finally {
+        try {
+          if (original !== null) await redis.hSet(key, legacyId, original);
+        } finally {
+          await closeRedis(redis);
+        }
+      }
+    });
+
     it('persists resource icons and exposes named registered endpoints while rejecting API icons and protocol-only names', async () => {
       const { API_NAMES, endpointKey } = await import('@halfacre/contracts');
       const headers = { ...writeHeaders, cookie: adminCookie };
@@ -2402,7 +2481,13 @@ describe(
       assert.equal(record.pendingCount, 0);
       assert.equal(record.presentCount, 1);
       assert.equal(record.absentCount, 1);
-      const repeated = await app.inject({ method: 'POST', url: `${base}/complete`, headers });
+      const repeated = await app.inject({
+        method: 'POST',
+        url: `${base}/complete`,
+        headers,
+        payload: {},
+      });
+      assert.equal(repeated.statusCode, 200, repeated.body);
       assert.equal(repeated.json<AttendanceDetail>().completedAt, record.completedAt);
       const reason = await app.inject({
         method: 'PATCH',
@@ -3078,7 +3163,7 @@ describe(
       }
     });
 
-    it('upgrades an existing RBAC catalog with icons and function names without rewriting raw role links', async () => {
+    it('upgrades an existing RBAC catalog with presentation and normalized blank bindings without rewriting raw role links', async () => {
       const { API_NAMES, endpointKey, RESOURCE_PAGE_ICONS, RESOURCE_ACTION_ICONS } =
         await import('@halfacre/contracts');
       const name = `hm_presentation_${randomUUID().replaceAll('-', '')}_test`;
@@ -3101,13 +3186,22 @@ describe(
           /DATABASE_BASELINE_REQUIRED/,
         );
         ids = await DatabaseIdGenerator.open(url.href, 24);
-        const [groupId, menuId, buttonId, apiId, customId, roleId, menuLinkId, apiLinkId] =
-          await Promise.all(Array.from({ length: 8 }, () => ids!.next()));
+        const [
+          groupId,
+          menuId,
+          buttonId,
+          apiId,
+          customId,
+          roleId,
+          menuLinkId,
+          apiLinkId,
+          groupLinkId,
+        ] = await Promise.all(Array.from({ length: 9 }, () => ids!.next()));
         await ids.close();
         ids = undefined;
         await fixture.query(
           `INSERT INTO resources(id,code,name,type,parent_id,page_key,path,action_key,method,url) VALUES
-          ($1,'group.workspace','Workspace','group',NULL,NULL,NULL,NULL,NULL,NULL),
+          ($1,'group.workspace','Workspace','group',NULL,NULL,'',NULL,NULL,''),
           ($2,'page.classes','Classes','menu',$1,'classes','/classes',NULL,NULL,NULL),
           ($3,'action.classes.create','Create','button',$2,NULL,NULL,'classes.create',NULL,NULL),
           ($4,'old.protocol.label','GET /api/classes','api',$2,NULL,NULL,NULL,'GET','/api/classes'),
@@ -3119,13 +3213,40 @@ describe(
           [roleId],
         );
         await fixture.query(
-          'INSERT INTO role_resources(id,role_id,resource_id) VALUES($1,$3,$4),($2,$3,$5)',
-          [menuLinkId, apiLinkId, roleId, menuId, apiId],
+          'INSERT INTO role_resources(id,role_id,resource_id) VALUES($1,$4,$5),($2,$4,$6),($3,$4,$7)',
+          [menuLinkId, apiLinkId, groupLinkId, roleId, menuId, apiId, groupId],
         );
         const before = (
           await fixture.query('SELECT id,role_id,resource_id FROM role_resources ORDER BY id')
         ).rows;
+        for (const filename of ['0004_resource_presentation.sql', '0005_redis_sessions.sql'])
+          await writeFile(
+            join(directory, filename),
+            await readFile(new URL(`../migrations/${filename}`, import.meta.url), 'utf8'),
+          );
+        await migrateDatabase(url.href, directory);
+        await assert.rejects(
+          seedDatabase(url.href, 'admin', password),
+          /DATABASE_BASELINE_REQUIRED/,
+        );
+        const bindingsBefore = (
+          await fixture.query(
+            'SELECT id,parent_id,page_key,path,action_key,method,url FROM resources ORDER BY id',
+          )
+        ).rows;
         await migrateDatabase(url.href);
+        assert.deepEqual(
+          (
+            await fixture.query(
+              'SELECT id,parent_id,page_key,path,action_key,method,url FROM resources ORDER BY id',
+            )
+          ).rows,
+          bindingsBefore.map((resource) => ({
+            ...resource,
+            path: resource.path === '' ? null : resource.path,
+            url: resource.url === '' ? null : resource.url,
+          })),
+        );
         const rows = (
           await fixture.query<{ id: string; name: string; icon_key: string | null }>(
             'SELECT id,name,icon_key FROM resources ORDER BY id',
@@ -3157,11 +3278,11 @@ describe(
           [menuId],
         );
         const afterEdit = (
-          await fixture.query('SELECT id,name,icon_key FROM resources ORDER BY id')
+          await fixture.query('SELECT id,name,icon_key,path,url FROM resources ORDER BY id')
         ).rows;
         await migrateDatabase(url.href);
         assert.deepEqual(
-          (await fixture.query('SELECT id,name,icon_key FROM resources ORDER BY id')).rows,
+          (await fixture.query('SELECT id,name,icon_key,path,url FROM resources ORDER BY id')).rows,
           afterEdit,
         );
         assert.deepEqual(

@@ -20,6 +20,8 @@
 
 在[routeContracts](../../apps/api/src/platform/http/contracts.ts)登记 method、完整 `/api` URL、params/query/body、response、访问策略 access 和可选成功 status。资源访问策略的端点还须在共享资源契约的 API_NAMES 登记功能名称。`contractId` 由方法小写与路径生成，例如学生创建为 `post__api_classes_id_students`。在所属模块通过 `registerRoute` 引用这个 ID，不能另写第二份 URL。
 
+允许省略整个请求体时，显式设置 `bodyRequired: false` 并在 handler 处理缺省值；字段可选不等于请求体可省略。默认规则和出勤完成接口的实际用法见[请求体与写请求头](../backend/errors.md#请求体与写请求头)。
+
 handler 仍负责三个动作：使用注册层提供的当前身份和写入事务能力；对收到的输入显式 `parse`；创建时显式设置 `reply.status(201)`。描述符的输入用于协议生成，不能代替运行时转换与校验；描述符的成功状态用于响应 schema 与 OpenAPI，不自动改变 reply 状态。
 
 [学生创建路由](../../apps/api/src/modules/classes/routes.ts)是当前接入参考：模块注册声明端点资源访问策略，写 handler 在身份事务内解析并调用 `service.createStudent`，显式返回 201。这里链接真实消费者，不重复维护一份可能与注册接口漂移的代码片段。
@@ -39,6 +41,8 @@ handler 仍负责三个动作：使用注册层提供的当前身份和写入事
 ## 4. 接到 Web 消费者
 
 API 函数用 `URLSearchParams` 编码 query；可取消的读取接收 AbortSignal 并传给请求层。现有学生保存/删除函数不接收 signal，页面通过同步锁和 active 标记处理写入生命周期。`request` 自动加 `/api`，调用方路径从 `/classes` 等业务前缀开始。页面把端点路径和共享响应 schema 交给 `usePagedList`，Hook 负责请求、取消和 safeParse 响应；不要把 TypeScript 泛型当成运行时响应检查。
+
+使用 OpenAPI 接入其他客户端时，同时核对生成的必填请求头与目标部署配置，尤其是登录和其他写请求；具体调用条件见[HTTP 契约能力](../backend/errors.md#请求体与写请求头)。
 
 页面保持输入草稿与已提交条件分离。查询/排序/分页以及保存后的刷新交给[远程列表](../frontend/remote-list.md)，`DataTable` 只展示返回的当前页，通过服务端分页配置传递 total 和实际页码。完整操作串联见[学生 CRUD](crud-page.md)。
 

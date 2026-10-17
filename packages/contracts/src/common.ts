@@ -9,8 +9,16 @@ export const entityIdSchema = z
   })
   .meta({ description: 'Positive decimal ID, at most 9223372036854775807; never a JSON number.' });
 export type EntityId = z.infer<typeof entityIdSchema>;
-export const instantSchema = z.iso.datetime({ offset: true });
-export const utcInstantSchema = z.iso.datetime();
+// Date preserves up to milliseconds; do not accept finer instants and silently truncate them.
+const millisecondPrecision = /^(?!.*\.\d{4})/;
+export const instantSchema = z.iso
+  .datetime({ offset: true })
+  .regex(millisecondPrecision)
+  .meta({ format: 'date-time' });
+export const utcInstantSchema = z.iso
+  .datetime()
+  .regex(millisecondPrecision)
+  .meta({ format: 'date-time' });
 export const successSchema = z.object({ ok: z.literal(true) });
 export type Success = z.infer<typeof successSchema>;
 export const idParamsSchema = z.object({ id: entityIdSchema });

@@ -169,7 +169,13 @@ export const endpointBindingSchema = z.object({
 });
 export type EndpointBinding = z.infer<typeof endpointBindingSchema>;
 export const endpointKey = (method: string, url: string) => `${method.toUpperCase()} ${url}`;
-const nullableText = z.string().trim().max(240).nullable().default(null);
+const nullableText = z
+  .string()
+  .trim()
+  .max(240)
+  .nullable()
+  .default(null)
+  .overwrite((value) => value || null);
 export const resourceInputSchema = z.strictObject({
   code: z
     .string()
