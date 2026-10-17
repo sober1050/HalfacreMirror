@@ -285,6 +285,7 @@ test('audit details translate system fields and statuses while retaining user co
   await expect(dialog).not.toContainText('roleIds');
   await expect(dialog.locator('.language-selector')).toHaveCount(0);
   await expect(dialog).toBeInViewport();
+  await expect(dialog).toHaveCSS('opacity', '1');
   await page.screenshot({
     path: testInfo.outputPath('audit-english-desktop.png'),
     animations: 'disabled',
@@ -297,6 +298,7 @@ test('audit details translate system fields and statuses while retaining user co
   await expect(dialog).toContainText('変更前');
   await expect(dialog).toContainText('無効');
   await expect(dialog).toBeInViewport();
+  await expect(dialog).toHaveCSS('opacity', '1');
   await page.screenshot({
     path: testInfo.outputPath('audit-japanese.png'),
     animations: 'disabled',
@@ -348,6 +350,8 @@ for (const width of [1440, 390]) {
       await expect(dialog.getByText('users', { exact: true })).toBeVisible();
       await expect(dialog.getByText('资源原文', { exact: true })).toHaveCount(2);
       await expect(dialog).toBeInViewport();
+      // Visibility includes opacity: 0 during Ant's motion preparation, before an animation exists.
+      await expect(dialog).toHaveCSS('opacity', '1');
       await page.screenshot({
         path: testInfo.outputPath(`audit-icon-${locale}.png`),
         animations: 'disabled',

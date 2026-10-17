@@ -30,6 +30,8 @@ flowchart LR
 
 依赖方向是 Web → contracts、API → contracts。API 内部由 bootstrap 注入模块公开能力；platform 不反向依赖业务模块。[边界检查器](../../scripts/check-boundaries.mjs)检查模块引用、公开类型、循环、表所有权及外键禁令。
 
+当前模块的 Drizzle `pgTable` 声明须在[所有权清单](../../scripts/table-ownership.json)登记为所属模块；门禁检查漏登记、错误归属和已登记表的跨模块静态 SQL 引用。平台原始 SQL 与动态 SQL 的覆盖边界见[质量门禁说明](../operations/commands.md#质量门禁)，历史迁移不作为当前表集合的等集依据。
+
 ## 后端模块所有权
 
 | 模块             | 拥有的业务与公开入口                                                                                        |

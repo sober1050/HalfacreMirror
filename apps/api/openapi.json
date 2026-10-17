@@ -2,6 +2,613 @@
   "openapi": "3.1.0",
   "info": { "title": "HalfacreMirror API", "version": "1.0.0" },
   "components": {
+    "schemas": {
+      "post__api_auth_login_response____schema0": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100,
+            "pattern": "^[a-z][a-z0-9_.-]*$"
+          },
+          "name": { "type": "string", "minLength": 1, "maxLength": 100 },
+          "type": { "type": "string", "enum": ["group", "menu", "button"] },
+          "parentId": {
+            "default": null,
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[1-9][0-9]{0,18}$",
+                "description": "Positive decimal ID, at most 9223372036854775807; never a JSON number."
+              },
+              { "type": "null" }
+            ]
+          },
+          "sortOrder": { "default": 0, "type": "integer", "minimum": 0, "maximum": 100000 },
+          "iconKey": {
+            "default": null,
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "folder",
+                  "layout-grid",
+                  "graduation-cap",
+                  "users",
+                  "user-round",
+                  "shield-check",
+                  "book-open",
+                  "clipboard-check",
+                  "shuffle",
+                  "settings",
+                  "plus",
+                  "pencil",
+                  "trash-2",
+                  "upload",
+                  "download",
+                  "play",
+                  "check",
+                  "search",
+                  "list",
+                  "key-round",
+                  "power",
+                  "file-text",
+                  "building-2",
+                  "circle-check",
+                  "rotate-ccw"
+                ]
+              },
+              { "type": "null" }
+            ]
+          },
+          "pageKey": {
+            "default": null,
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "workspace",
+                  "classes",
+                  "attendance",
+                  "random-roll-call",
+                  "accounts",
+                  "roles",
+                  "resources",
+                  "audit"
+                ]
+              },
+              { "type": "null" }
+            ]
+          },
+          "path": {
+            "default": null,
+            "anyOf": [{ "type": "string", "maxLength": 240 }, { "type": "null" }]
+          },
+          "actionKey": {
+            "default": null,
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "classes.create",
+                  "classes.update",
+                  "classes.delete",
+                  "students.create",
+                  "students.update",
+                  "students.delete",
+                  "students.import",
+                  "students.export",
+                  "attendance.start",
+                  "attendance.update",
+                  "attendance.complete",
+                  "random-roll-call.draw",
+                  "random-roll-call.reset",
+                  "accounts.create",
+                  "accounts.update",
+                  "accounts.roles",
+                  "accounts.status",
+                  "accounts.reset-password",
+                  "accounts.sessions",
+                  "accounts.revoke-sessions",
+                  "roles.create",
+                  "roles.update",
+                  "roles.delete",
+                  "roles.grant",
+                  "resources.create",
+                  "resources.update",
+                  "resources.delete"
+                ]
+              },
+              { "type": "null" }
+            ]
+          },
+          "id": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]{0,18}$",
+            "description": "Positive decimal ID, at most 9223372036854775807; never a JSON number."
+          },
+          "granted": { "type": "boolean" },
+          "children": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/post__api_auth_login_response____schema0" }
+          }
+        },
+        "required": [
+          "code",
+          "name",
+          "type",
+          "parentId",
+          "sortOrder",
+          "iconKey",
+          "pageKey",
+          "path",
+          "actionKey",
+          "id",
+          "granted",
+          "children"
+        ],
+        "additionalProperties": false
+      },
+      "get__api_auth_me_response____schema0": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100,
+            "pattern": "^[a-z][a-z0-9_.-]*$"
+          },
+          "name": { "type": "string", "minLength": 1, "maxLength": 100 },
+          "type": { "type": "string", "enum": ["group", "menu", "button"] },
+          "parentId": {
+            "default": null,
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[1-9][0-9]{0,18}$",
+                "description": "Positive decimal ID, at most 9223372036854775807; never a JSON number."
+              },
+              { "type": "null" }
+            ]
+          },
+          "sortOrder": { "default": 0, "type": "integer", "minimum": 0, "maximum": 100000 },
+          "iconKey": {
+            "default": null,
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "folder",
+                  "layout-grid",
+                  "graduation-cap",
+                  "users",
+                  "user-round",
+                  "shield-check",
+                  "book-open",
+                  "clipboard-check",
+                  "shuffle",
+                  "settings",
+                  "plus",
+                  "pencil",
+                  "trash-2",
+                  "upload",
+                  "download",
+                  "play",
+                  "check",
+                  "search",
+                  "list",
+                  "key-round",
+                  "power",
+                  "file-text",
+                  "building-2",
+                  "circle-check",
+                  "rotate-ccw"
+                ]
+              },
+              { "type": "null" }
+            ]
+          },
+          "pageKey": {
+            "default": null,
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "workspace",
+                  "classes",
+                  "attendance",
+                  "random-roll-call",
+                  "accounts",
+                  "roles",
+                  "resources",
+                  "audit"
+                ]
+              },
+              { "type": "null" }
+            ]
+          },
+          "path": {
+            "default": null,
+            "anyOf": [{ "type": "string", "maxLength": 240 }, { "type": "null" }]
+          },
+          "actionKey": {
+            "default": null,
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "classes.create",
+                  "classes.update",
+                  "classes.delete",
+                  "students.create",
+                  "students.update",
+                  "students.delete",
+                  "students.import",
+                  "students.export",
+                  "attendance.start",
+                  "attendance.update",
+                  "attendance.complete",
+                  "random-roll-call.draw",
+                  "random-roll-call.reset",
+                  "accounts.create",
+                  "accounts.update",
+                  "accounts.roles",
+                  "accounts.status",
+                  "accounts.reset-password",
+                  "accounts.sessions",
+                  "accounts.revoke-sessions",
+                  "roles.create",
+                  "roles.update",
+                  "roles.delete",
+                  "roles.grant",
+                  "resources.create",
+                  "resources.update",
+                  "resources.delete"
+                ]
+              },
+              { "type": "null" }
+            ]
+          },
+          "id": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]{0,18}$",
+            "description": "Positive decimal ID, at most 9223372036854775807; never a JSON number."
+          },
+          "granted": { "type": "boolean" },
+          "children": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/get__api_auth_me_response____schema0" }
+          }
+        },
+        "required": [
+          "code",
+          "name",
+          "type",
+          "parentId",
+          "sortOrder",
+          "iconKey",
+          "pageKey",
+          "path",
+          "actionKey",
+          "id",
+          "granted",
+          "children"
+        ],
+        "additionalProperties": false
+      },
+      "post__api_auth_refresh_response____schema0": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100,
+            "pattern": "^[a-z][a-z0-9_.-]*$"
+          },
+          "name": { "type": "string", "minLength": 1, "maxLength": 100 },
+          "type": { "type": "string", "enum": ["group", "menu", "button"] },
+          "parentId": {
+            "default": null,
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[1-9][0-9]{0,18}$",
+                "description": "Positive decimal ID, at most 9223372036854775807; never a JSON number."
+              },
+              { "type": "null" }
+            ]
+          },
+          "sortOrder": { "default": 0, "type": "integer", "minimum": 0, "maximum": 100000 },
+          "iconKey": {
+            "default": null,
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "folder",
+                  "layout-grid",
+                  "graduation-cap",
+                  "users",
+                  "user-round",
+                  "shield-check",
+                  "book-open",
+                  "clipboard-check",
+                  "shuffle",
+                  "settings",
+                  "plus",
+                  "pencil",
+                  "trash-2",
+                  "upload",
+                  "download",
+                  "play",
+                  "check",
+                  "search",
+                  "list",
+                  "key-round",
+                  "power",
+                  "file-text",
+                  "building-2",
+                  "circle-check",
+                  "rotate-ccw"
+                ]
+              },
+              { "type": "null" }
+            ]
+          },
+          "pageKey": {
+            "default": null,
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "workspace",
+                  "classes",
+                  "attendance",
+                  "random-roll-call",
+                  "accounts",
+                  "roles",
+                  "resources",
+                  "audit"
+                ]
+              },
+              { "type": "null" }
+            ]
+          },
+          "path": {
+            "default": null,
+            "anyOf": [{ "type": "string", "maxLength": 240 }, { "type": "null" }]
+          },
+          "actionKey": {
+            "default": null,
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "classes.create",
+                  "classes.update",
+                  "classes.delete",
+                  "students.create",
+                  "students.update",
+                  "students.delete",
+                  "students.import",
+                  "students.export",
+                  "attendance.start",
+                  "attendance.update",
+                  "attendance.complete",
+                  "random-roll-call.draw",
+                  "random-roll-call.reset",
+                  "accounts.create",
+                  "accounts.update",
+                  "accounts.roles",
+                  "accounts.status",
+                  "accounts.reset-password",
+                  "accounts.sessions",
+                  "accounts.revoke-sessions",
+                  "roles.create",
+                  "roles.update",
+                  "roles.delete",
+                  "roles.grant",
+                  "resources.create",
+                  "resources.update",
+                  "resources.delete"
+                ]
+              },
+              { "type": "null" }
+            ]
+          },
+          "id": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]{0,18}$",
+            "description": "Positive decimal ID, at most 9223372036854775807; never a JSON number."
+          },
+          "granted": { "type": "boolean" },
+          "children": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/post__api_auth_refresh_response____schema0" }
+          }
+        },
+        "required": [
+          "code",
+          "name",
+          "type",
+          "parentId",
+          "sortOrder",
+          "iconKey",
+          "pageKey",
+          "path",
+          "actionKey",
+          "id",
+          "granted",
+          "children"
+        ],
+        "additionalProperties": false
+      },
+      "get__api_resources_response____schema0": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100,
+            "pattern": "^[a-z][a-z0-9_.-]*$"
+          },
+          "name": { "type": "string", "minLength": 1, "maxLength": 100 },
+          "type": { "type": "string", "enum": ["group", "menu", "button", "api"] },
+          "parentId": {
+            "default": null,
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[1-9][0-9]{0,18}$",
+                "description": "Positive decimal ID, at most 9223372036854775807; never a JSON number."
+              },
+              { "type": "null" }
+            ]
+          },
+          "sortOrder": { "default": 0, "type": "integer", "minimum": 0, "maximum": 100000 },
+          "iconKey": {
+            "default": null,
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "folder",
+                  "layout-grid",
+                  "graduation-cap",
+                  "users",
+                  "user-round",
+                  "shield-check",
+                  "book-open",
+                  "clipboard-check",
+                  "shuffle",
+                  "settings",
+                  "plus",
+                  "pencil",
+                  "trash-2",
+                  "upload",
+                  "download",
+                  "play",
+                  "check",
+                  "search",
+                  "list",
+                  "key-round",
+                  "power",
+                  "file-text",
+                  "building-2",
+                  "circle-check",
+                  "rotate-ccw"
+                ]
+              },
+              { "type": "null" }
+            ]
+          },
+          "pageKey": {
+            "default": null,
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "workspace",
+                  "classes",
+                  "attendance",
+                  "random-roll-call",
+                  "accounts",
+                  "roles",
+                  "resources",
+                  "audit"
+                ]
+              },
+              { "type": "null" }
+            ]
+          },
+          "path": {
+            "default": null,
+            "anyOf": [{ "type": "string", "maxLength": 240 }, { "type": "null" }]
+          },
+          "actionKey": {
+            "default": null,
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "classes.create",
+                  "classes.update",
+                  "classes.delete",
+                  "students.create",
+                  "students.update",
+                  "students.delete",
+                  "students.import",
+                  "students.export",
+                  "attendance.start",
+                  "attendance.update",
+                  "attendance.complete",
+                  "random-roll-call.draw",
+                  "random-roll-call.reset",
+                  "accounts.create",
+                  "accounts.update",
+                  "accounts.roles",
+                  "accounts.status",
+                  "accounts.reset-password",
+                  "accounts.sessions",
+                  "accounts.revoke-sessions",
+                  "roles.create",
+                  "roles.update",
+                  "roles.delete",
+                  "roles.grant",
+                  "resources.create",
+                  "resources.update",
+                  "resources.delete"
+                ]
+              },
+              { "type": "null" }
+            ]
+          },
+          "method": {
+            "default": null,
+            "anyOf": [
+              { "type": "string", "enum": ["GET", "POST", "PUT", "PATCH", "DELETE"] },
+              { "type": "null" }
+            ]
+          },
+          "url": {
+            "default": null,
+            "anyOf": [{ "type": "string", "maxLength": 240 }, { "type": "null" }]
+          },
+          "id": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]{0,18}$",
+            "description": "Positive decimal ID, at most 9223372036854775807; never a JSON number."
+          },
+          "granted": { "type": "boolean" },
+          "grantable": { "type": "boolean" },
+          "manageable": { "type": "boolean" },
+          "children": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/get__api_resources_response____schema0" }
+          }
+        },
+        "required": [
+          "code",
+          "name",
+          "type",
+          "parentId",
+          "sortOrder",
+          "iconKey",
+          "pageKey",
+          "path",
+          "actionKey",
+          "method",
+          "url",
+          "id",
+          "granted",
+          "grantable",
+          "manageable",
+          "children"
+        ],
+        "additionalProperties": false
+      }
+    },
     "securitySchemes": {
       "session": { "type": "apiKey", "in": "cookie", "name": "hm_access" },
       "refresh": { "type": "apiKey", "in": "cookie", "name": "hm_refresh" }
@@ -272,7 +879,9 @@
                         },
                         "resources": {
                           "type": "array",
-                          "items": { "$ref": "#/definitions/__schema0" }
+                          "items": {
+                            "$ref": "#/components/schemas/post__api_auth_login_response____schema0"
+                          }
                         },
                         "actionKeys": {
                           "type": "array",
@@ -381,161 +990,7 @@
                     }
                   },
                   "required": ["user", "authorizationRevision", "session"],
-                  "additionalProperties": false,
-                  "definitions": {
-                    "__schema0": {
-                      "type": "object",
-                      "properties": {
-                        "code": {
-                          "type": "string",
-                          "minLength": 1,
-                          "maxLength": 100,
-                          "pattern": "^[a-z][a-z0-9_.-]*$"
-                        },
-                        "name": { "type": "string", "minLength": 1, "maxLength": 100 },
-                        "type": { "type": "string", "enum": ["group", "menu", "button"] },
-                        "parentId": {
-                          "default": null,
-                          "anyOf": [
-                            {
-                              "type": "string",
-                              "pattern": "^[1-9][0-9]{0,18}$",
-                              "description": "Positive decimal ID, at most 9223372036854775807; never a JSON number."
-                            },
-                            { "type": "null" }
-                          ]
-                        },
-                        "sortOrder": {
-                          "default": 0,
-                          "type": "integer",
-                          "minimum": 0,
-                          "maximum": 100000
-                        },
-                        "iconKey": {
-                          "default": null,
-                          "anyOf": [
-                            {
-                              "type": "string",
-                              "enum": [
-                                "folder",
-                                "layout-grid",
-                                "graduation-cap",
-                                "users",
-                                "user-round",
-                                "shield-check",
-                                "book-open",
-                                "clipboard-check",
-                                "shuffle",
-                                "settings",
-                                "plus",
-                                "pencil",
-                                "trash-2",
-                                "upload",
-                                "download",
-                                "play",
-                                "check",
-                                "search",
-                                "list",
-                                "key-round",
-                                "power",
-                                "file-text",
-                                "building-2",
-                                "circle-check",
-                                "rotate-ccw"
-                              ]
-                            },
-                            { "type": "null" }
-                          ]
-                        },
-                        "pageKey": {
-                          "default": null,
-                          "anyOf": [
-                            {
-                              "type": "string",
-                              "enum": [
-                                "workspace",
-                                "classes",
-                                "attendance",
-                                "random-roll-call",
-                                "accounts",
-                                "roles",
-                                "resources",
-                                "audit"
-                              ]
-                            },
-                            { "type": "null" }
-                          ]
-                        },
-                        "path": {
-                          "default": null,
-                          "anyOf": [{ "type": "string", "maxLength": 240 }, { "type": "null" }]
-                        },
-                        "actionKey": {
-                          "default": null,
-                          "anyOf": [
-                            {
-                              "type": "string",
-                              "enum": [
-                                "classes.create",
-                                "classes.update",
-                                "classes.delete",
-                                "students.create",
-                                "students.update",
-                                "students.delete",
-                                "students.import",
-                                "students.export",
-                                "attendance.start",
-                                "attendance.update",
-                                "attendance.complete",
-                                "random-roll-call.draw",
-                                "random-roll-call.reset",
-                                "accounts.create",
-                                "accounts.update",
-                                "accounts.roles",
-                                "accounts.status",
-                                "accounts.reset-password",
-                                "accounts.sessions",
-                                "accounts.revoke-sessions",
-                                "roles.create",
-                                "roles.update",
-                                "roles.delete",
-                                "roles.grant",
-                                "resources.create",
-                                "resources.update",
-                                "resources.delete"
-                              ]
-                            },
-                            { "type": "null" }
-                          ]
-                        },
-                        "id": {
-                          "type": "string",
-                          "pattern": "^[1-9][0-9]{0,18}$",
-                          "description": "Positive decimal ID, at most 9223372036854775807; never a JSON number."
-                        },
-                        "granted": { "type": "boolean" },
-                        "children": {
-                          "type": "array",
-                          "items": { "$ref": "#/definitions/__schema0" }
-                        }
-                      },
-                      "required": [
-                        "code",
-                        "name",
-                        "type",
-                        "parentId",
-                        "sortOrder",
-                        "iconKey",
-                        "pageKey",
-                        "path",
-                        "actionKey",
-                        "id",
-                        "granted",
-                        "children"
-                      ],
-                      "additionalProperties": false
-                    }
-                  }
+                  "additionalProperties": false
                 }
               }
             }
@@ -587,7 +1042,15 @@
       "get": {
         "operationId": "get__api_auth_me",
         "security": [{ "session": [] }],
-        "parameters": [],
+        "parameters": [
+          {
+            "name": "X-Expected-Session",
+            "in": "header",
+            "required": false,
+            "schema": { "type": "string" },
+            "description": "Send the known terminal sid to prevent acting on a different session. May be omitted during initial recovery; a mismatched sid returns 409 SESSION_CHANGED before the operation executes."
+          }
+        ],
         "responses": {
           "200": {
             "description": "Success",
@@ -626,7 +1089,9 @@
                         },
                         "resources": {
                           "type": "array",
-                          "items": { "$ref": "#/definitions/__schema0" }
+                          "items": {
+                            "$ref": "#/components/schemas/get__api_auth_me_response____schema0"
+                          }
                         },
                         "actionKeys": {
                           "type": "array",
@@ -735,161 +1200,47 @@
                     }
                   },
                   "required": ["user", "authorizationRevision", "session"],
-                  "additionalProperties": false,
-                  "definitions": {
-                    "__schema0": {
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "SESSION_CHANGED when the supplied terminal sid differs, or another business conflict; inspect code.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": { "type": "string" },
+                    "params": {
                       "type": "object",
-                      "properties": {
-                        "code": {
-                          "type": "string",
-                          "minLength": 1,
-                          "maxLength": 100,
-                          "pattern": "^[a-z][a-z0-9_.-]*$"
+                      "propertyNames": { "type": "string" },
+                      "additionalProperties": { "type": ["string", "number", "boolean", "null"] }
+                    },
+                    "issues": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "path": { "type": "array", "items": { "type": ["string", "number"] } },
+                          "code": { "type": "string" },
+                          "params": {
+                            "type": "object",
+                            "propertyNames": { "type": "string" },
+                            "additionalProperties": {
+                              "type": ["string", "number", "boolean", "null"]
+                            }
+                          }
                         },
-                        "name": { "type": "string", "minLength": 1, "maxLength": 100 },
-                        "type": { "type": "string", "enum": ["group", "menu", "button"] },
-                        "parentId": {
-                          "default": null,
-                          "anyOf": [
-                            {
-                              "type": "string",
-                              "pattern": "^[1-9][0-9]{0,18}$",
-                              "description": "Positive decimal ID, at most 9223372036854775807; never a JSON number."
-                            },
-                            { "type": "null" }
-                          ]
-                        },
-                        "sortOrder": {
-                          "default": 0,
-                          "type": "integer",
-                          "minimum": 0,
-                          "maximum": 100000
-                        },
-                        "iconKey": {
-                          "default": null,
-                          "anyOf": [
-                            {
-                              "type": "string",
-                              "enum": [
-                                "folder",
-                                "layout-grid",
-                                "graduation-cap",
-                                "users",
-                                "user-round",
-                                "shield-check",
-                                "book-open",
-                                "clipboard-check",
-                                "shuffle",
-                                "settings",
-                                "plus",
-                                "pencil",
-                                "trash-2",
-                                "upload",
-                                "download",
-                                "play",
-                                "check",
-                                "search",
-                                "list",
-                                "key-round",
-                                "power",
-                                "file-text",
-                                "building-2",
-                                "circle-check",
-                                "rotate-ccw"
-                              ]
-                            },
-                            { "type": "null" }
-                          ]
-                        },
-                        "pageKey": {
-                          "default": null,
-                          "anyOf": [
-                            {
-                              "type": "string",
-                              "enum": [
-                                "workspace",
-                                "classes",
-                                "attendance",
-                                "random-roll-call",
-                                "accounts",
-                                "roles",
-                                "resources",
-                                "audit"
-                              ]
-                            },
-                            { "type": "null" }
-                          ]
-                        },
-                        "path": {
-                          "default": null,
-                          "anyOf": [{ "type": "string", "maxLength": 240 }, { "type": "null" }]
-                        },
-                        "actionKey": {
-                          "default": null,
-                          "anyOf": [
-                            {
-                              "type": "string",
-                              "enum": [
-                                "classes.create",
-                                "classes.update",
-                                "classes.delete",
-                                "students.create",
-                                "students.update",
-                                "students.delete",
-                                "students.import",
-                                "students.export",
-                                "attendance.start",
-                                "attendance.update",
-                                "attendance.complete",
-                                "random-roll-call.draw",
-                                "random-roll-call.reset",
-                                "accounts.create",
-                                "accounts.update",
-                                "accounts.roles",
-                                "accounts.status",
-                                "accounts.reset-password",
-                                "accounts.sessions",
-                                "accounts.revoke-sessions",
-                                "roles.create",
-                                "roles.update",
-                                "roles.delete",
-                                "roles.grant",
-                                "resources.create",
-                                "resources.update",
-                                "resources.delete"
-                              ]
-                            },
-                            { "type": "null" }
-                          ]
-                        },
-                        "id": {
-                          "type": "string",
-                          "pattern": "^[1-9][0-9]{0,18}$",
-                          "description": "Positive decimal ID, at most 9223372036854775807; never a JSON number."
-                        },
-                        "granted": { "type": "boolean" },
-                        "children": {
-                          "type": "array",
-                          "items": { "$ref": "#/definitions/__schema0" }
-                        }
-                      },
-                      "required": [
-                        "code",
-                        "name",
-                        "type",
-                        "parentId",
-                        "sortOrder",
-                        "iconKey",
-                        "pageKey",
-                        "path",
-                        "actionKey",
-                        "id",
-                        "granted",
-                        "children"
-                      ],
-                      "additionalProperties": false
-                    }
-                  }
+                        "required": ["path", "code"],
+                        "additionalProperties": false
+                      }
+                    },
+                    "traceId": { "type": "string" }
+                  },
+                  "required": ["code", "traceId"],
+                  "additionalProperties": false
                 }
               }
             }
@@ -942,6 +1293,13 @@
         "operationId": "post__api_auth_refresh",
         "security": [{ "refresh": [] }],
         "parameters": [
+          {
+            "name": "X-Expected-Session",
+            "in": "header",
+            "required": false,
+            "schema": { "type": "string" },
+            "description": "Send the known terminal sid to prevent acting on a different session. May be omitted during initial recovery; a mismatched sid returns 409 SESSION_CHANGED before the operation executes."
+          },
           {
             "name": "X-Requested-With",
             "in": "header",
@@ -1014,7 +1372,9 @@
                         },
                         "resources": {
                           "type": "array",
-                          "items": { "$ref": "#/definitions/__schema0" }
+                          "items": {
+                            "$ref": "#/components/schemas/post__api_auth_refresh_response____schema0"
+                          }
                         },
                         "actionKeys": {
                           "type": "array",
@@ -1123,161 +1483,47 @@
                     }
                   },
                   "required": ["user", "authorizationRevision", "session"],
-                  "additionalProperties": false,
-                  "definitions": {
-                    "__schema0": {
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "SESSION_CHANGED when the supplied terminal sid differs, or another business conflict; inspect code.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": { "type": "string" },
+                    "params": {
                       "type": "object",
-                      "properties": {
-                        "code": {
-                          "type": "string",
-                          "minLength": 1,
-                          "maxLength": 100,
-                          "pattern": "^[a-z][a-z0-9_.-]*$"
+                      "propertyNames": { "type": "string" },
+                      "additionalProperties": { "type": ["string", "number", "boolean", "null"] }
+                    },
+                    "issues": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "path": { "type": "array", "items": { "type": ["string", "number"] } },
+                          "code": { "type": "string" },
+                          "params": {
+                            "type": "object",
+                            "propertyNames": { "type": "string" },
+                            "additionalProperties": {
+                              "type": ["string", "number", "boolean", "null"]
+                            }
+                          }
                         },
-                        "name": { "type": "string", "minLength": 1, "maxLength": 100 },
-                        "type": { "type": "string", "enum": ["group", "menu", "button"] },
-                        "parentId": {
-                          "default": null,
-                          "anyOf": [
-                            {
-                              "type": "string",
-                              "pattern": "^[1-9][0-9]{0,18}$",
-                              "description": "Positive decimal ID, at most 9223372036854775807; never a JSON number."
-                            },
-                            { "type": "null" }
-                          ]
-                        },
-                        "sortOrder": {
-                          "default": 0,
-                          "type": "integer",
-                          "minimum": 0,
-                          "maximum": 100000
-                        },
-                        "iconKey": {
-                          "default": null,
-                          "anyOf": [
-                            {
-                              "type": "string",
-                              "enum": [
-                                "folder",
-                                "layout-grid",
-                                "graduation-cap",
-                                "users",
-                                "user-round",
-                                "shield-check",
-                                "book-open",
-                                "clipboard-check",
-                                "shuffle",
-                                "settings",
-                                "plus",
-                                "pencil",
-                                "trash-2",
-                                "upload",
-                                "download",
-                                "play",
-                                "check",
-                                "search",
-                                "list",
-                                "key-round",
-                                "power",
-                                "file-text",
-                                "building-2",
-                                "circle-check",
-                                "rotate-ccw"
-                              ]
-                            },
-                            { "type": "null" }
-                          ]
-                        },
-                        "pageKey": {
-                          "default": null,
-                          "anyOf": [
-                            {
-                              "type": "string",
-                              "enum": [
-                                "workspace",
-                                "classes",
-                                "attendance",
-                                "random-roll-call",
-                                "accounts",
-                                "roles",
-                                "resources",
-                                "audit"
-                              ]
-                            },
-                            { "type": "null" }
-                          ]
-                        },
-                        "path": {
-                          "default": null,
-                          "anyOf": [{ "type": "string", "maxLength": 240 }, { "type": "null" }]
-                        },
-                        "actionKey": {
-                          "default": null,
-                          "anyOf": [
-                            {
-                              "type": "string",
-                              "enum": [
-                                "classes.create",
-                                "classes.update",
-                                "classes.delete",
-                                "students.create",
-                                "students.update",
-                                "students.delete",
-                                "students.import",
-                                "students.export",
-                                "attendance.start",
-                                "attendance.update",
-                                "attendance.complete",
-                                "random-roll-call.draw",
-                                "random-roll-call.reset",
-                                "accounts.create",
-                                "accounts.update",
-                                "accounts.roles",
-                                "accounts.status",
-                                "accounts.reset-password",
-                                "accounts.sessions",
-                                "accounts.revoke-sessions",
-                                "roles.create",
-                                "roles.update",
-                                "roles.delete",
-                                "roles.grant",
-                                "resources.create",
-                                "resources.update",
-                                "resources.delete"
-                              ]
-                            },
-                            { "type": "null" }
-                          ]
-                        },
-                        "id": {
-                          "type": "string",
-                          "pattern": "^[1-9][0-9]{0,18}$",
-                          "description": "Positive decimal ID, at most 9223372036854775807; never a JSON number."
-                        },
-                        "granted": { "type": "boolean" },
-                        "children": {
-                          "type": "array",
-                          "items": { "$ref": "#/definitions/__schema0" }
-                        }
-                      },
-                      "required": [
-                        "code",
-                        "name",
-                        "type",
-                        "parentId",
-                        "sortOrder",
-                        "iconKey",
-                        "pageKey",
-                        "path",
-                        "actionKey",
-                        "id",
-                        "granted",
-                        "children"
-                      ],
-                      "additionalProperties": false
-                    }
-                  }
+                        "required": ["path", "code"],
+                        "additionalProperties": false
+                      }
+                    },
+                    "traceId": { "type": "string" }
+                  },
+                  "required": ["code", "traceId"],
+                  "additionalProperties": false
                 }
               }
             }
@@ -1329,7 +1575,15 @@
       "get": {
         "operationId": "get__api_auth_sessions",
         "security": [{ "session": [] }],
-        "parameters": [],
+        "parameters": [
+          {
+            "name": "X-Expected-Session",
+            "in": "header",
+            "required": false,
+            "schema": { "type": "string" },
+            "description": "Send the known terminal sid to prevent acting on a different session. May be omitted during initial recovery; a mismatched sid returns 409 SESSION_CHANGED before the operation executes."
+          }
+        ],
         "responses": {
           "200": {
             "description": "Success",
@@ -1403,6 +1657,46 @@
                     ],
                     "additionalProperties": false
                   }
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "SESSION_CHANGED when the supplied terminal sid differs, or another business conflict; inspect code.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": { "type": "string" },
+                    "params": {
+                      "type": "object",
+                      "propertyNames": { "type": "string" },
+                      "additionalProperties": { "type": ["string", "number", "boolean", "null"] }
+                    },
+                    "issues": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "path": { "type": "array", "items": { "type": ["string", "number"] } },
+                          "code": { "type": "string" },
+                          "params": {
+                            "type": "object",
+                            "propertyNames": { "type": "string" },
+                            "additionalProperties": {
+                              "type": ["string", "number", "boolean", "null"]
+                            }
+                          }
+                        },
+                        "required": ["path", "code"],
+                        "additionalProperties": false
+                      }
+                    },
+                    "traceId": { "type": "string" }
+                  },
+                  "required": ["code", "traceId"],
+                  "additionalProperties": false
                 }
               }
             }
@@ -1466,6 +1760,13 @@
             }
           },
           {
+            "name": "X-Expected-Session",
+            "in": "header",
+            "required": false,
+            "schema": { "type": "string" },
+            "description": "Send the known terminal sid to prevent acting on a different session. May be omitted during initial recovery; a mismatched sid returns 409 SESSION_CHANGED before the operation executes."
+          },
+          {
             "name": "X-Requested-With",
             "in": "header",
             "required": true,
@@ -1489,6 +1790,46 @@
                   "type": "object",
                   "properties": { "ok": { "type": "boolean", "const": true } },
                   "required": ["ok"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "SESSION_CHANGED when the supplied terminal sid differs, or another business conflict; inspect code.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": { "type": "string" },
+                    "params": {
+                      "type": "object",
+                      "propertyNames": { "type": "string" },
+                      "additionalProperties": { "type": ["string", "number", "boolean", "null"] }
+                    },
+                    "issues": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "path": { "type": "array", "items": { "type": ["string", "number"] } },
+                          "code": { "type": "string" },
+                          "params": {
+                            "type": "object",
+                            "propertyNames": { "type": "string" },
+                            "additionalProperties": {
+                              "type": ["string", "number", "boolean", "null"]
+                            }
+                          }
+                        },
+                        "required": ["path", "code"],
+                        "additionalProperties": false
+                      }
+                    },
+                    "traceId": { "type": "string" }
+                  },
+                  "required": ["code", "traceId"],
                   "additionalProperties": false
                 }
               }
@@ -1543,6 +1884,13 @@
         "security": [{ "session": [] }],
         "parameters": [
           {
+            "name": "X-Expected-Session",
+            "in": "header",
+            "required": false,
+            "schema": { "type": "string" },
+            "description": "Send the known terminal sid to prevent acting on a different session. May be omitted during initial recovery; a mismatched sid returns 409 SESSION_CHANGED before the operation executes."
+          },
+          {
             "name": "X-Requested-With",
             "in": "header",
             "required": true,
@@ -1566,6 +1914,46 @@
                   "type": "object",
                   "properties": { "ok": { "type": "boolean", "const": true } },
                   "required": ["ok"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "SESSION_CHANGED when the supplied terminal sid differs, or another business conflict; inspect code.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": { "type": "string" },
+                    "params": {
+                      "type": "object",
+                      "propertyNames": { "type": "string" },
+                      "additionalProperties": { "type": ["string", "number", "boolean", "null"] }
+                    },
+                    "issues": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "path": { "type": "array", "items": { "type": ["string", "number"] } },
+                          "code": { "type": "string" },
+                          "params": {
+                            "type": "object",
+                            "propertyNames": { "type": "string" },
+                            "additionalProperties": {
+                              "type": ["string", "number", "boolean", "null"]
+                            }
+                          }
+                        },
+                        "required": ["path", "code"],
+                        "additionalProperties": false
+                      }
+                    },
+                    "traceId": { "type": "string" }
+                  },
+                  "required": ["code", "traceId"],
                   "additionalProperties": false
                 }
               }
@@ -1628,6 +2016,13 @@
               "pattern": "^[1-9][0-9]{0,18}$",
               "description": "Positive decimal ID, at most 9223372036854775807; never a JSON number."
             }
+          },
+          {
+            "name": "X-Expected-Session",
+            "in": "header",
+            "required": false,
+            "schema": { "type": "string" },
+            "description": "Send the known terminal sid to prevent acting on a different session. May be omitted during initial recovery; a mismatched sid returns 409 SESSION_CHANGED before the operation executes."
           }
         ],
         "responses": {
@@ -1703,6 +2098,46 @@
                     ],
                     "additionalProperties": false
                   }
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "SESSION_CHANGED when the supplied terminal sid differs, or another business conflict; inspect code.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": { "type": "string" },
+                    "params": {
+                      "type": "object",
+                      "propertyNames": { "type": "string" },
+                      "additionalProperties": { "type": ["string", "number", "boolean", "null"] }
+                    },
+                    "issues": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "path": { "type": "array", "items": { "type": ["string", "number"] } },
+                          "code": { "type": "string" },
+                          "params": {
+                            "type": "object",
+                            "propertyNames": { "type": "string" },
+                            "additionalProperties": {
+                              "type": ["string", "number", "boolean", "null"]
+                            }
+                          }
+                        },
+                        "required": ["path", "code"],
+                        "additionalProperties": false
+                      }
+                    },
+                    "traceId": { "type": "string" }
+                  },
+                  "required": ["code", "traceId"],
+                  "additionalProperties": false
                 }
               }
             }
@@ -1776,6 +2211,13 @@
             }
           },
           {
+            "name": "X-Expected-Session",
+            "in": "header",
+            "required": false,
+            "schema": { "type": "string" },
+            "description": "Send the known terminal sid to prevent acting on a different session. May be omitted during initial recovery; a mismatched sid returns 409 SESSION_CHANGED before the operation executes."
+          },
+          {
             "name": "X-Requested-With",
             "in": "header",
             "required": true,
@@ -1819,10 +2261,20 @@
                   ]
                 }
               }
+            },
+            "headers": {
+              "X-Identity-Revision": {
+                "schema": { "type": "string", "pattern": "^[0-9]+$" },
+                "description": "Committed identity projection revision, serialized as a decimal string."
+              },
+              "X-Identity-Sync": {
+                "schema": { "type": "string", "enum": ["applied", "pending"] },
+                "description": "Returned when the transaction enqueues an identity projection. pending means the database committed and durable Redis synchronization will retry; clients must not retry the business write. The success status remains unchanged unless this operation declares 202."
+              }
             }
           },
           "202": {
-            "description": "Accepted",
+            "description": "Committed revocation awaiting Redis synchronization; do not repeat the write.",
             "content": {
               "application/json": {
                 "schema": {
@@ -1847,6 +2299,56 @@
                       "additionalProperties": false
                     }
                   ]
+                }
+              }
+            },
+            "headers": {
+              "X-Identity-Revision": {
+                "schema": { "type": "string", "pattern": "^[0-9]+$" },
+                "description": "Committed identity projection revision, serialized as a decimal string."
+              },
+              "X-Identity-Sync": {
+                "schema": { "type": "string", "enum": ["applied", "pending"] },
+                "description": "Returned when the transaction enqueues an identity projection. pending means the database committed and durable Redis synchronization will retry; clients must not retry the business write. The success status remains unchanged unless this operation declares 202."
+              }
+            }
+          },
+          "409": {
+            "description": "SESSION_CHANGED when the supplied terminal sid differs, or another business conflict; inspect code.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": { "type": "string" },
+                    "params": {
+                      "type": "object",
+                      "propertyNames": { "type": "string" },
+                      "additionalProperties": { "type": ["string", "number", "boolean", "null"] }
+                    },
+                    "issues": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "path": { "type": "array", "items": { "type": ["string", "number"] } },
+                          "code": { "type": "string" },
+                          "params": {
+                            "type": "object",
+                            "propertyNames": { "type": "string" },
+                            "additionalProperties": {
+                              "type": ["string", "number", "boolean", "null"]
+                            }
+                          }
+                        },
+                        "required": ["path", "code"],
+                        "additionalProperties": false
+                      }
+                    },
+                    "traceId": { "type": "string" }
+                  },
+                  "required": ["code", "traceId"],
+                  "additionalProperties": false
                 }
               }
             }
@@ -1910,6 +2412,13 @@
             }
           },
           {
+            "name": "X-Expected-Session",
+            "in": "header",
+            "required": false,
+            "schema": { "type": "string" },
+            "description": "Send the known terminal sid to prevent acting on a different session. May be omitted during initial recovery; a mismatched sid returns 409 SESSION_CHANGED before the operation executes."
+          },
+          {
             "name": "X-Requested-With",
             "in": "header",
             "required": true,
@@ -1953,10 +2462,20 @@
                   ]
                 }
               }
+            },
+            "headers": {
+              "X-Identity-Revision": {
+                "schema": { "type": "string", "pattern": "^[0-9]+$" },
+                "description": "Committed identity projection revision, serialized as a decimal string."
+              },
+              "X-Identity-Sync": {
+                "schema": { "type": "string", "enum": ["applied", "pending"] },
+                "description": "Returned when the transaction enqueues an identity projection. pending means the database committed and durable Redis synchronization will retry; clients must not retry the business write. The success status remains unchanged unless this operation declares 202."
+              }
             }
           },
           "202": {
-            "description": "Accepted",
+            "description": "Committed revocation awaiting Redis synchronization; do not repeat the write.",
             "content": {
               "application/json": {
                 "schema": {
@@ -1981,6 +2500,56 @@
                       "additionalProperties": false
                     }
                   ]
+                }
+              }
+            },
+            "headers": {
+              "X-Identity-Revision": {
+                "schema": { "type": "string", "pattern": "^[0-9]+$" },
+                "description": "Committed identity projection revision, serialized as a decimal string."
+              },
+              "X-Identity-Sync": {
+                "schema": { "type": "string", "enum": ["applied", "pending"] },
+                "description": "Returned when the transaction enqueues an identity projection. pending means the database committed and durable Redis synchronization will retry; clients must not retry the business write. The success status remains unchanged unless this operation declares 202."
+              }
+            }
+          },
+          "409": {
+            "description": "SESSION_CHANGED when the supplied terminal sid differs, or another business conflict; inspect code.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": { "type": "string" },
+                    "params": {
+                      "type": "object",
+                      "propertyNames": { "type": "string" },
+                      "additionalProperties": { "type": ["string", "number", "boolean", "null"] }
+                    },
+                    "issues": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "path": { "type": "array", "items": { "type": ["string", "number"] } },
+                          "code": { "type": "string" },
+                          "params": {
+                            "type": "object",
+                            "propertyNames": { "type": "string" },
+                            "additionalProperties": {
+                              "type": ["string", "number", "boolean", "null"]
+                            }
+                          }
+                        },
+                        "required": ["path", "code"],
+                        "additionalProperties": false
+                      }
+                    },
+                    "traceId": { "type": "string" }
+                  },
+                  "required": ["code", "traceId"],
+                  "additionalProperties": false
                 }
               }
             }
@@ -2034,6 +2603,13 @@
         "security": [{}, { "session": [] }, { "refresh": [] }],
         "parameters": [
           {
+            "name": "X-Expected-Session",
+            "in": "header",
+            "required": false,
+            "schema": { "type": "string" },
+            "description": "Send the known terminal sid to prevent acting on a different session. May be omitted during initial recovery; a mismatched sid returns 409 SESSION_CHANGED before the operation executes."
+          },
+          {
             "name": "X-Requested-With",
             "in": "header",
             "required": true,
@@ -2057,6 +2633,46 @@
                   "type": "object",
                   "properties": { "ok": { "type": "boolean", "const": true } },
                   "required": ["ok"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "SESSION_CHANGED when the supplied terminal sid differs, or another business conflict; inspect code.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": { "type": "string" },
+                    "params": {
+                      "type": "object",
+                      "propertyNames": { "type": "string" },
+                      "additionalProperties": { "type": ["string", "number", "boolean", "null"] }
+                    },
+                    "issues": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "path": { "type": "array", "items": { "type": ["string", "number"] } },
+                          "code": { "type": "string" },
+                          "params": {
+                            "type": "object",
+                            "propertyNames": { "type": "string" },
+                            "additionalProperties": {
+                              "type": ["string", "number", "boolean", "null"]
+                            }
+                          }
+                        },
+                        "required": ["path", "code"],
+                        "additionalProperties": false
+                      }
+                    },
+                    "traceId": { "type": "string" }
+                  },
+                  "required": ["code", "traceId"],
                   "additionalProperties": false
                 }
               }
@@ -2111,6 +2727,13 @@
         "security": [{ "session": [] }],
         "parameters": [
           {
+            "name": "X-Expected-Session",
+            "in": "header",
+            "required": false,
+            "schema": { "type": "string" },
+            "description": "Send the known terminal sid to prevent acting on a different session. May be omitted during initial recovery; a mismatched sid returns 409 SESSION_CHANGED before the operation executes."
+          },
+          {
             "name": "X-Requested-With",
             "in": "header",
             "required": true,
@@ -2149,6 +2772,56 @@
                   "type": "object",
                   "properties": { "ok": { "type": "boolean", "const": true } },
                   "required": ["ok"],
+                  "additionalProperties": false
+                }
+              }
+            },
+            "headers": {
+              "X-Identity-Revision": {
+                "schema": { "type": "string", "pattern": "^[0-9]+$" },
+                "description": "Committed identity projection revision, serialized as a decimal string."
+              },
+              "X-Identity-Sync": {
+                "schema": { "type": "string", "enum": ["applied", "pending"] },
+                "description": "Returned when the transaction enqueues an identity projection. pending means the database committed and durable Redis synchronization will retry; clients must not retry the business write. The success status remains unchanged unless this operation declares 202."
+              }
+            }
+          },
+          "409": {
+            "description": "SESSION_CHANGED when the supplied terminal sid differs, or another business conflict; inspect code.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": { "type": "string" },
+                    "params": {
+                      "type": "object",
+                      "propertyNames": { "type": "string" },
+                      "additionalProperties": { "type": ["string", "number", "boolean", "null"] }
+                    },
+                    "issues": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "path": { "type": "array", "items": { "type": ["string", "number"] } },
+                          "code": { "type": "string" },
+                          "params": {
+                            "type": "object",
+                            "propertyNames": { "type": "string" },
+                            "additionalProperties": {
+                              "type": ["string", "number", "boolean", "null"]
+                            }
+                          }
+                        },
+                        "required": ["path", "code"],
+                        "additionalProperties": false
+                      }
+                    },
+                    "traceId": { "type": "string" }
+                  },
+                  "required": ["code", "traceId"],
                   "additionalProperties": false
                 }
               }
@@ -2213,6 +2886,13 @@
             "in": "query",
             "required": false,
             "schema": { "type": "string", "enum": ["active", "disabled"] }
+          },
+          {
+            "name": "X-Expected-Session",
+            "in": "header",
+            "required": false,
+            "schema": { "type": "string" },
+            "description": "Send the known terminal sid to prevent acting on a different session. May be omitted during initial recovery; a mismatched sid returns 409 SESSION_CHANGED before the operation executes."
           }
         ],
         "responses": {
@@ -2288,6 +2968,46 @@
               }
             }
           },
+          "409": {
+            "description": "SESSION_CHANGED when the supplied terminal sid differs, or another business conflict; inspect code.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": { "type": "string" },
+                    "params": {
+                      "type": "object",
+                      "propertyNames": { "type": "string" },
+                      "additionalProperties": { "type": ["string", "number", "boolean", "null"] }
+                    },
+                    "issues": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "path": { "type": "array", "items": { "type": ["string", "number"] } },
+                          "code": { "type": "string" },
+                          "params": {
+                            "type": "object",
+                            "propertyNames": { "type": "string" },
+                            "additionalProperties": {
+                              "type": ["string", "number", "boolean", "null"]
+                            }
+                          }
+                        },
+                        "required": ["path", "code"],
+                        "additionalProperties": false
+                      }
+                    },
+                    "traceId": { "type": "string" }
+                  },
+                  "required": ["code", "traceId"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
           "default": {
             "description": "Error",
             "content": {
@@ -2334,6 +3054,13 @@
         "operationId": "post__api_accounts",
         "security": [{ "session": [] }],
         "parameters": [
+          {
+            "name": "X-Expected-Session",
+            "in": "header",
+            "required": false,
+            "schema": { "type": "string" },
+            "description": "Send the known terminal sid to prevent acting on a different session. May be omitted during initial recovery; a mismatched sid returns 409 SESSION_CHANGED before the operation executes."
+          },
           {
             "name": "X-Requested-With",
             "in": "header",
@@ -2447,6 +3174,56 @@
                   "additionalProperties": false
                 }
               }
+            },
+            "headers": {
+              "X-Identity-Revision": {
+                "schema": { "type": "string", "pattern": "^[0-9]+$" },
+                "description": "Committed identity projection revision, serialized as a decimal string."
+              },
+              "X-Identity-Sync": {
+                "schema": { "type": "string", "enum": ["applied", "pending"] },
+                "description": "Returned when the transaction enqueues an identity projection. pending means the database committed and durable Redis synchronization will retry; clients must not retry the business write. The success status remains unchanged unless this operation declares 202."
+              }
+            }
+          },
+          "409": {
+            "description": "SESSION_CHANGED when the supplied terminal sid differs, or another business conflict; inspect code.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": { "type": "string" },
+                    "params": {
+                      "type": "object",
+                      "propertyNames": { "type": "string" },
+                      "additionalProperties": { "type": ["string", "number", "boolean", "null"] }
+                    },
+                    "issues": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "path": { "type": "array", "items": { "type": ["string", "number"] } },
+                          "code": { "type": "string" },
+                          "params": {
+                            "type": "object",
+                            "propertyNames": { "type": "string" },
+                            "additionalProperties": {
+                              "type": ["string", "number", "boolean", "null"]
+                            }
+                          }
+                        },
+                        "required": ["path", "code"],
+                        "additionalProperties": false
+                      }
+                    },
+                    "traceId": { "type": "string" }
+                  },
+                  "required": ["code", "traceId"],
+                  "additionalProperties": false
+                }
+              }
             }
           },
           "default": {
@@ -2530,6 +3307,13 @@
               "type": "string",
               "maxLength": 500
             }
+          },
+          {
+            "name": "X-Expected-Session",
+            "in": "header",
+            "required": false,
+            "schema": { "type": "string" },
+            "description": "Send the known terminal sid to prevent acting on a different session. May be omitted during initial recovery; a mismatched sid returns 409 SESSION_CHANGED before the operation executes."
           }
         ],
         "responses": {
@@ -2619,6 +3403,46 @@
               }
             }
           },
+          "409": {
+            "description": "SESSION_CHANGED when the supplied terminal sid differs, or another business conflict; inspect code.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": { "type": "string" },
+                    "params": {
+                      "type": "object",
+                      "propertyNames": { "type": "string" },
+                      "additionalProperties": { "type": ["string", "number", "boolean", "null"] }
+                    },
+                    "issues": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "path": { "type": "array", "items": { "type": ["string", "number"] } },
+                          "code": { "type": "string" },
+                          "params": {
+                            "type": "object",
+                            "propertyNames": { "type": "string" },
+                            "additionalProperties": {
+                              "type": ["string", "number", "boolean", "null"]
+                            }
+                          }
+                        },
+                        "required": ["path", "code"],
+                        "additionalProperties": false
+                      }
+                    },
+                    "traceId": { "type": "string" }
+                  },
+                  "required": ["code", "traceId"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
           "default": {
             "description": "Error",
             "content": {
@@ -2676,6 +3500,13 @@
               "pattern": "^[1-9][0-9]{0,18}$",
               "description": "Positive decimal ID, at most 9223372036854775807; never a JSON number."
             }
+          },
+          {
+            "name": "X-Expected-Session",
+            "in": "header",
+            "required": false,
+            "schema": { "type": "string" },
+            "description": "Send the known terminal sid to prevent acting on a different session. May be omitted during initial recovery; a mismatched sid returns 409 SESSION_CHANGED before the operation executes."
           },
           {
             "name": "X-Requested-With",
@@ -2775,6 +3606,56 @@
                   "additionalProperties": false
                 }
               }
+            },
+            "headers": {
+              "X-Identity-Revision": {
+                "schema": { "type": "string", "pattern": "^[0-9]+$" },
+                "description": "Committed identity projection revision, serialized as a decimal string."
+              },
+              "X-Identity-Sync": {
+                "schema": { "type": "string", "enum": ["applied", "pending"] },
+                "description": "Returned when the transaction enqueues an identity projection. pending means the database committed and durable Redis synchronization will retry; clients must not retry the business write. The success status remains unchanged unless this operation declares 202."
+              }
+            }
+          },
+          "409": {
+            "description": "SESSION_CHANGED when the supplied terminal sid differs, or another business conflict; inspect code.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": { "type": "string" },
+                    "params": {
+                      "type": "object",
+                      "propertyNames": { "type": "string" },
+                      "additionalProperties": { "type": ["string", "number", "boolean", "null"] }
+                    },
+                    "issues": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "path": { "type": "array", "items": { "type": ["string", "number"] } },
+                          "code": { "type": "string" },
+                          "params": {
+                            "type": "object",
+                            "propertyNames": { "type": "string" },
+                            "additionalProperties": {
+                              "type": ["string", "number", "boolean", "null"]
+                            }
+                          }
+                        },
+                        "required": ["path", "code"],
+                        "additionalProperties": false
+                      }
+                    },
+                    "traceId": { "type": "string" }
+                  },
+                  "required": ["code", "traceId"],
+                  "additionalProperties": false
+                }
+              }
             }
           },
           "default": {
@@ -2836,6 +3717,13 @@
             }
           },
           {
+            "name": "X-Expected-Session",
+            "in": "header",
+            "required": false,
+            "schema": { "type": "string" },
+            "description": "Send the known terminal sid to prevent acting on a different session. May be omitted during initial recovery; a mismatched sid returns 409 SESSION_CHANGED before the operation executes."
+          },
+          {
             "name": "X-Requested-With",
             "in": "header",
             "required": true,
@@ -2873,6 +3761,56 @@
                   "type": "object",
                   "properties": { "ok": { "type": "boolean", "const": true } },
                   "required": ["ok"],
+                  "additionalProperties": false
+                }
+              }
+            },
+            "headers": {
+              "X-Identity-Revision": {
+                "schema": { "type": "string", "pattern": "^[0-9]+$" },
+                "description": "Committed identity projection revision, serialized as a decimal string."
+              },
+              "X-Identity-Sync": {
+                "schema": { "type": "string", "enum": ["applied", "pending"] },
+                "description": "Returned when the transaction enqueues an identity projection. pending means the database committed and durable Redis synchronization will retry; clients must not retry the business write. The success status remains unchanged unless this operation declares 202."
+              }
+            }
+          },
+          "409": {
+            "description": "SESSION_CHANGED when the supplied terminal sid differs, or another business conflict; inspect code.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": { "type": "string" },
+                    "params": {
+                      "type": "object",
+                      "propertyNames": { "type": "string" },
+                      "additionalProperties": { "type": ["string", "number", "boolean", "null"] }
+                    },
+                    "issues": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "path": { "type": "array", "items": { "type": ["string", "number"] } },
+                          "code": { "type": "string" },
+                          "params": {
+                            "type": "object",
+                            "propertyNames": { "type": "string" },
+                            "additionalProperties": {
+                              "type": ["string", "number", "boolean", "null"]
+                            }
+                          }
+                        },
+                        "required": ["path", "code"],
+                        "additionalProperties": false
+                      }
+                    },
+                    "traceId": { "type": "string" }
+                  },
+                  "required": ["code", "traceId"],
                   "additionalProperties": false
                 }
               }
@@ -2931,6 +3869,13 @@
             "in": "query",
             "required": false,
             "schema": { "type": "string", "maxLength": 200 }
+          },
+          {
+            "name": "X-Expected-Session",
+            "in": "header",
+            "required": false,
+            "schema": { "type": "string" },
+            "description": "Send the known terminal sid to prevent acting on a different session. May be omitted during initial recovery; a mismatched sid returns 409 SESSION_CHANGED before the operation executes."
           }
         ],
         "responses": {
@@ -2985,6 +3930,46 @@
               }
             }
           },
+          "409": {
+            "description": "SESSION_CHANGED when the supplied terminal sid differs, or another business conflict; inspect code.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": { "type": "string" },
+                    "params": {
+                      "type": "object",
+                      "propertyNames": { "type": "string" },
+                      "additionalProperties": { "type": ["string", "number", "boolean", "null"] }
+                    },
+                    "issues": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "path": { "type": "array", "items": { "type": ["string", "number"] } },
+                          "code": { "type": "string" },
+                          "params": {
+                            "type": "object",
+                            "propertyNames": { "type": "string" },
+                            "additionalProperties": {
+                              "type": ["string", "number", "boolean", "null"]
+                            }
+                          }
+                        },
+                        "required": ["path", "code"],
+                        "additionalProperties": false
+                      }
+                    },
+                    "traceId": { "type": "string" }
+                  },
+                  "required": ["code", "traceId"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
           "default": {
             "description": "Error",
             "content": {
@@ -3031,6 +4016,13 @@
         "operationId": "post__api_roles",
         "security": [{ "session": [] }],
         "parameters": [
+          {
+            "name": "X-Expected-Session",
+            "in": "header",
+            "required": false,
+            "schema": { "type": "string" },
+            "description": "Send the known terminal sid to prevent acting on a different session. May be omitted during initial recovery; a mismatched sid returns 409 SESSION_CHANGED before the operation executes."
+          },
           {
             "name": "X-Requested-With",
             "in": "header",
@@ -3114,6 +4106,56 @@
                   "additionalProperties": false
                 }
               }
+            },
+            "headers": {
+              "X-Identity-Revision": {
+                "schema": { "type": "string", "pattern": "^[0-9]+$" },
+                "description": "Committed identity projection revision, serialized as a decimal string."
+              },
+              "X-Identity-Sync": {
+                "schema": { "type": "string", "enum": ["applied", "pending"] },
+                "description": "Returned when the transaction enqueues an identity projection. pending means the database committed and durable Redis synchronization will retry; clients must not retry the business write. The success status remains unchanged unless this operation declares 202."
+              }
+            }
+          },
+          "409": {
+            "description": "SESSION_CHANGED when the supplied terminal sid differs, or another business conflict; inspect code.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": { "type": "string" },
+                    "params": {
+                      "type": "object",
+                      "propertyNames": { "type": "string" },
+                      "additionalProperties": { "type": ["string", "number", "boolean", "null"] }
+                    },
+                    "issues": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "path": { "type": "array", "items": { "type": ["string", "number"] } },
+                          "code": { "type": "string" },
+                          "params": {
+                            "type": "object",
+                            "propertyNames": { "type": "string" },
+                            "additionalProperties": {
+                              "type": ["string", "number", "boolean", "null"]
+                            }
+                          }
+                        },
+                        "required": ["path", "code"],
+                        "additionalProperties": false
+                      }
+                    },
+                    "traceId": { "type": "string" }
+                  },
+                  "required": ["code", "traceId"],
+                  "additionalProperties": false
+                }
+              }
             }
           },
           "default": {
@@ -3191,6 +4233,13 @@
               "type": "string",
               "maxLength": 500
             }
+          },
+          {
+            "name": "X-Expected-Session",
+            "in": "header",
+            "required": false,
+            "schema": { "type": "string" },
+            "description": "Send the known terminal sid to prevent acting on a different session. May be omitted during initial recovery; a mismatched sid returns 409 SESSION_CHANGED before the operation executes."
           }
         ],
         "responses": {
@@ -3259,6 +4308,46 @@
               }
             }
           },
+          "409": {
+            "description": "SESSION_CHANGED when the supplied terminal sid differs, or another business conflict; inspect code.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": { "type": "string" },
+                    "params": {
+                      "type": "object",
+                      "propertyNames": { "type": "string" },
+                      "additionalProperties": { "type": ["string", "number", "boolean", "null"] }
+                    },
+                    "issues": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "path": { "type": "array", "items": { "type": ["string", "number"] } },
+                          "code": { "type": "string" },
+                          "params": {
+                            "type": "object",
+                            "propertyNames": { "type": "string" },
+                            "additionalProperties": {
+                              "type": ["string", "number", "boolean", "null"]
+                            }
+                          }
+                        },
+                        "required": ["path", "code"],
+                        "additionalProperties": false
+                      }
+                    },
+                    "traceId": { "type": "string" }
+                  },
+                  "required": ["code", "traceId"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
           "default": {
             "description": "Error",
             "content": {
@@ -3316,6 +4405,13 @@
               "pattern": "^[1-9][0-9]{0,18}$",
               "description": "Positive decimal ID, at most 9223372036854775807; never a JSON number."
             }
+          },
+          {
+            "name": "X-Expected-Session",
+            "in": "header",
+            "required": false,
+            "schema": { "type": "string" },
+            "description": "Send the known terminal sid to prevent acting on a different session. May be omitted during initial recovery; a mismatched sid returns 409 SESSION_CHANGED before the operation executes."
           },
           {
             "name": "X-Requested-With",
@@ -3394,6 +4490,56 @@
                   "additionalProperties": false
                 }
               }
+            },
+            "headers": {
+              "X-Identity-Revision": {
+                "schema": { "type": "string", "pattern": "^[0-9]+$" },
+                "description": "Committed identity projection revision, serialized as a decimal string."
+              },
+              "X-Identity-Sync": {
+                "schema": { "type": "string", "enum": ["applied", "pending"] },
+                "description": "Returned when the transaction enqueues an identity projection. pending means the database committed and durable Redis synchronization will retry; clients must not retry the business write. The success status remains unchanged unless this operation declares 202."
+              }
+            }
+          },
+          "409": {
+            "description": "SESSION_CHANGED when the supplied terminal sid differs, or another business conflict; inspect code.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": { "type": "string" },
+                    "params": {
+                      "type": "object",
+                      "propertyNames": { "type": "string" },
+                      "additionalProperties": { "type": ["string", "number", "boolean", "null"] }
+                    },
+                    "issues": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "path": { "type": "array", "items": { "type": ["string", "number"] } },
+                          "code": { "type": "string" },
+                          "params": {
+                            "type": "object",
+                            "propertyNames": { "type": "string" },
+                            "additionalProperties": {
+                              "type": ["string", "number", "boolean", "null"]
+                            }
+                          }
+                        },
+                        "required": ["path", "code"],
+                        "additionalProperties": false
+                      }
+                    },
+                    "traceId": { "type": "string" }
+                  },
+                  "required": ["code", "traceId"],
+                  "additionalProperties": false
+                }
+              }
             }
           },
           "default": {
@@ -3453,6 +4599,13 @@
             }
           },
           {
+            "name": "X-Expected-Session",
+            "in": "header",
+            "required": false,
+            "schema": { "type": "string" },
+            "description": "Send the known terminal sid to prevent acting on a different session. May be omitted during initial recovery; a mismatched sid returns 409 SESSION_CHANGED before the operation executes."
+          },
+          {
             "name": "X-Requested-With",
             "in": "header",
             "required": true,
@@ -3476,6 +4629,56 @@
                   "type": "object",
                   "properties": { "ok": { "type": "boolean", "const": true } },
                   "required": ["ok"],
+                  "additionalProperties": false
+                }
+              }
+            },
+            "headers": {
+              "X-Identity-Revision": {
+                "schema": { "type": "string", "pattern": "^[0-9]+$" },
+                "description": "Committed identity projection revision, serialized as a decimal string."
+              },
+              "X-Identity-Sync": {
+                "schema": { "type": "string", "enum": ["applied", "pending"] },
+                "description": "Returned when the transaction enqueues an identity projection. pending means the database committed and durable Redis synchronization will retry; clients must not retry the business write. The success status remains unchanged unless this operation declares 202."
+              }
+            }
+          },
+          "409": {
+            "description": "SESSION_CHANGED when the supplied terminal sid differs, or another business conflict; inspect code.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": { "type": "string" },
+                    "params": {
+                      "type": "object",
+                      "propertyNames": { "type": "string" },
+                      "additionalProperties": { "type": ["string", "number", "boolean", "null"] }
+                    },
+                    "issues": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "path": { "type": "array", "items": { "type": ["string", "number"] } },
+                          "code": { "type": "string" },
+                          "params": {
+                            "type": "object",
+                            "propertyNames": { "type": "string" },
+                            "additionalProperties": {
+                              "type": ["string", "number", "boolean", "null"]
+                            }
+                          }
+                        },
+                        "required": ["path", "code"],
+                        "additionalProperties": false
+                      }
+                    },
+                    "traceId": { "type": "string" }
+                  },
+                  "required": ["code", "traceId"],
                   "additionalProperties": false
                 }
               }
@@ -3538,6 +4741,13 @@
               "pattern": "^[1-9][0-9]{0,18}$",
               "description": "Positive decimal ID, at most 9223372036854775807; never a JSON number."
             }
+          },
+          {
+            "name": "X-Expected-Session",
+            "in": "header",
+            "required": false,
+            "schema": { "type": "string" },
+            "description": "Send the known terminal sid to prevent acting on a different session. May be omitted during initial recovery; a mismatched sid returns 409 SESSION_CHANGED before the operation executes."
           },
           {
             "name": "X-Requested-With",
@@ -3624,6 +4834,56 @@
                   "additionalProperties": false
                 }
               }
+            },
+            "headers": {
+              "X-Identity-Revision": {
+                "schema": { "type": "string", "pattern": "^[0-9]+$" },
+                "description": "Committed identity projection revision, serialized as a decimal string."
+              },
+              "X-Identity-Sync": {
+                "schema": { "type": "string", "enum": ["applied", "pending"] },
+                "description": "Returned when the transaction enqueues an identity projection. pending means the database committed and durable Redis synchronization will retry; clients must not retry the business write. The success status remains unchanged unless this operation declares 202."
+              }
+            }
+          },
+          "409": {
+            "description": "SESSION_CHANGED when the supplied terminal sid differs, or another business conflict; inspect code.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": { "type": "string" },
+                    "params": {
+                      "type": "object",
+                      "propertyNames": { "type": "string" },
+                      "additionalProperties": { "type": ["string", "number", "boolean", "null"] }
+                    },
+                    "issues": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "path": { "type": "array", "items": { "type": ["string", "number"] } },
+                          "code": { "type": "string" },
+                          "params": {
+                            "type": "object",
+                            "propertyNames": { "type": "string" },
+                            "additionalProperties": {
+                              "type": ["string", "number", "boolean", "null"]
+                            }
+                          }
+                        },
+                        "required": ["path", "code"],
+                        "additionalProperties": false
+                      }
+                    },
+                    "traceId": { "type": "string" }
+                  },
+                  "required": ["code", "traceId"],
+                  "additionalProperties": false
+                }
+              }
             }
           },
           "default": {
@@ -3673,7 +4933,15 @@
       "get": {
         "operationId": "get__api_resources",
         "security": [{ "session": [] }],
-        "parameters": [],
+        "parameters": [
+          {
+            "name": "X-Expected-Session",
+            "in": "header",
+            "required": false,
+            "schema": { "type": "string" },
+            "description": "Send the known terminal sid to prevent acting on a different session. May be omitted during initial recovery; a mismatched sid returns 409 SESSION_CHANGED before the operation executes."
+          }
+        ],
         "responses": {
           "200": {
             "description": "Success",
@@ -3681,178 +4949,47 @@
               "application/json": {
                 "schema": {
                   "type": "array",
-                  "items": { "$ref": "#/definitions/__schema0" },
-                  "definitions": {
-                    "__schema0": {
+                  "items": { "$ref": "#/components/schemas/get__api_resources_response____schema0" }
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "SESSION_CHANGED when the supplied terminal sid differs, or another business conflict; inspect code.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": { "type": "string" },
+                    "params": {
                       "type": "object",
-                      "properties": {
-                        "code": {
-                          "type": "string",
-                          "minLength": 1,
-                          "maxLength": 100,
-                          "pattern": "^[a-z][a-z0-9_.-]*$"
+                      "propertyNames": { "type": "string" },
+                      "additionalProperties": { "type": ["string", "number", "boolean", "null"] }
+                    },
+                    "issues": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "path": { "type": "array", "items": { "type": ["string", "number"] } },
+                          "code": { "type": "string" },
+                          "params": {
+                            "type": "object",
+                            "propertyNames": { "type": "string" },
+                            "additionalProperties": {
+                              "type": ["string", "number", "boolean", "null"]
+                            }
+                          }
                         },
-                        "name": { "type": "string", "minLength": 1, "maxLength": 100 },
-                        "type": { "type": "string", "enum": ["group", "menu", "button", "api"] },
-                        "parentId": {
-                          "default": null,
-                          "anyOf": [
-                            {
-                              "type": "string",
-                              "pattern": "^[1-9][0-9]{0,18}$",
-                              "description": "Positive decimal ID, at most 9223372036854775807; never a JSON number."
-                            },
-                            { "type": "null" }
-                          ]
-                        },
-                        "sortOrder": {
-                          "default": 0,
-                          "type": "integer",
-                          "minimum": 0,
-                          "maximum": 100000
-                        },
-                        "iconKey": {
-                          "default": null,
-                          "anyOf": [
-                            {
-                              "type": "string",
-                              "enum": [
-                                "folder",
-                                "layout-grid",
-                                "graduation-cap",
-                                "users",
-                                "user-round",
-                                "shield-check",
-                                "book-open",
-                                "clipboard-check",
-                                "shuffle",
-                                "settings",
-                                "plus",
-                                "pencil",
-                                "trash-2",
-                                "upload",
-                                "download",
-                                "play",
-                                "check",
-                                "search",
-                                "list",
-                                "key-round",
-                                "power",
-                                "file-text",
-                                "building-2",
-                                "circle-check",
-                                "rotate-ccw"
-                              ]
-                            },
-                            { "type": "null" }
-                          ]
-                        },
-                        "pageKey": {
-                          "default": null,
-                          "anyOf": [
-                            {
-                              "type": "string",
-                              "enum": [
-                                "workspace",
-                                "classes",
-                                "attendance",
-                                "random-roll-call",
-                                "accounts",
-                                "roles",
-                                "resources",
-                                "audit"
-                              ]
-                            },
-                            { "type": "null" }
-                          ]
-                        },
-                        "path": {
-                          "default": null,
-                          "anyOf": [{ "type": "string", "maxLength": 240 }, { "type": "null" }]
-                        },
-                        "actionKey": {
-                          "default": null,
-                          "anyOf": [
-                            {
-                              "type": "string",
-                              "enum": [
-                                "classes.create",
-                                "classes.update",
-                                "classes.delete",
-                                "students.create",
-                                "students.update",
-                                "students.delete",
-                                "students.import",
-                                "students.export",
-                                "attendance.start",
-                                "attendance.update",
-                                "attendance.complete",
-                                "random-roll-call.draw",
-                                "random-roll-call.reset",
-                                "accounts.create",
-                                "accounts.update",
-                                "accounts.roles",
-                                "accounts.status",
-                                "accounts.reset-password",
-                                "accounts.sessions",
-                                "accounts.revoke-sessions",
-                                "roles.create",
-                                "roles.update",
-                                "roles.delete",
-                                "roles.grant",
-                                "resources.create",
-                                "resources.update",
-                                "resources.delete"
-                              ]
-                            },
-                            { "type": "null" }
-                          ]
-                        },
-                        "method": {
-                          "default": null,
-                          "anyOf": [
-                            { "type": "string", "enum": ["GET", "POST", "PUT", "PATCH", "DELETE"] },
-                            { "type": "null" }
-                          ]
-                        },
-                        "url": {
-                          "default": null,
-                          "anyOf": [{ "type": "string", "maxLength": 240 }, { "type": "null" }]
-                        },
-                        "id": {
-                          "type": "string",
-                          "pattern": "^[1-9][0-9]{0,18}$",
-                          "description": "Positive decimal ID, at most 9223372036854775807; never a JSON number."
-                        },
-                        "granted": { "type": "boolean" },
-                        "grantable": { "type": "boolean" },
-                        "manageable": { "type": "boolean" },
-                        "children": {
-                          "type": "array",
-                          "items": { "$ref": "#/definitions/__schema0" }
-                        }
-                      },
-                      "required": [
-                        "code",
-                        "name",
-                        "type",
-                        "parentId",
-                        "sortOrder",
-                        "iconKey",
-                        "pageKey",
-                        "path",
-                        "actionKey",
-                        "method",
-                        "url",
-                        "id",
-                        "granted",
-                        "grantable",
-                        "manageable",
-                        "children"
-                      ],
-                      "additionalProperties": false
-                    }
-                  }
+                        "required": ["path", "code"],
+                        "additionalProperties": false
+                      }
+                    },
+                    "traceId": { "type": "string" }
+                  },
+                  "required": ["code", "traceId"],
+                  "additionalProperties": false
                 }
               }
             }
@@ -3903,6 +5040,13 @@
         "operationId": "post__api_resources",
         "security": [{ "session": [] }],
         "parameters": [
+          {
+            "name": "X-Expected-Session",
+            "in": "header",
+            "required": false,
+            "schema": { "type": "string" },
+            "description": "Send the known terminal sid to prevent acting on a different session. May be omitted during initial recovery; a mismatched sid returns 409 SESSION_CHANGED before the operation executes."
+          },
           {
             "name": "X-Requested-With",
             "in": "header",
@@ -4224,6 +5368,56 @@
                   "additionalProperties": false
                 }
               }
+            },
+            "headers": {
+              "X-Identity-Revision": {
+                "schema": { "type": "string", "pattern": "^[0-9]+$" },
+                "description": "Committed identity projection revision, serialized as a decimal string."
+              },
+              "X-Identity-Sync": {
+                "schema": { "type": "string", "enum": ["applied", "pending"] },
+                "description": "Returned when the transaction enqueues an identity projection. pending means the database committed and durable Redis synchronization will retry; clients must not retry the business write. The success status remains unchanged unless this operation declares 202."
+              }
+            }
+          },
+          "409": {
+            "description": "SESSION_CHANGED when the supplied terminal sid differs, or another business conflict; inspect code.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": { "type": "string" },
+                    "params": {
+                      "type": "object",
+                      "propertyNames": { "type": "string" },
+                      "additionalProperties": { "type": ["string", "number", "boolean", "null"] }
+                    },
+                    "issues": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "path": { "type": "array", "items": { "type": ["string", "number"] } },
+                          "code": { "type": "string" },
+                          "params": {
+                            "type": "object",
+                            "propertyNames": { "type": "string" },
+                            "additionalProperties": {
+                              "type": ["string", "number", "boolean", "null"]
+                            }
+                          }
+                        },
+                        "required": ["path", "code"],
+                        "additionalProperties": false
+                      }
+                    },
+                    "traceId": { "type": "string" }
+                  },
+                  "required": ["code", "traceId"],
+                  "additionalProperties": false
+                }
+              }
             }
           },
           "default": {
@@ -4273,7 +5467,15 @@
       "get": {
         "operationId": "get__api_resource_bindings",
         "security": [{ "session": [] }],
-        "parameters": [],
+        "parameters": [
+          {
+            "name": "X-Expected-Session",
+            "in": "header",
+            "required": false,
+            "schema": { "type": "string" },
+            "description": "Send the known terminal sid to prevent acting on a different session. May be omitted during initial recovery; a mismatched sid returns 409 SESSION_CHANGED before the operation executes."
+          }
+        ],
         "responses": {
           "200": {
             "description": "Success",
@@ -4387,6 +5589,46 @@
               }
             }
           },
+          "409": {
+            "description": "SESSION_CHANGED when the supplied terminal sid differs, or another business conflict; inspect code.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": { "type": "string" },
+                    "params": {
+                      "type": "object",
+                      "propertyNames": { "type": "string" },
+                      "additionalProperties": { "type": ["string", "number", "boolean", "null"] }
+                    },
+                    "issues": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "path": { "type": "array", "items": { "type": ["string", "number"] } },
+                          "code": { "type": "string" },
+                          "params": {
+                            "type": "object",
+                            "propertyNames": { "type": "string" },
+                            "additionalProperties": {
+                              "type": ["string", "number", "boolean", "null"]
+                            }
+                          }
+                        },
+                        "required": ["path", "code"],
+                        "additionalProperties": false
+                      }
+                    },
+                    "traceId": { "type": "string" }
+                  },
+                  "required": ["code", "traceId"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
           "default": {
             "description": "Error",
             "content": {
@@ -4444,6 +5686,13 @@
               "pattern": "^[1-9][0-9]{0,18}$",
               "description": "Positive decimal ID, at most 9223372036854775807; never a JSON number."
             }
+          },
+          {
+            "name": "X-Expected-Session",
+            "in": "header",
+            "required": false,
+            "schema": { "type": "string" },
+            "description": "Send the known terminal sid to prevent acting on a different session. May be omitted during initial recovery; a mismatched sid returns 409 SESSION_CHANGED before the operation executes."
           },
           {
             "name": "X-Requested-With",
@@ -4766,6 +6015,56 @@
                   "additionalProperties": false
                 }
               }
+            },
+            "headers": {
+              "X-Identity-Revision": {
+                "schema": { "type": "string", "pattern": "^[0-9]+$" },
+                "description": "Committed identity projection revision, serialized as a decimal string."
+              },
+              "X-Identity-Sync": {
+                "schema": { "type": "string", "enum": ["applied", "pending"] },
+                "description": "Returned when the transaction enqueues an identity projection. pending means the database committed and durable Redis synchronization will retry; clients must not retry the business write. The success status remains unchanged unless this operation declares 202."
+              }
+            }
+          },
+          "409": {
+            "description": "SESSION_CHANGED when the supplied terminal sid differs, or another business conflict; inspect code.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": { "type": "string" },
+                    "params": {
+                      "type": "object",
+                      "propertyNames": { "type": "string" },
+                      "additionalProperties": { "type": ["string", "number", "boolean", "null"] }
+                    },
+                    "issues": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "path": { "type": "array", "items": { "type": ["string", "number"] } },
+                          "code": { "type": "string" },
+                          "params": {
+                            "type": "object",
+                            "propertyNames": { "type": "string" },
+                            "additionalProperties": {
+                              "type": ["string", "number", "boolean", "null"]
+                            }
+                          }
+                        },
+                        "required": ["path", "code"],
+                        "additionalProperties": false
+                      }
+                    },
+                    "traceId": { "type": "string" }
+                  },
+                  "required": ["code", "traceId"],
+                  "additionalProperties": false
+                }
+              }
             }
           },
           "default": {
@@ -4825,6 +6124,13 @@
             }
           },
           {
+            "name": "X-Expected-Session",
+            "in": "header",
+            "required": false,
+            "schema": { "type": "string" },
+            "description": "Send the known terminal sid to prevent acting on a different session. May be omitted during initial recovery; a mismatched sid returns 409 SESSION_CHANGED before the operation executes."
+          },
+          {
             "name": "X-Requested-With",
             "in": "header",
             "required": true,
@@ -4848,6 +6154,56 @@
                   "type": "object",
                   "properties": { "ok": { "type": "boolean", "const": true } },
                   "required": ["ok"],
+                  "additionalProperties": false
+                }
+              }
+            },
+            "headers": {
+              "X-Identity-Revision": {
+                "schema": { "type": "string", "pattern": "^[0-9]+$" },
+                "description": "Committed identity projection revision, serialized as a decimal string."
+              },
+              "X-Identity-Sync": {
+                "schema": { "type": "string", "enum": ["applied", "pending"] },
+                "description": "Returned when the transaction enqueues an identity projection. pending means the database committed and durable Redis synchronization will retry; clients must not retry the business write. The success status remains unchanged unless this operation declares 202."
+              }
+            }
+          },
+          "409": {
+            "description": "SESSION_CHANGED when the supplied terminal sid differs, or another business conflict; inspect code.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": { "type": "string" },
+                    "params": {
+                      "type": "object",
+                      "propertyNames": { "type": "string" },
+                      "additionalProperties": { "type": ["string", "number", "boolean", "null"] }
+                    },
+                    "issues": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "path": { "type": "array", "items": { "type": ["string", "number"] } },
+                          "code": { "type": "string" },
+                          "params": {
+                            "type": "object",
+                            "propertyNames": { "type": "string" },
+                            "additionalProperties": {
+                              "type": ["string", "number", "boolean", "null"]
+                            }
+                          }
+                        },
+                        "required": ["path", "code"],
+                        "additionalProperties": false
+                      }
+                    },
+                    "traceId": { "type": "string" }
+                  },
+                  "required": ["code", "traceId"],
                   "additionalProperties": false
                 }
               }
@@ -4910,6 +6266,13 @@
               "pattern": "^[1-9][0-9]{0,18}$",
               "description": "Positive decimal ID, at most 9223372036854775807; never a JSON number."
             }
+          },
+          {
+            "name": "X-Expected-Session",
+            "in": "header",
+            "required": false,
+            "schema": { "type": "string" },
+            "description": "Send the known terminal sid to prevent acting on a different session. May be omitted during initial recovery; a mismatched sid returns 409 SESSION_CHANGED before the operation executes."
           },
           {
             "name": "X-Requested-With",
@@ -5017,6 +6380,56 @@
                   "additionalProperties": false
                 }
               }
+            },
+            "headers": {
+              "X-Identity-Revision": {
+                "schema": { "type": "string", "pattern": "^[0-9]+$" },
+                "description": "Committed identity projection revision, serialized as a decimal string."
+              },
+              "X-Identity-Sync": {
+                "schema": { "type": "string", "enum": ["applied", "pending"] },
+                "description": "Returned when the transaction enqueues an identity projection. pending means the database committed and durable Redis synchronization will retry; clients must not retry the business write. The success status remains unchanged unless this operation declares 202."
+              }
+            }
+          },
+          "409": {
+            "description": "SESSION_CHANGED when the supplied terminal sid differs, or another business conflict; inspect code.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": { "type": "string" },
+                    "params": {
+                      "type": "object",
+                      "propertyNames": { "type": "string" },
+                      "additionalProperties": { "type": ["string", "number", "boolean", "null"] }
+                    },
+                    "issues": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "path": { "type": "array", "items": { "type": ["string", "number"] } },
+                          "code": { "type": "string" },
+                          "params": {
+                            "type": "object",
+                            "propertyNames": { "type": "string" },
+                            "additionalProperties": {
+                              "type": ["string", "number", "boolean", "null"]
+                            }
+                          }
+                        },
+                        "required": ["path", "code"],
+                        "additionalProperties": false
+                      }
+                    },
+                    "traceId": { "type": "string" }
+                  },
+                  "required": ["code", "traceId"],
+                  "additionalProperties": false
+                }
+              }
             }
           },
           "default": {
@@ -5076,6 +6489,13 @@
               "pattern": "^[1-9][0-9]{0,18}$",
               "description": "Positive decimal ID, at most 9223372036854775807; never a JSON number."
             }
+          },
+          {
+            "name": "X-Expected-Session",
+            "in": "header",
+            "required": false,
+            "schema": { "type": "string" },
+            "description": "Send the known terminal sid to prevent acting on a different session. May be omitted during initial recovery; a mismatched sid returns 409 SESSION_CHANGED before the operation executes."
           },
           {
             "name": "X-Requested-With",
@@ -5173,6 +6593,56 @@
                   "additionalProperties": false
                 }
               }
+            },
+            "headers": {
+              "X-Identity-Revision": {
+                "schema": { "type": "string", "pattern": "^[0-9]+$" },
+                "description": "Committed identity projection revision, serialized as a decimal string."
+              },
+              "X-Identity-Sync": {
+                "schema": { "type": "string", "enum": ["applied", "pending"] },
+                "description": "Returned when the transaction enqueues an identity projection. pending means the database committed and durable Redis synchronization will retry; clients must not retry the business write. The success status remains unchanged unless this operation declares 202."
+              }
+            }
+          },
+          "409": {
+            "description": "SESSION_CHANGED when the supplied terminal sid differs, or another business conflict; inspect code.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": { "type": "string" },
+                    "params": {
+                      "type": "object",
+                      "propertyNames": { "type": "string" },
+                      "additionalProperties": { "type": ["string", "number", "boolean", "null"] }
+                    },
+                    "issues": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "path": { "type": "array", "items": { "type": ["string", "number"] } },
+                          "code": { "type": "string" },
+                          "params": {
+                            "type": "object",
+                            "propertyNames": { "type": "string" },
+                            "additionalProperties": {
+                              "type": ["string", "number", "boolean", "null"]
+                            }
+                          }
+                        },
+                        "required": ["path", "code"],
+                        "additionalProperties": false
+                      }
+                    },
+                    "traceId": { "type": "string" }
+                  },
+                  "required": ["code", "traceId"],
+                  "additionalProperties": false
+                }
+              }
             }
           },
           "default": {
@@ -5228,6 +6698,13 @@
             "in": "query",
             "required": false,
             "schema": { "type": "string", "maxLength": 200 }
+          },
+          {
+            "name": "X-Expected-Session",
+            "in": "header",
+            "required": false,
+            "schema": { "type": "string" },
+            "description": "Send the known terminal sid to prevent acting on a different session. May be omitted during initial recovery; a mismatched sid returns 409 SESSION_CHANGED before the operation executes."
           }
         ],
         "responses": {
@@ -5266,6 +6743,46 @@
                     "required": ["id", "name", "studentCount", "createdAt"],
                     "additionalProperties": false
                   }
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "SESSION_CHANGED when the supplied terminal sid differs, or another business conflict; inspect code.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": { "type": "string" },
+                    "params": {
+                      "type": "object",
+                      "propertyNames": { "type": "string" },
+                      "additionalProperties": { "type": ["string", "number", "boolean", "null"] }
+                    },
+                    "issues": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "path": { "type": "array", "items": { "type": ["string", "number"] } },
+                          "code": { "type": "string" },
+                          "params": {
+                            "type": "object",
+                            "propertyNames": { "type": "string" },
+                            "additionalProperties": {
+                              "type": ["string", "number", "boolean", "null"]
+                            }
+                          }
+                        },
+                        "required": ["path", "code"],
+                        "additionalProperties": false
+                      }
+                    },
+                    "traceId": { "type": "string" }
+                  },
+                  "required": ["code", "traceId"],
+                  "additionalProperties": false
                 }
               }
             }
@@ -5316,6 +6833,13 @@
         "operationId": "post__api_classes",
         "security": [{ "session": [] }],
         "parameters": [
+          {
+            "name": "X-Expected-Session",
+            "in": "header",
+            "required": false,
+            "schema": { "type": "string" },
+            "description": "Send the known terminal sid to prevent acting on a different session. May be omitted during initial recovery; a mismatched sid returns 409 SESSION_CHANGED before the operation executes."
+          },
           {
             "name": "X-Requested-With",
             "in": "header",
@@ -5381,6 +6905,46 @@
               }
             }
           },
+          "409": {
+            "description": "SESSION_CHANGED when the supplied terminal sid differs, or another business conflict; inspect code.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": { "type": "string" },
+                    "params": {
+                      "type": "object",
+                      "propertyNames": { "type": "string" },
+                      "additionalProperties": { "type": ["string", "number", "boolean", "null"] }
+                    },
+                    "issues": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "path": { "type": "array", "items": { "type": ["string", "number"] } },
+                          "code": { "type": "string" },
+                          "params": {
+                            "type": "object",
+                            "propertyNames": { "type": "string" },
+                            "additionalProperties": {
+                              "type": ["string", "number", "boolean", "null"]
+                            }
+                          }
+                        },
+                        "required": ["path", "code"],
+                        "additionalProperties": false
+                      }
+                    },
+                    "traceId": { "type": "string" }
+                  },
+                  "required": ["code", "traceId"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
           "default": {
             "description": "Error",
             "content": {
@@ -5438,6 +7002,13 @@
               "pattern": "^[1-9][0-9]{0,18}$",
               "description": "Positive decimal ID, at most 9223372036854775807; never a JSON number."
             }
+          },
+          {
+            "name": "X-Expected-Session",
+            "in": "header",
+            "required": false,
+            "schema": { "type": "string" },
+            "description": "Send the known terminal sid to prevent acting on a different session. May be omitted during initial recovery; a mismatched sid returns 409 SESSION_CHANGED before the operation executes."
           }
         ],
         "responses": {
@@ -5472,6 +7043,46 @@
                     }
                   },
                   "required": ["id", "name", "studentCount", "createdAt"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "SESSION_CHANGED when the supplied terminal sid differs, or another business conflict; inspect code.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": { "type": "string" },
+                    "params": {
+                      "type": "object",
+                      "propertyNames": { "type": "string" },
+                      "additionalProperties": { "type": ["string", "number", "boolean", "null"] }
+                    },
+                    "issues": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "path": { "type": "array", "items": { "type": ["string", "number"] } },
+                          "code": { "type": "string" },
+                          "params": {
+                            "type": "object",
+                            "propertyNames": { "type": "string" },
+                            "additionalProperties": {
+                              "type": ["string", "number", "boolean", "null"]
+                            }
+                          }
+                        },
+                        "required": ["path", "code"],
+                        "additionalProperties": false
+                      }
+                    },
+                    "traceId": { "type": "string" }
+                  },
+                  "required": ["code", "traceId"],
                   "additionalProperties": false
                 }
               }
@@ -5532,6 +7143,13 @@
               "pattern": "^[1-9][0-9]{0,18}$",
               "description": "Positive decimal ID, at most 9223372036854775807; never a JSON number."
             }
+          },
+          {
+            "name": "X-Expected-Session",
+            "in": "header",
+            "required": false,
+            "schema": { "type": "string" },
+            "description": "Send the known terminal sid to prevent acting on a different session. May be omitted during initial recovery; a mismatched sid returns 409 SESSION_CHANGED before the operation executes."
           },
           {
             "name": "X-Requested-With",
@@ -5598,6 +7216,46 @@
               }
             }
           },
+          "409": {
+            "description": "SESSION_CHANGED when the supplied terminal sid differs, or another business conflict; inspect code.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": { "type": "string" },
+                    "params": {
+                      "type": "object",
+                      "propertyNames": { "type": "string" },
+                      "additionalProperties": { "type": ["string", "number", "boolean", "null"] }
+                    },
+                    "issues": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "path": { "type": "array", "items": { "type": ["string", "number"] } },
+                          "code": { "type": "string" },
+                          "params": {
+                            "type": "object",
+                            "propertyNames": { "type": "string" },
+                            "additionalProperties": {
+                              "type": ["string", "number", "boolean", "null"]
+                            }
+                          }
+                        },
+                        "required": ["path", "code"],
+                        "additionalProperties": false
+                      }
+                    },
+                    "traceId": { "type": "string" }
+                  },
+                  "required": ["code", "traceId"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
           "default": {
             "description": "Error",
             "content": {
@@ -5655,6 +7313,13 @@
             }
           },
           {
+            "name": "X-Expected-Session",
+            "in": "header",
+            "required": false,
+            "schema": { "type": "string" },
+            "description": "Send the known terminal sid to prevent acting on a different session. May be omitted during initial recovery; a mismatched sid returns 409 SESSION_CHANGED before the operation executes."
+          },
+          {
             "name": "X-Requested-With",
             "in": "header",
             "required": true,
@@ -5678,6 +7343,46 @@
                   "type": "object",
                   "properties": { "ok": { "type": "boolean", "const": true } },
                   "required": ["ok"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "SESSION_CHANGED when the supplied terminal sid differs, or another business conflict; inspect code.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": { "type": "string" },
+                    "params": {
+                      "type": "object",
+                      "propertyNames": { "type": "string" },
+                      "additionalProperties": { "type": ["string", "number", "boolean", "null"] }
+                    },
+                    "issues": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "path": { "type": "array", "items": { "type": ["string", "number"] } },
+                          "code": { "type": "string" },
+                          "params": {
+                            "type": "object",
+                            "propertyNames": { "type": "string" },
+                            "additionalProperties": {
+                              "type": ["string", "number", "boolean", "null"]
+                            }
+                          }
+                        },
+                        "required": ["path", "code"],
+                        "additionalProperties": false
+                      }
+                    },
+                    "traceId": { "type": "string" }
+                  },
+                  "required": ["code", "traceId"],
                   "additionalProperties": false
                 }
               }
@@ -5746,6 +7451,13 @@
             "in": "query",
             "required": false,
             "schema": { "type": "string", "maxLength": 200 }
+          },
+          {
+            "name": "X-Expected-Session",
+            "in": "header",
+            "required": false,
+            "schema": { "type": "string" },
+            "description": "Send the known terminal sid to prevent acting on a different session. May be omitted during initial recovery; a mismatched sid returns 409 SESSION_CHANGED before the operation executes."
           }
         ],
         "responses": {
@@ -5786,6 +7498,46 @@
                     "required": ["id", "classId", "studentNumber", "name", "notes", "createdAt"],
                     "additionalProperties": false
                   }
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "SESSION_CHANGED when the supplied terminal sid differs, or another business conflict; inspect code.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": { "type": "string" },
+                    "params": {
+                      "type": "object",
+                      "propertyNames": { "type": "string" },
+                      "additionalProperties": { "type": ["string", "number", "boolean", "null"] }
+                    },
+                    "issues": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "path": { "type": "array", "items": { "type": ["string", "number"] } },
+                          "code": { "type": "string" },
+                          "params": {
+                            "type": "object",
+                            "propertyNames": { "type": "string" },
+                            "additionalProperties": {
+                              "type": ["string", "number", "boolean", "null"]
+                            }
+                          }
+                        },
+                        "required": ["path", "code"],
+                        "additionalProperties": false
+                      }
+                    },
+                    "traceId": { "type": "string" }
+                  },
+                  "required": ["code", "traceId"],
+                  "additionalProperties": false
                 }
               }
             }
@@ -5845,6 +7597,13 @@
               "pattern": "^[1-9][0-9]{0,18}$",
               "description": "Positive decimal ID, at most 9223372036854775807; never a JSON number."
             }
+          },
+          {
+            "name": "X-Expected-Session",
+            "in": "header",
+            "required": false,
+            "schema": { "type": "string" },
+            "description": "Send the known terminal sid to prevent acting on a different session. May be omitted during initial recovery; a mismatched sid returns 409 SESSION_CHANGED before the operation executes."
           },
           {
             "name": "X-Requested-With",
@@ -5912,6 +7671,46 @@
                     }
                   },
                   "required": ["id", "classId", "studentNumber", "name", "notes", "createdAt"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "SESSION_CHANGED when the supplied terminal sid differs, or another business conflict; inspect code.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": { "type": "string" },
+                    "params": {
+                      "type": "object",
+                      "propertyNames": { "type": "string" },
+                      "additionalProperties": { "type": ["string", "number", "boolean", "null"] }
+                    },
+                    "issues": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "path": { "type": "array", "items": { "type": ["string", "number"] } },
+                          "code": { "type": "string" },
+                          "params": {
+                            "type": "object",
+                            "propertyNames": { "type": "string" },
+                            "additionalProperties": {
+                              "type": ["string", "number", "boolean", "null"]
+                            }
+                          }
+                        },
+                        "required": ["path", "code"],
+                        "additionalProperties": false
+                      }
+                    },
+                    "traceId": { "type": "string" }
+                  },
+                  "required": ["code", "traceId"],
                   "additionalProperties": false
                 }
               }
@@ -6002,6 +7801,13 @@
               "type": "string",
               "maxLength": 500
             }
+          },
+          {
+            "name": "X-Expected-Session",
+            "in": "header",
+            "required": false,
+            "schema": { "type": "string" },
+            "description": "Send the known terminal sid to prevent acting on a different session. May be omitted during initial recovery; a mismatched sid returns 409 SESSION_CHANGED before the operation executes."
           }
         ],
         "responses": {
@@ -6067,6 +7873,46 @@
               }
             }
           },
+          "409": {
+            "description": "SESSION_CHANGED when the supplied terminal sid differs, or another business conflict; inspect code.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": { "type": "string" },
+                    "params": {
+                      "type": "object",
+                      "propertyNames": { "type": "string" },
+                      "additionalProperties": { "type": ["string", "number", "boolean", "null"] }
+                    },
+                    "issues": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "path": { "type": "array", "items": { "type": ["string", "number"] } },
+                          "code": { "type": "string" },
+                          "params": {
+                            "type": "object",
+                            "propertyNames": { "type": "string" },
+                            "additionalProperties": {
+                              "type": ["string", "number", "boolean", "null"]
+                            }
+                          }
+                        },
+                        "required": ["path", "code"],
+                        "additionalProperties": false
+                      }
+                    },
+                    "traceId": { "type": "string" }
+                  },
+                  "required": ["code", "traceId"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
           "default": {
             "description": "Error",
             "content": {
@@ -6124,6 +7970,13 @@
               "pattern": "^[1-9][0-9]{0,18}$",
               "description": "Positive decimal ID, at most 9223372036854775807; never a JSON number."
             }
+          },
+          {
+            "name": "X-Expected-Session",
+            "in": "header",
+            "required": false,
+            "schema": { "type": "string" },
+            "description": "Send the known terminal sid to prevent acting on a different session. May be omitted during initial recovery; a mismatched sid returns 409 SESSION_CHANGED before the operation executes."
           },
           {
             "name": "X-Requested-With",
@@ -6184,6 +8037,46 @@
                     }
                   },
                   "required": ["importedCount"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "SESSION_CHANGED when the supplied terminal sid differs, or another business conflict; inspect code.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": { "type": "string" },
+                    "params": {
+                      "type": "object",
+                      "propertyNames": { "type": "string" },
+                      "additionalProperties": { "type": ["string", "number", "boolean", "null"] }
+                    },
+                    "issues": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "path": { "type": "array", "items": { "type": ["string", "number"] } },
+                          "code": { "type": "string" },
+                          "params": {
+                            "type": "object",
+                            "propertyNames": { "type": "string" },
+                            "additionalProperties": {
+                              "type": ["string", "number", "boolean", "null"]
+                            }
+                          }
+                        },
+                        "required": ["path", "code"],
+                        "additionalProperties": false
+                      }
+                    },
+                    "traceId": { "type": "string" }
+                  },
+                  "required": ["code", "traceId"],
                   "additionalProperties": false
                 }
               }
@@ -6256,6 +8149,13 @@
               "pattern": "^[1-9][0-9]{0,18}$",
               "description": "Positive decimal ID, at most 9223372036854775807; never a JSON number."
             }
+          },
+          {
+            "name": "X-Expected-Session",
+            "in": "header",
+            "required": false,
+            "schema": { "type": "string" },
+            "description": "Send the known terminal sid to prevent acting on a different session. May be omitted during initial recovery; a mismatched sid returns 409 SESSION_CHANGED before the operation executes."
           }
         ],
         "responses": {
@@ -6292,6 +8192,46 @@
                     }
                   },
                   "required": ["id", "classId", "studentNumber", "name", "notes", "createdAt"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "SESSION_CHANGED when the supplied terminal sid differs, or another business conflict; inspect code.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": { "type": "string" },
+                    "params": {
+                      "type": "object",
+                      "propertyNames": { "type": "string" },
+                      "additionalProperties": { "type": ["string", "number", "boolean", "null"] }
+                    },
+                    "issues": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "path": { "type": "array", "items": { "type": ["string", "number"] } },
+                          "code": { "type": "string" },
+                          "params": {
+                            "type": "object",
+                            "propertyNames": { "type": "string" },
+                            "additionalProperties": {
+                              "type": ["string", "number", "boolean", "null"]
+                            }
+                          }
+                        },
+                        "required": ["path", "code"],
+                        "additionalProperties": false
+                      }
+                    },
+                    "traceId": { "type": "string" }
+                  },
+                  "required": ["code", "traceId"],
                   "additionalProperties": false
                 }
               }
@@ -6364,6 +8304,13 @@
             }
           },
           {
+            "name": "X-Expected-Session",
+            "in": "header",
+            "required": false,
+            "schema": { "type": "string" },
+            "description": "Send the known terminal sid to prevent acting on a different session. May be omitted during initial recovery; a mismatched sid returns 409 SESSION_CHANGED before the operation executes."
+          },
+          {
             "name": "X-Requested-With",
             "in": "header",
             "required": true,
@@ -6429,6 +8376,46 @@
                     }
                   },
                   "required": ["id", "classId", "studentNumber", "name", "notes", "createdAt"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "SESSION_CHANGED when the supplied terminal sid differs, or another business conflict; inspect code.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": { "type": "string" },
+                    "params": {
+                      "type": "object",
+                      "propertyNames": { "type": "string" },
+                      "additionalProperties": { "type": ["string", "number", "boolean", "null"] }
+                    },
+                    "issues": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "path": { "type": "array", "items": { "type": ["string", "number"] } },
+                          "code": { "type": "string" },
+                          "params": {
+                            "type": "object",
+                            "propertyNames": { "type": "string" },
+                            "additionalProperties": {
+                              "type": ["string", "number", "boolean", "null"]
+                            }
+                          }
+                        },
+                        "required": ["path", "code"],
+                        "additionalProperties": false
+                      }
+                    },
+                    "traceId": { "type": "string" }
+                  },
+                  "required": ["code", "traceId"],
                   "additionalProperties": false
                 }
               }
@@ -6501,6 +8488,13 @@
             }
           },
           {
+            "name": "X-Expected-Session",
+            "in": "header",
+            "required": false,
+            "schema": { "type": "string" },
+            "description": "Send the known terminal sid to prevent acting on a different session. May be omitted during initial recovery; a mismatched sid returns 409 SESSION_CHANGED before the operation executes."
+          },
+          {
             "name": "X-Requested-With",
             "in": "header",
             "required": true,
@@ -6524,6 +8518,46 @@
                   "type": "object",
                   "properties": { "ok": { "type": "boolean", "const": true } },
                   "required": ["ok"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "SESSION_CHANGED when the supplied terminal sid differs, or another business conflict; inspect code.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": { "type": "string" },
+                    "params": {
+                      "type": "object",
+                      "propertyNames": { "type": "string" },
+                      "additionalProperties": { "type": ["string", "number", "boolean", "null"] }
+                    },
+                    "issues": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "path": { "type": "array", "items": { "type": ["string", "number"] } },
+                          "code": { "type": "string" },
+                          "params": {
+                            "type": "object",
+                            "propertyNames": { "type": "string" },
+                            "additionalProperties": {
+                              "type": ["string", "number", "boolean", "null"]
+                            }
+                          }
+                        },
+                        "required": ["path", "code"],
+                        "additionalProperties": false
+                      }
+                    },
+                    "traceId": { "type": "string" }
+                  },
+                  "required": ["code", "traceId"],
                   "additionalProperties": false
                 }
               }
@@ -6582,6 +8616,13 @@
             "in": "query",
             "required": false,
             "schema": { "type": "string", "maxLength": 200 }
+          },
+          {
+            "name": "X-Expected-Session",
+            "in": "header",
+            "required": false,
+            "schema": { "type": "string" },
+            "description": "Send the known terminal sid to prevent acting on a different session. May be omitted during initial recovery; a mismatched sid returns 409 SESSION_CHANGED before the operation executes."
           }
         ],
         "responses": {
@@ -6620,6 +8661,46 @@
                     "required": ["id", "name", "studentCount", "createdAt"],
                     "additionalProperties": false
                   }
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "SESSION_CHANGED when the supplied terminal sid differs, or another business conflict; inspect code.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": { "type": "string" },
+                    "params": {
+                      "type": "object",
+                      "propertyNames": { "type": "string" },
+                      "additionalProperties": { "type": ["string", "number", "boolean", "null"] }
+                    },
+                    "issues": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "path": { "type": "array", "items": { "type": ["string", "number"] } },
+                          "code": { "type": "string" },
+                          "params": {
+                            "type": "object",
+                            "propertyNames": { "type": "string" },
+                            "additionalProperties": {
+                              "type": ["string", "number", "boolean", "null"]
+                            }
+                          }
+                        },
+                        "required": ["path", "code"],
+                        "additionalProperties": false
+                      }
+                    },
+                    "traceId": { "type": "string" }
+                  },
+                  "required": ["code", "traceId"],
+                  "additionalProperties": false
                 }
               }
             }
@@ -6687,6 +8768,13 @@
             "in": "query",
             "required": false,
             "schema": { "type": "string", "enum": ["in_progress", "completed"] }
+          },
+          {
+            "name": "X-Expected-Session",
+            "in": "header",
+            "required": false,
+            "schema": { "type": "string" },
+            "description": "Send the known terminal sid to prevent acting on a different session. May be omitted during initial recovery; a mismatched sid returns 409 SESSION_CHANGED before the operation executes."
           }
         ],
         "responses": {
@@ -6780,6 +8868,46 @@
               }
             }
           },
+          "409": {
+            "description": "SESSION_CHANGED when the supplied terminal sid differs, or another business conflict; inspect code.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": { "type": "string" },
+                    "params": {
+                      "type": "object",
+                      "propertyNames": { "type": "string" },
+                      "additionalProperties": { "type": ["string", "number", "boolean", "null"] }
+                    },
+                    "issues": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "path": { "type": "array", "items": { "type": ["string", "number"] } },
+                          "code": { "type": "string" },
+                          "params": {
+                            "type": "object",
+                            "propertyNames": { "type": "string" },
+                            "additionalProperties": {
+                              "type": ["string", "number", "boolean", "null"]
+                            }
+                          }
+                        },
+                        "required": ["path", "code"],
+                        "additionalProperties": false
+                      }
+                    },
+                    "traceId": { "type": "string" }
+                  },
+                  "required": ["code", "traceId"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
           "default": {
             "description": "Error",
             "content": {
@@ -6826,6 +8954,13 @@
         "operationId": "post__api_attendance",
         "security": [{ "session": [] }],
         "parameters": [
+          {
+            "name": "X-Expected-Session",
+            "in": "header",
+            "required": false,
+            "schema": { "type": "string" },
+            "description": "Send the known terminal sid to prevent acting on a different session. May be omitted during initial recovery; a mismatched sid returns 409 SESSION_CHANGED before the operation executes."
+          },
           {
             "name": "X-Requested-With",
             "in": "header",
@@ -6982,6 +9117,46 @@
               }
             }
           },
+          "409": {
+            "description": "SESSION_CHANGED when the supplied terminal sid differs, or another business conflict; inspect code.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": { "type": "string" },
+                    "params": {
+                      "type": "object",
+                      "propertyNames": { "type": "string" },
+                      "additionalProperties": { "type": ["string", "number", "boolean", "null"] }
+                    },
+                    "issues": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "path": { "type": "array", "items": { "type": ["string", "number"] } },
+                          "code": { "type": "string" },
+                          "params": {
+                            "type": "object",
+                            "propertyNames": { "type": "string" },
+                            "additionalProperties": {
+                              "type": ["string", "number", "boolean", "null"]
+                            }
+                          }
+                        },
+                        "required": ["path", "code"],
+                        "additionalProperties": false
+                      }
+                    },
+                    "traceId": { "type": "string" }
+                  },
+                  "required": ["code", "traceId"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
           "default": {
             "description": "Error",
             "content": {
@@ -7073,6 +9248,13 @@
               "type": "string",
               "maxLength": 500
             }
+          },
+          {
+            "name": "X-Expected-Session",
+            "in": "header",
+            "required": false,
+            "schema": { "type": "string" },
+            "description": "Send the known terminal sid to prevent acting on a different session. May be omitted during initial recovery; a mismatched sid returns 409 SESSION_CHANGED before the operation executes."
           }
         ],
         "responses": {
@@ -7180,6 +9362,46 @@
               }
             }
           },
+          "409": {
+            "description": "SESSION_CHANGED when the supplied terminal sid differs, or another business conflict; inspect code.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": { "type": "string" },
+                    "params": {
+                      "type": "object",
+                      "propertyNames": { "type": "string" },
+                      "additionalProperties": { "type": ["string", "number", "boolean", "null"] }
+                    },
+                    "issues": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "path": { "type": "array", "items": { "type": ["string", "number"] } },
+                          "code": { "type": "string" },
+                          "params": {
+                            "type": "object",
+                            "propertyNames": { "type": "string" },
+                            "additionalProperties": {
+                              "type": ["string", "number", "boolean", "null"]
+                            }
+                          }
+                        },
+                        "required": ["path", "code"],
+                        "additionalProperties": false
+                      }
+                    },
+                    "traceId": { "type": "string" }
+                  },
+                  "required": ["code", "traceId"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
           "default": {
             "description": "Error",
             "content": {
@@ -7271,6 +9493,13 @@
               "type": "string",
               "maxLength": 500
             }
+          },
+          {
+            "name": "X-Expected-Session",
+            "in": "header",
+            "required": false,
+            "schema": { "type": "string" },
+            "description": "Send the known terminal sid to prevent acting on a different session. May be omitted during initial recovery; a mismatched sid returns 409 SESSION_CHANGED before the operation executes."
           }
         ],
         "responses": {
@@ -7326,6 +9555,46 @@
                     "pageSize": { "type": "integer", "minimum": 1, "maximum": 100 }
                   },
                   "required": ["items", "total", "page", "pageSize"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "SESSION_CHANGED when the supplied terminal sid differs, or another business conflict; inspect code.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": { "type": "string" },
+                    "params": {
+                      "type": "object",
+                      "propertyNames": { "type": "string" },
+                      "additionalProperties": { "type": ["string", "number", "boolean", "null"] }
+                    },
+                    "issues": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "path": { "type": "array", "items": { "type": ["string", "number"] } },
+                          "code": { "type": "string" },
+                          "params": {
+                            "type": "object",
+                            "propertyNames": { "type": "string" },
+                            "additionalProperties": {
+                              "type": ["string", "number", "boolean", "null"]
+                            }
+                          }
+                        },
+                        "required": ["path", "code"],
+                        "additionalProperties": false
+                      }
+                    },
+                    "traceId": { "type": "string" }
+                  },
+                  "required": ["code", "traceId"],
                   "additionalProperties": false
                 }
               }
@@ -7388,6 +9657,13 @@
               "pattern": "^[1-9][0-9]{0,18}$",
               "description": "Positive decimal ID, at most 9223372036854775807; never a JSON number."
             }
+          },
+          {
+            "name": "X-Expected-Session",
+            "in": "header",
+            "required": false,
+            "schema": { "type": "string" },
+            "description": "Send the known terminal sid to prevent acting on a different session. May be omitted during initial recovery; a mismatched sid returns 409 SESSION_CHANGED before the operation executes."
           }
         ],
         "responses": {
@@ -7507,6 +9783,46 @@
               }
             }
           },
+          "409": {
+            "description": "SESSION_CHANGED when the supplied terminal sid differs, or another business conflict; inspect code.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": { "type": "string" },
+                    "params": {
+                      "type": "object",
+                      "propertyNames": { "type": "string" },
+                      "additionalProperties": { "type": ["string", "number", "boolean", "null"] }
+                    },
+                    "issues": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "path": { "type": "array", "items": { "type": ["string", "number"] } },
+                          "code": { "type": "string" },
+                          "params": {
+                            "type": "object",
+                            "propertyNames": { "type": "string" },
+                            "additionalProperties": {
+                              "type": ["string", "number", "boolean", "null"]
+                            }
+                          }
+                        },
+                        "required": ["path", "code"],
+                        "additionalProperties": false
+                      }
+                    },
+                    "traceId": { "type": "string" }
+                  },
+                  "required": ["code", "traceId"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
           "default": {
             "description": "Error",
             "content": {
@@ -7574,6 +9890,13 @@
               "pattern": "^[1-9][0-9]{0,18}$",
               "description": "Positive decimal ID, at most 9223372036854775807; never a JSON number."
             }
+          },
+          {
+            "name": "X-Expected-Session",
+            "in": "header",
+            "required": false,
+            "schema": { "type": "string" },
+            "description": "Send the known terminal sid to prevent acting on a different session. May be omitted during initial recovery; a mismatched sid returns 409 SESSION_CHANGED before the operation executes."
           },
           {
             "name": "X-Requested-With",
@@ -7722,6 +10045,46 @@
               }
             }
           },
+          "409": {
+            "description": "SESSION_CHANGED when the supplied terminal sid differs, or another business conflict; inspect code.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": { "type": "string" },
+                    "params": {
+                      "type": "object",
+                      "propertyNames": { "type": "string" },
+                      "additionalProperties": { "type": ["string", "number", "boolean", "null"] }
+                    },
+                    "issues": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "path": { "type": "array", "items": { "type": ["string", "number"] } },
+                          "code": { "type": "string" },
+                          "params": {
+                            "type": "object",
+                            "propertyNames": { "type": "string" },
+                            "additionalProperties": {
+                              "type": ["string", "number", "boolean", "null"]
+                            }
+                          }
+                        },
+                        "required": ["path", "code"],
+                        "additionalProperties": false
+                      }
+                    },
+                    "traceId": { "type": "string" }
+                  },
+                  "required": ["code", "traceId"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
           "default": {
             "description": "Error",
             "content": {
@@ -7779,6 +10142,13 @@
               "pattern": "^[1-9][0-9]{0,18}$",
               "description": "Positive decimal ID, at most 9223372036854775807; never a JSON number."
             }
+          },
+          {
+            "name": "X-Expected-Session",
+            "in": "header",
+            "required": false,
+            "schema": { "type": "string" },
+            "description": "Send the known terminal sid to prevent acting on a different session. May be omitted during initial recovery; a mismatched sid returns 409 SESSION_CHANGED before the operation executes."
           },
           {
             "name": "X-Requested-With",
@@ -7920,6 +10290,46 @@
               }
             }
           },
+          "409": {
+            "description": "SESSION_CHANGED when the supplied terminal sid differs, or another business conflict; inspect code.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": { "type": "string" },
+                    "params": {
+                      "type": "object",
+                      "propertyNames": { "type": "string" },
+                      "additionalProperties": { "type": ["string", "number", "boolean", "null"] }
+                    },
+                    "issues": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "path": { "type": "array", "items": { "type": ["string", "number"] } },
+                          "code": { "type": "string" },
+                          "params": {
+                            "type": "object",
+                            "propertyNames": { "type": "string" },
+                            "additionalProperties": {
+                              "type": ["string", "number", "boolean", "null"]
+                            }
+                          }
+                        },
+                        "required": ["path", "code"],
+                        "additionalProperties": false
+                      }
+                    },
+                    "traceId": { "type": "string" }
+                  },
+                  "required": ["code", "traceId"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
           "default": {
             "description": "Error",
             "content": {
@@ -7973,6 +10383,13 @@
             "in": "query",
             "required": false,
             "schema": { "type": "string", "maxLength": 200 }
+          },
+          {
+            "name": "X-Expected-Session",
+            "in": "header",
+            "required": false,
+            "schema": { "type": "string" },
+            "description": "Send the known terminal sid to prevent acting on a different session. May be omitted during initial recovery; a mismatched sid returns 409 SESSION_CHANGED before the operation executes."
           }
         ],
         "responses": {
@@ -8011,6 +10428,46 @@
                     "required": ["id", "name", "studentCount", "createdAt"],
                     "additionalProperties": false
                   }
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "SESSION_CHANGED when the supplied terminal sid differs, or another business conflict; inspect code.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": { "type": "string" },
+                    "params": {
+                      "type": "object",
+                      "propertyNames": { "type": "string" },
+                      "additionalProperties": { "type": ["string", "number", "boolean", "null"] }
+                    },
+                    "issues": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "path": { "type": "array", "items": { "type": ["string", "number"] } },
+                          "code": { "type": "string" },
+                          "params": {
+                            "type": "object",
+                            "propertyNames": { "type": "string" },
+                            "additionalProperties": {
+                              "type": ["string", "number", "boolean", "null"]
+                            }
+                          }
+                        },
+                        "required": ["path", "code"],
+                        "additionalProperties": false
+                      }
+                    },
+                    "traceId": { "type": "string" }
+                  },
+                  "required": ["code", "traceId"],
+                  "additionalProperties": false
                 }
               }
             }
@@ -8072,6 +10529,13 @@
               "pattern": "^[1-9][0-9]{0,18}$",
               "description": "Positive decimal ID, at most 9223372036854775807; never a JSON number."
             }
+          },
+          {
+            "name": "X-Expected-Session",
+            "in": "header",
+            "required": false,
+            "schema": { "type": "string" },
+            "description": "Send the known terminal sid to prevent acting on a different session. May be omitted during initial recovery; a mismatched sid returns 409 SESSION_CHANGED before the operation executes."
           }
         ],
         "responses": {
@@ -8095,6 +10559,46 @@
                     "required": ["id", "name", "studentNumber"],
                     "additionalProperties": false
                   }
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "SESSION_CHANGED when the supplied terminal sid differs, or another business conflict; inspect code.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": { "type": "string" },
+                    "params": {
+                      "type": "object",
+                      "propertyNames": { "type": "string" },
+                      "additionalProperties": { "type": ["string", "number", "boolean", "null"] }
+                    },
+                    "issues": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "path": { "type": "array", "items": { "type": ["string", "number"] } },
+                          "code": { "type": "string" },
+                          "params": {
+                            "type": "object",
+                            "propertyNames": { "type": "string" },
+                            "additionalProperties": {
+                              "type": ["string", "number", "boolean", "null"]
+                            }
+                          }
+                        },
+                        "required": ["path", "code"],
+                        "additionalProperties": false
+                      }
+                    },
+                    "traceId": { "type": "string" }
+                  },
+                  "required": ["code", "traceId"],
+                  "additionalProperties": false
                 }
               }
             }
@@ -8242,6 +10746,13 @@
               "type": "string",
               "maxLength": 500
             }
+          },
+          {
+            "name": "X-Expected-Session",
+            "in": "header",
+            "required": false,
+            "schema": { "type": "string" },
+            "description": "Send the known terminal sid to prevent acting on a different session. May be omitted during initial recovery; a mismatched sid returns 409 SESSION_CHANGED before the operation executes."
           }
         ],
         "responses": {
@@ -8335,6 +10846,46 @@
                     "pageSize": { "type": "integer", "minimum": 1, "maximum": 100 }
                   },
                   "required": ["items", "total", "page", "pageSize"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "SESSION_CHANGED when the supplied terminal sid differs, or another business conflict; inspect code.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": { "type": "string" },
+                    "params": {
+                      "type": "object",
+                      "propertyNames": { "type": "string" },
+                      "additionalProperties": { "type": ["string", "number", "boolean", "null"] }
+                    },
+                    "issues": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "path": { "type": "array", "items": { "type": ["string", "number"] } },
+                          "code": { "type": "string" },
+                          "params": {
+                            "type": "object",
+                            "propertyNames": { "type": "string" },
+                            "additionalProperties": {
+                              "type": ["string", "number", "boolean", "null"]
+                            }
+                          }
+                        },
+                        "required": ["path", "code"],
+                        "additionalProperties": false
+                      }
+                    },
+                    "traceId": { "type": "string" }
+                  },
+                  "required": ["code", "traceId"],
                   "additionalProperties": false
                 }
               }

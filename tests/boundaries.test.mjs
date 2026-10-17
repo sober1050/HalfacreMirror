@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mkdtemp, mkdir, writeFile, rm } from 'node:fs/promises';
+import { mkdtemp, mkdir, readFile, writeFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { test } from 'node:test';
@@ -86,6 +86,68 @@ test('cycles include re-exports and aliases, and raw SQL obeys table ownership',
   });
   assert.ok(errors.some((issue) => issue.code === 'dependency-cycle'));
   assert.ok(errors.some((issue) => issue.code === 'table-owner'));
+});
+
+test('the real ownership manifest protects identity projection tables and platform tables', async () => {
+  const manifest = await readFile(
+    new URL('../scripts/table-ownership.json', import.meta.url),
+    'utf8',
+  );
+  const owners = JSON.parse(manifest);
+  for (const table of ['identifier_nodes', 'schema_migrations'])
+    assert.equal(owners[table], 'platform');
+  const sql = ['identity_projection_state', 'identity_outbox']
+    .flatMap((table) => [`SELECT * FROM ${table}`, `UPDATE ${table} SET revision = 0`])
+    .map((query, index) => `export const query${index} = '${query}';`)
+    .join('\n');
+  const errors = await fixture({
+    'scripts/table-ownership.json': manifest,
+    'apps/api/src/modules/classes/repositories/probe.ts': sql,
+    'apps/api/src/modules/identity/repositories/probe.ts': sql,
+  });
+  assert.equal(errors.length, 4);
+  assert.ok(
+    errors.every((issue) => issue.code === 'table-owner' && issue.file.includes('/classes/')),
+  );
+});
+
+const tableFactory = {
+  'node_modules/drizzle-orm/pg-core/index.d.ts':
+    'export declare function pgTable(name: string, columns: unknown): unknown;',
+};
+for (const [label, source] of [
+  ['named import', "import { pgTable } from 'drizzle-orm/pg-core'; pgTable('students', {});"],
+  [
+    'import and local alias',
+    "import { pgTable as table } from 'drizzle-orm/pg-core'; const create = table; create('students', {});",
+  ],
+  ['namespace import', "import * as pg from 'drizzle-orm/pg-core'; pg.pgTable('students', {});"],
+])
+  test(`module table registration follows ${label} and rejects missing or wrong owners`, async () => {
+    const files = { ...tableFactory, 'apps/api/src/modules/classes/models/schema.ts': source };
+    assert.deepEqual(await fixture(files), []);
+    for (const owners of [{}, { students: 'identity' }]) {
+      const errors = await fixture({
+        ...files,
+        'scripts/table-ownership.json': JSON.stringify(owners),
+      });
+      assert.equal(errors.length, 1);
+      assert.equal(errors[0].code, 'table-registration');
+      assert.match(errors[0].message, /students/);
+    }
+  });
+
+test('dynamic module table names cannot silently bypass registration, unrelated factories are ignored', async () => {
+  const errors = await fixture({
+    ...tableFactory,
+    'apps/api/src/modules/classes/models/schema.ts':
+      "import { pgTable } from 'drizzle-orm/pg-core'; declare const name: string; pgTable(name, {});",
+    'apps/api/src/modules/classes/models/other.ts':
+      "function pgTable(name: string) { return name; } pgTable('unrelated');",
+  });
+  assert.equal(errors.length, 1);
+  assert.equal(errors[0].code, 'table-registration');
+  assert.match(errors[0].message, /静态/);
 });
 
 test('database foreign keys are rejected in ORM declarations and SQL migrations', async () => {

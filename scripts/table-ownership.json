@@ -3,6 +3,8 @@
   "roles": "identity",
   "sessions": "identity",
   "account_roles": "identity",
+  "identity_projection_state": "identity",
+  "identity_outbox": "identity",
   "classes": "classes",
   "students": "classes",
   "attendance_sessions": "attendance",

@@ -309,6 +309,33 @@ export async function checkBoundaries(projectRoot = root) {
             (member &&
               checker.getPropertyOfType(checker.getTypeAtLocation(expression.expression), member)),
         );
+        if (
+          owner &&
+          declarations.some(
+            (declaration) =>
+              /\/node_modules\/drizzle-orm\/pg-core\//.test(
+                portable(declaration.getSourceFile().fileName),
+              ) && declaration.name?.getText() === 'pgTable',
+          )
+        ) {
+          const table = node.arguments[0];
+          if (!table || !ts.isStringLiteralLike(table))
+            report(
+              file,
+              source,
+              node,
+              'table-registration',
+              '模块表声明必须使用静态字符串表名并登记所有者。',
+            );
+          else if (ownership[table.text] !== owner)
+            report(
+              file,
+              source,
+              table,
+              'table-registration',
+              `表 ${table.text} 必须在 scripts/table-ownership.json 登记为 ${owner}，当前为 ${ownership[table.text] ?? '未登记'}。`,
+            );
+        }
         const executesPersistence =
           (!declarations.length &&
             ['connection', 'transaction', 'readSnapshot'].includes(member)) ||

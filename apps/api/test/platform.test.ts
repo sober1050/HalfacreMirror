@@ -2,7 +2,14 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createHash, randomBytes } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
-import { entityIdSchema } from '@halfacre/contracts';
+import {
+  entityIdSchema,
+  frontendResourceNodeSchema,
+  resourceNodeSchema,
+  sessionSnapshotSchema,
+} from '@halfacre/contracts';
+import Fastify from 'fastify';
+import { z } from 'zod';
 import { Snowflake, ID_EPOCH, snowflake, slot } from '../src/platform/identifiers/index.js';
 import { readConfig } from '../src/platform/config/index.js';
 import { openApiDocument, routeContracts } from '../src/platform/http/contracts.js';
@@ -164,6 +171,203 @@ test('OpenAPI derives every public HTTP response and input from the live route c
   assert.ok(serialized.includes('hm_refresh'));
   assert.ok(!serialized.includes('hm_session'));
 });
+test('OpenAPI internal references resolve for responses, recursive inputs and parameters, with stable generation', (context) => {
+  routeContracts.push({
+    method: 'POST',
+    url: '/__schema_fixture/:node',
+    access: 'public',
+    params: z.object({ node: frontendResourceNodeSchema }),
+    query: z.object({ node: resourceNodeSchema }),
+    body: frontendResourceNodeSchema,
+    response: resourceNodeSchema,
+    acceptsPending: true,
+  });
+  context.after(() => {
+    routeContracts.pop();
+  });
+  const document = openApiDocument();
+  let references = 0;
+  const visit = (value: unknown) => {
+    if (!value || typeof value !== 'object') return;
+    if ('$ref' in value && typeof value.$ref === 'string') {
+      references++;
+      assert.ok(value.$ref.startsWith('#/'), value.$ref);
+      let target: unknown = document;
+      for (const key of decodeURIComponent(value.$ref.slice(2)).split('/')) {
+        assert.ok(target && typeof target === 'object', value.$ref);
+        target = (target as Record<string, unknown>)[
+          key.replaceAll('~1', '/').replaceAll('~0', '~')
+        ];
+      }
+      assert.ok(target && typeof target === 'object', value.$ref);
+    }
+    for (const child of Object.values(value)) visit(child);
+  };
+  visit(document);
+  assert.ok(references > 0, 'recursive resources must remain recursive');
+  assert.deepEqual(openApiDocument(), document);
+});
+test('OpenAPI recursive responses compile as a whole document and keep resource shapes separate', async () => {
+  const app = Fastify({
+    ajv: { customOptions: { strict: false, removeAdditional: false, useDefaults: false } },
+  });
+  const documentId = 'https://schema.invalid/openapi.json';
+  app.addSchema({ $id: documentId, ...openApiDocument() });
+  const operations = [
+    ['post', '/api/auth/login'],
+    ['get', '/api/auth/me'],
+    ['post', '/api/auth/refresh'],
+    ['get', '/api/resources'],
+  ] as const;
+  for (const [index, [method, path]] of operations.entries())
+    app.post(
+      `/${index}`,
+      {
+        schema: {
+          body: {
+            $ref: `${documentId}#/paths/${path.replaceAll('/', '~1')}/${method}/responses/200/content/application~1json/schema`,
+          },
+        },
+      },
+      () => ({ ok: true }),
+    );
+  const node = {
+    id: '1',
+    code: 'test',
+    name: 'Test',
+    type: 'menu',
+    granted: true,
+    grantable: true,
+    manageable: true,
+    children: [],
+  };
+  const frontend = frontendResourceNodeSchema.parse({
+    ...node,
+    children: [{ ...node, id: '2', children: [{ ...node, id: '3' }] }],
+  });
+  const management = resourceNodeSchema.parse({
+    ...node,
+    children: [{ ...node, id: '2', type: 'api', method: 'GET', url: '/api/audit/events' }],
+  });
+  const snapshot = sessionSnapshotSchema.parse({
+    user: {
+      id: '1',
+      username: 'teacher',
+      displayName: 'Teacher',
+      roles: [],
+      resources: [frontend],
+      actionKeys: [],
+      isAdmin: false,
+    },
+    authorizationRevision: '1',
+    session: {
+      id: '4',
+      tokenRevision: 1,
+      accessExpiresAt: '2026-10-18T01:00:00.000Z',
+      refreshExpiresAt: '2026-10-19T01:00:00.000Z',
+      absoluteExpiresAt: '2026-10-20T01:00:00.000Z',
+    },
+  });
+  try {
+    await app.ready();
+    for (const [index] of operations.entries()) {
+      const payload = index === 3 ? [management] : snapshot;
+      const result = await app.inject({ method: 'POST', url: `/${index}`, payload });
+      assert.equal(result.statusCode, 200, result.body);
+    }
+    for (const invalid of [
+      { ...frontend, children: [management.children[0]] },
+      { ...frontend, children: [{ ...frontend, method: 'GET' }] },
+    ]) {
+      const result = await app.inject({
+        method: 'POST',
+        url: '/1',
+        payload: {
+          ...snapshot,
+          user: { ...snapshot.user, resources: [invalid] },
+        },
+      });
+      assert.equal(result.statusCode, 400, result.body);
+    }
+    const incomplete = structuredClone(management);
+    delete (incomplete.children[0] as Partial<typeof management>).grantable;
+    const rejected = await app.inject({ method: 'POST', url: '/3', payload: [incomplete] });
+    assert.equal(rejected.statusCode, 400, rejected.body);
+  } finally {
+    await app.close();
+  }
+});
+test('OpenAPI declares optional expected terminals and session conflicts only for protected operations', () => {
+  const { paths } = openApiDocument();
+  for (const route of routeContracts) {
+    const operation = paths[route.url.replace(/:([A-Za-z]+)/g, '{$1}')]![
+      route.method.toLowerCase()
+    ] as {
+      parameters: { name: string; in: string; required: boolean; schema: unknown }[];
+      responses: Record<string, { description: string }>;
+    };
+    const expected = operation.parameters.find(
+      (parameter) => parameter.name === 'X-Expected-Session',
+    );
+    if (route.access === 'public') {
+      assert.equal(expected, undefined, route.url);
+    } else {
+      assert.equal(expected?.in, 'header', route.url);
+      assert.equal(expected.required, false, route.url);
+      assert.deepEqual(expected.schema, { type: 'string' });
+      assert.match(operation.responses['409']!.description, /SESSION_CHANGED/);
+    }
+  }
+});
+test('OpenAPI declares identity sync headers only for projection-producing success responses', () => {
+  const expected = new Set([
+    'DELETE /api/accounts/{id}/sessions/{sessionId}',
+    'POST /api/accounts/{id}/logout-all',
+    'POST /api/auth/change-password',
+    'POST /api/accounts',
+    'PATCH /api/accounts/{id}',
+    'POST /api/accounts/{id}/reset-password',
+    'PUT /api/accounts/{id}/roles',
+    'PUT /api/accounts/{id}/status',
+    'POST /api/roles',
+    'PATCH /api/roles/{id}',
+    'DELETE /api/roles/{id}',
+    'PUT /api/roles/{id}/resources',
+    'POST /api/resources',
+    'PATCH /api/resources/{id}',
+    'DELETE /api/resources/{id}',
+  ]);
+  const actual = new Set<string>();
+  for (const [path, methods] of Object.entries(openApiDocument().paths))
+    for (const [method, value] of Object.entries(methods)) {
+      const operation = value as {
+        responses: Record<
+          string,
+          { headers?: Record<string, { schema: unknown; description: string }> }
+        >;
+      };
+      const key = `${method.toUpperCase()} ${path}`;
+      for (const [status, response] of Object.entries(operation.responses)) {
+        if (expected.has(key) && status.startsWith('2')) {
+          actual.add(key);
+          assert.deepEqual(response.headers?.['X-Identity-Revision']?.schema, {
+            type: 'string',
+            pattern: '^[0-9]+$',
+          });
+          assert.deepEqual(response.headers?.['X-Identity-Sync']?.schema, {
+            type: 'string',
+            enum: ['applied', 'pending'],
+          });
+          assert.match(response.headers!['X-Identity-Sync']!.description, /must not retry/i);
+        } else assert.equal(response.headers, undefined, `${key} ${status}`);
+      }
+      const canReturn202 =
+        key === 'DELETE /api/accounts/{id}/sessions/{sessionId}' ||
+        key === 'POST /api/accounts/{id}/logout-all';
+      assert.equal(Boolean(operation.responses['202']), canReturn202, key);
+    }
+  assert.deepEqual(actual, expected);
+});
 test('OpenAPI declares required same-origin headers on every write, including login and logout', () => {
   for (const [path, methods] of Object.entries(openApiDocument().paths)) {
     for (const [method, operation] of Object.entries(methods)) {
@@ -179,7 +383,11 @@ test('OpenAPI declares required same-origin headers on every write, including lo
         assert.equal(origin?.required, true, `${method} ${path}`);
         assert.deepEqual(origin.schema, { type: 'string' });
       } else {
-        assert.deepEqual(headers, [], `${method} ${path}`);
+        assert.deepEqual(
+          headers.filter((header) => header.name !== 'X-Expected-Session'),
+          [],
+          `${method} ${path}`,
+        );
       }
     }
   }

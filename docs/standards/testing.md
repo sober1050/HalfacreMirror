@@ -55,6 +55,8 @@ Vite 使用独立的 `node_modules/.cache/vite-browser-isolated` 优化缓存，
 
 必须观察桌面、手机、英文长文本、日文换行、低高度全屏、弹层焦点、键盘、输入法与减少动效。截图只使用测试数据。UI结构变化要检查全部消费者，不能只看测试进程退出码。
 
+弹窗截图需等待实际显示状态：Playwright 的可见性和视口断言不能排除 `opacity: 0`，Ant Design 入场准备阶段也可能尚未创建可被截图选项快进的动画。[审计三语截图场景](../../tests/browser/modernization.spec.ts)在取证前等待 dialog 的 opacity 为 1，再检查截图；`animations: 'disabled'` 和减少动效配置不能替代这个条件。不要以固定 sleep 代替状态断言。
+
 ## 发布与恢复
 
 `pnpm test:release` 运行[发布演练](../../scripts/test-release.mjs)：创建唯一Compose项目与卷，使用生产制品执行空库安装、重复迁移、seed、TLS代理、Cookie及未登录访问检查，写入班级、学生和点名快照，停写后备份并恢复到另一新库，逐表比较所有行，再以空 Redis 启动恢复库，验证旧 access 和 refresh 均失效、新登录、账户隔离及新ID。

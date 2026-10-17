@@ -31,6 +31,7 @@ export interface RouteContract {
   credential?: 'access' | 'refresh' | 'logout';
   execution?: 'database' | 'redis';
   acceptsPending?: boolean;
+  identitySync?: boolean;
 }
 export const routeContracts: RouteContract[] = [
   ...['/api/health', '/api/health/live', '/api/health/ready'].map((url) => ({
@@ -92,6 +93,7 @@ export const routeContracts: RouteContract[] = [
     response: c.operationResultSchema,
     access: 'resource',
     acceptsPending: true,
+    identitySync: true,
   },
   {
     method: 'POST',
@@ -100,6 +102,7 @@ export const routeContracts: RouteContract[] = [
     response: c.operationResultSchema,
     access: 'resource',
     acceptsPending: true,
+    identitySync: true,
   },
   {
     method: 'POST',
@@ -115,6 +118,7 @@ export const routeContracts: RouteContract[] = [
     access: 'session',
     body: c.changePasswordSchema,
     response: c.successSchema,
+    identitySync: true,
   },
   {
     method: 'GET',
@@ -136,6 +140,7 @@ export const routeContracts: RouteContract[] = [
     access: 'resource',
     body: c.createAccountSchema,
     response: c.accountSchema,
+    identitySync: true,
     status: 201,
   },
   {
@@ -145,6 +150,7 @@ export const routeContracts: RouteContract[] = [
     params: path,
     body: c.updateAccountSchema,
     response: c.accountSchema,
+    identitySync: true,
   },
   {
     method: 'POST',
@@ -153,6 +159,7 @@ export const routeContracts: RouteContract[] = [
     params: path,
     body: c.resetPasswordSchema,
     response: c.successSchema,
+    identitySync: true,
   },
   {
     method: 'GET',
@@ -174,6 +181,7 @@ export const routeContracts: RouteContract[] = [
     access: 'resource',
     body: c.createRoleSchema,
     response: c.roleSchema,
+    identitySync: true,
     status: 201,
   },
   {
@@ -183,6 +191,7 @@ export const routeContracts: RouteContract[] = [
     params: path,
     body: c.updateRoleSchema,
     response: c.roleSchema,
+    identitySync: true,
   },
   {
     method: 'DELETE',
@@ -190,6 +199,7 @@ export const routeContracts: RouteContract[] = [
     access: 'resource',
     params: path,
     response: c.successSchema,
+    identitySync: true,
   },
   {
     method: 'PUT',
@@ -198,6 +208,7 @@ export const routeContracts: RouteContract[] = [
     params: path,
     body: c.grantResourcesSchema,
     response: c.roleSchema,
+    identitySync: true,
   },
   { method: 'GET', url: '/api/resources', access: 'resource', response: c.resourceTreeSchema },
   {
@@ -212,6 +223,7 @@ export const routeContracts: RouteContract[] = [
     access: 'resource',
     body: c.createResourceSchema,
     response: c.resourceSchema,
+    identitySync: true,
     status: 201,
   },
   {
@@ -221,6 +233,7 @@ export const routeContracts: RouteContract[] = [
     params: path,
     body: c.updateResourceSchema,
     response: c.resourceSchema,
+    identitySync: true,
   },
   {
     method: 'DELETE',
@@ -228,6 +241,7 @@ export const routeContracts: RouteContract[] = [
     access: 'resource',
     params: path,
     response: c.successSchema,
+    identitySync: true,
   },
   {
     method: 'PUT',
@@ -236,6 +250,7 @@ export const routeContracts: RouteContract[] = [
     params: path,
     body: c.updateAccountRolesSchema,
     response: c.accountSchema,
+    identitySync: true,
   },
   {
     method: 'PUT',
@@ -244,6 +259,7 @@ export const routeContracts: RouteContract[] = [
     params: path,
     body: c.updateAccountStatusSchema,
     response: c.accountSchema,
+    identitySync: true,
   },
   {
     method: 'GET',
@@ -535,7 +551,49 @@ export function registerResponseContracts(app: FastifyInstance) {
 }
 export function openApiDocument() {
   const paths: Record<string, Record<string, unknown>> = {};
+  const schemas: Record<string, ReturnType<typeof jsonSchema>> = {};
+  const componentRef = (name: string) =>
+    `#/components/schemas/${name.replaceAll('~', '~0').replaceAll('/', '~1')}`;
+  const convert = (schema: z.ZodType, name: string, input = false) => {
+    const { definitions = {}, ...result } = jsonSchema(schema, input) as ReturnType<
+      typeof jsonSchema
+    > & {
+      definitions?: Record<string, ReturnType<typeof jsonSchema>>;
+    };
+    let referencesRoot = false;
+    const relocate = (value: unknown) => {
+      if (!value || typeof value !== 'object') return;
+      for (const [key, child] of Object.entries(value)) {
+        if (
+          key === '$ref' &&
+          typeof child === 'string' &&
+          (child === '#' || child.startsWith('#/'))
+        ) {
+          let ref: string;
+          if (child.startsWith('#/definitions/')) {
+            const [definition, ...tail] = child.slice('#/definitions/'.length).split('/');
+            const decoded = definition!.replaceAll('~1', '/').replaceAll('~0', '~');
+            ref = componentRef(`${name}__${decoded}`) + (tail.length ? `/${tail.join('/')}` : '');
+          } else {
+            referencesRoot = true;
+            ref = componentRef(name) + child.slice(1);
+          }
+          (value as Record<string, unknown>)[key] = ref;
+        } else relocate(child);
+      }
+    };
+    // Each conversion has its own reference scope; Fastify keeps the standalone schemas.
+    relocate(result);
+    for (const [definition, value] of Object.entries(definitions)) {
+      relocate(value);
+      schemas[`${name}__${definition}`] = value;
+    }
+    if (referencesRoot) schemas[name] = result;
+    return result;
+  };
+  const errorContent = { 'application/json': { schema: convert(c.apiErrorSchema, 'error') } };
   for (const route of routeContracts) {
+    const id = contractId(route);
     const url = route.url.replace(/:([A-Za-z]+)/g, '{$1}');
     const parameters: unknown[] = [];
     for (const [schema, location] of [
@@ -543,7 +601,7 @@ export function openApiDocument() {
       [route.query, 'query'],
     ] as const) {
       if (!schema) continue;
-      const object = jsonSchema(schema, true) as {
+      const object = convert(schema, `${id}_${location}`, true) as {
         properties?: Record<string, unknown>;
         required?: string[];
       };
@@ -555,6 +613,15 @@ export function openApiDocument() {
           schema: value,
         });
     }
+    if (route.access !== 'public')
+      parameters.push({
+        name: 'X-Expected-Session',
+        in: 'header',
+        required: false,
+        schema: { type: 'string' },
+        description:
+          'Send the known terminal sid to prevent acting on a different session. May be omitted during initial recovery; a mismatched sid returns 409 SESSION_CHANGED before the operation executes.',
+      });
     if (['POST', 'PATCH', 'PUT', 'DELETE'].includes(route.method)) {
       parameters.push(
         {
@@ -574,8 +641,22 @@ export function openApiDocument() {
         },
       );
     }
+    const content = { 'application/json': { schema: convert(route.response, `${id}_response`) } };
+    const headers = route.identitySync
+      ? {
+          'X-Identity-Revision': {
+            schema: { type: 'string', pattern: '^[0-9]+$' },
+            description: 'Committed identity projection revision, serialized as a decimal string.',
+          },
+          'X-Identity-Sync': {
+            schema: { type: 'string', enum: ['applied', 'pending'] },
+            description:
+              'Returned when the transaction enqueues an identity projection. pending means the database committed and durable Redis synchronization will retry; clients must not retry the business write. The success status remains unchanged unless this operation declares 202.',
+          },
+        }
+      : undefined;
     (paths[url] ??= {})[route.method.toLowerCase()] = {
-      operationId: contractId(route),
+      operationId: id,
       security:
         route.access === 'public'
           ? []
@@ -589,26 +670,38 @@ export function openApiDocument() {
         ? {
             requestBody: {
               required: route.bodyRequired ?? true,
-              content: { 'application/json': { schema: jsonSchema(route.body, true) } },
+              content: { 'application/json': { schema: convert(route.body, `${id}_body`, true) } },
             },
           }
         : {}),
       responses: {
         [route.status ?? 200]: {
           description: 'Success',
-          content: { 'application/json': { schema: jsonSchema(route.response) } },
+          content,
+          ...(headers ? { headers } : {}),
         },
         ...(route.acceptsPending
           ? {
               202: {
-                description: 'Accepted',
-                content: { 'application/json': { schema: jsonSchema(route.response) } },
+                description:
+                  'Committed revocation awaiting Redis synchronization; do not repeat the write.',
+                content,
+                ...(headers ? { headers } : {}),
+              },
+            }
+          : {}),
+        ...(route.access !== 'public'
+          ? {
+              409: {
+                description:
+                  'SESSION_CHANGED when the supplied terminal sid differs, or another business conflict; inspect code.',
+                content: errorContent,
               },
             }
           : {}),
         default: {
           description: 'Error',
-          content: { 'application/json': { schema: jsonSchema(c.apiErrorSchema) } },
+          content: errorContent,
         },
       },
     };
@@ -617,6 +710,7 @@ export function openApiDocument() {
     openapi: '3.1.0',
     info: { title: 'HalfacreMirror API', version: '1.0.0' },
     components: {
+      schemas,
       securitySchemes: {
         session: { type: 'apiKey', in: 'cookie', name: 'hm_access' },
         refresh: { type: 'apiKey', in: 'cookie', name: 'hm_refresh' },

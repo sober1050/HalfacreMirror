@@ -1740,6 +1740,54 @@ describe(
       }
     });
 
+    it('HTTP expected terminals stay optional and reject stale reads and writes before business execution', async () => {
+      const recovered = await app.inject({ url: '/api/auth/me', headers: { cookie: adminCookie } });
+      assert.equal(recovered.statusCode, 200, recovered.body);
+      const sid = recovered.json<SessionSnapshot>().session.id;
+      for (const expected of [undefined, sid, '1']) {
+        const headers = {
+          cookie: adminCookie,
+          ...(expected ? { 'x-expected-session': expected } : {}),
+        };
+        const response = await app.inject({ url: '/api/auth/me', headers });
+        assert.equal(response.statusCode, expected === '1' ? 409 : 200, response.body);
+        if (expected === '1') assert.equal(response.json<ApiError>().code, 'SESSION_CHANGED');
+        assert.equal(response.headers['x-identity-revision'], undefined);
+        assert.equal(response.headers['x-identity-sync'], undefined);
+      }
+      const staleWrite = await app.inject({
+        method: 'POST',
+        url: '/api/classes',
+        headers: { ...writeHeaders, cookie: adminCookie, 'x-expected-session': '1' },
+        payload: { name: 'must-not-create-stale-terminal' },
+      });
+      assert.equal(staleWrite.statusCode, 409, staleWrite.body);
+      assert.equal(staleWrite.json<ApiError>().code, 'SESSION_CHANGED');
+      assert.equal(
+        (await pool.query("SELECT id FROM classes WHERE name='must-not-create-stale-terminal'"))
+          .rowCount,
+        0,
+      );
+      const classroom = await app.inject({
+        method: 'POST',
+        url: '/api/classes',
+        headers: { ...writeHeaders, cookie: adminCookie, 'x-expected-session': sid },
+        payload: { name: 'current-terminal' },
+      });
+      assert.equal(classroom.statusCode, 201, classroom.body);
+      assert.equal(classroom.headers['x-identity-revision'], undefined);
+      assert.equal(classroom.headers['x-identity-sync'], undefined);
+      const role = await app.inject({
+        method: 'POST',
+        url: '/api/roles',
+        headers: { ...writeHeaders, cookie: adminCookie, 'x-expected-session': sid },
+        payload: { code: 'protocol-role', name: 'Protocol role', description: '' },
+      });
+      assert.equal(role.statusCode, 201, role.body);
+      assert.equal(role.headers['x-identity-sync'], 'applied');
+      assert.match(String(role.headers['x-identity-revision']), /^[0-9]+$/);
+    });
+
     it('HTTP management scope uses current PostgreSQL grants while Redis still projects a demoted administrator', async () => {
       const formerAdmin = await makeAccount('stale-admin-user', [adminRole.id]);
       const terminal = await login(formerAdmin.username);
@@ -1760,6 +1808,7 @@ describe(
         });
         assert.equal(demoted.statusCode, 200, demoted.body);
         assert.equal(demoted.headers['x-identity-sync'], 'pending');
+        assert.match(String(demoted.headers['x-identity-revision']), /^[0-9]+$/);
         assert.deepEqual(demoted.json<Account>().roleIds, [teacherRole.id]);
         const oldSnapshot = await app.inject({
           url: '/api/auth/me',

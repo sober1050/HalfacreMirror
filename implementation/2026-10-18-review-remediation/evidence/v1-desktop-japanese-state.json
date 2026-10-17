@@ -1,0 +1,281 @@
+{
+  "before": {
+    "at": 1705.7000000029802,
+    "nodes": [
+      {
+        "className": "ant-modal-root css-dev-only-do-not-override-jdb7z4 app-modal-root css-var-_r_0_ ant-modal-css-var",
+        "rect": {
+          "x": 0,
+          "y": 900,
+          "width": 1440,
+          "height": 0,
+          "top": 900,
+          "right": 1440,
+          "bottom": 900,
+          "left": 0
+        },
+        "display": "block",
+        "visibility": "visible",
+        "opacity": "1",
+        "transform": "none",
+        "animationName": "none",
+        "animationDuration": "0s",
+        "transition": "all",
+        "text": "詳細を表示リクエスト追跡IDaudit-resource-icon変更内容変更前名前资源原文アイコンbook-open変更後名前资源原文アイコンusers",
+        "animations": []
+      },
+      {
+        "className": "ant-modal-wrap ant-modal-centered",
+        "rect": {
+          "x": 0,
+          "y": 0,
+          "width": 1440,
+          "height": 900,
+          "top": 0,
+          "right": 1440,
+          "bottom": 900,
+          "left": 0
+        },
+        "display": "block",
+        "visibility": "visible",
+        "opacity": "1",
+        "transform": "none",
+        "animationName": "none",
+        "animationDuration": "0s",
+        "transition": "all",
+        "text": "詳細を表示リクエスト追跡IDaudit-resource-icon変更内容変更前名前资源原文アイコンbook-open変更後名前资源原文アイコンusers",
+        "animations": []
+      },
+      {
+        "className": "ant-modal css-dev-only-do-not-override-jdb7z4 app-modal ant-zoom-appear ant-zoom-appear-prepare ant-zoom",
+        "rect": {
+          "x": 440,
+          "y": 170.28125,
+          "width": 560,
+          "height": 559.4375,
+          "top": 170.28125,
+          "right": 1000,
+          "bottom": 729.71875,
+          "left": 440
+        },
+        "display": "inline-block",
+        "visibility": "visible",
+        "opacity": "0",
+        "transform": "none",
+        "animationName": "none",
+        "animationDuration": "0.3s",
+        "transition": "all",
+        "text": "詳細を表示リクエスト追跡IDaudit-resource-icon変更内容変更前名前资源原文アイコンbook-open変更後名前资源原文アイコンusers",
+        "animations": []
+      },
+      {
+        "className": "ant-modal-container",
+        "rect": {
+          "x": 440,
+          "y": 170.28125,
+          "width": 560,
+          "height": 559.4375,
+          "top": 170.28125,
+          "right": 1000,
+          "bottom": 729.71875,
+          "left": 440
+        },
+        "display": "block",
+        "visibility": "visible",
+        "opacity": "1",
+        "transform": "none",
+        "animationName": "none",
+        "animationDuration": "0s",
+        "transition": "all",
+        "text": "詳細を表示リクエスト追跡IDaudit-resource-icon変更内容変更前名前资源原文アイコンbook-open変更後名前资源原文アイコンusers",
+        "animations": []
+      }
+    ]
+  },
+  "after": {
+    "at": 1772.6000000014901,
+    "nodes": [
+      {
+        "className": "ant-modal-root css-dev-only-do-not-override-jdb7z4 app-modal-root css-var-_r_0_ ant-modal-css-var",
+        "rect": {
+          "x": 0,
+          "y": 900,
+          "width": 1440,
+          "height": 0,
+          "top": 900,
+          "right": 1440,
+          "bottom": 900,
+          "left": 0
+        },
+        "display": "block",
+        "visibility": "visible",
+        "opacity": "1",
+        "transform": "none",
+        "animationName": "none",
+        "animationDuration": "0s",
+        "transition": "all",
+        "text": "詳細を表示リクエスト追跡IDaudit-resource-icon変更内容変更前名前资源原文アイコンbook-open変更後名前资源原文アイコンusers",
+        "animations": []
+      },
+      {
+        "className": "ant-modal-wrap ant-modal-centered",
+        "rect": {
+          "x": 0,
+          "y": 0,
+          "width": 1440,
+          "height": 900,
+          "top": 0,
+          "right": 1440,
+          "bottom": 900,
+          "left": 0
+        },
+        "display": "block",
+        "visibility": "visible",
+        "opacity": "1",
+        "transform": "none",
+        "animationName": "none",
+        "animationDuration": "0s",
+        "transition": "all",
+        "text": "詳細を表示リクエスト追跡IDaudit-resource-icon変更内容変更前名前资源原文アイコンbook-open変更後名前资源原文アイコンusers",
+        "animations": []
+      },
+      {
+        "className": "ant-modal css-dev-only-do-not-override-jdb7z4 app-modal",
+        "rect": {
+          "x": 440,
+          "y": 170.28125,
+          "width": 560,
+          "height": 559.4375,
+          "top": 170.28125,
+          "right": 1000,
+          "bottom": 729.71875,
+          "left": 440
+        },
+        "display": "inline-block",
+        "visibility": "visible",
+        "opacity": "1",
+        "transform": "none",
+        "animationName": "none",
+        "animationDuration": "0s",
+        "transition": "all",
+        "text": "詳細を表示リクエスト追跡IDaudit-resource-icon変更内容変更前名前资源原文アイコンbook-open変更後名前资源原文アイコンusers",
+        "animations": []
+      },
+      {
+        "className": "ant-modal-container",
+        "rect": {
+          "x": 440,
+          "y": 170.28125,
+          "width": 560,
+          "height": 559.4375,
+          "top": 170.28125,
+          "right": 1000,
+          "bottom": 729.71875,
+          "left": 440
+        },
+        "display": "block",
+        "visibility": "visible",
+        "opacity": "1",
+        "transform": "none",
+        "animationName": "none",
+        "animationDuration": "0s",
+        "transition": "all",
+        "text": "詳細を表示リクエスト追跡IDaudit-resource-icon変更内容変更前名前资源原文アイコンbook-open変更後名前资源原文アイコンusers",
+        "animations": []
+      }
+    ]
+  },
+  "natural": {
+    "at": 1838.3999999985099,
+    "nodes": [
+      {
+        "className": "ant-modal-root css-dev-only-do-not-override-jdb7z4 app-modal-root css-var-_r_0_ ant-modal-css-var",
+        "rect": {
+          "x": 0,
+          "y": 900,
+          "width": 1440,
+          "height": 0,
+          "top": 900,
+          "right": 1440,
+          "bottom": 900,
+          "left": 0
+        },
+        "display": "block",
+        "visibility": "visible",
+        "opacity": "1",
+        "transform": "none",
+        "animationName": "none",
+        "animationDuration": "0s",
+        "transition": "all",
+        "text": "詳細を表示リクエスト追跡IDaudit-resource-icon変更内容変更前名前资源原文アイコンbook-open変更後名前资源原文アイコンusers",
+        "animations": []
+      },
+      {
+        "className": "ant-modal-wrap ant-modal-centered",
+        "rect": {
+          "x": 0,
+          "y": 0,
+          "width": 1440,
+          "height": 900,
+          "top": 0,
+          "right": 1440,
+          "bottom": 900,
+          "left": 0
+        },
+        "display": "block",
+        "visibility": "visible",
+        "opacity": "1",
+        "transform": "none",
+        "animationName": "none",
+        "animationDuration": "0s",
+        "transition": "all",
+        "text": "詳細を表示リクエスト追跡IDaudit-resource-icon変更内容変更前名前资源原文アイコンbook-open変更後名前资源原文アイコンusers",
+        "animations": []
+      },
+      {
+        "className": "ant-modal css-dev-only-do-not-override-jdb7z4 app-modal",
+        "rect": {
+          "x": 440,
+          "y": 170.28125,
+          "width": 560,
+          "height": 559.4375,
+          "top": 170.28125,
+          "right": 1000,
+          "bottom": 729.71875,
+          "left": 440
+        },
+        "display": "inline-block",
+        "visibility": "visible",
+        "opacity": "1",
+        "transform": "none",
+        "animationName": "none",
+        "animationDuration": "0s",
+        "transition": "all",
+        "text": "詳細を表示リクエスト追跡IDaudit-resource-icon変更内容変更前名前资源原文アイコンbook-open変更後名前资源原文アイコンusers",
+        "animations": []
+      },
+      {
+        "className": "ant-modal-container",
+        "rect": {
+          "x": 440,
+          "y": 170.28125,
+          "width": 560,
+          "height": 559.4375,
+          "top": 170.28125,
+          "right": 1000,
+          "bottom": 729.71875,
+          "left": 440
+        },
+        "display": "block",
+        "visibility": "visible",
+        "opacity": "1",
+        "transform": "none",
+        "animationName": "none",
+        "animationDuration": "0s",
+        "transition": "all",
+        "text": "詳細を表示リクエスト追跡IDaudit-resource-icon変更内容変更前名前资源原文アイコンbook-open変更後名前资源原文アイコンusers",
+        "animations": []
+      }
+    ]
+  }
+}

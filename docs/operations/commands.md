@@ -22,7 +22,9 @@
 | `pnpm openapi:check`             | 根据真实路由定义验证生成协议与保存产物一致                                                                |
 | `pnpm openapi:generate`          | 显式更新OpenAPI产物；应审查并随代码交付                                                                   |
 
-边界入口为[检查器](../../scripts/check-boundaries.mjs)、[表所有权](../../scripts/table-ownership.json)及[允许/违规测试](../../tests/boundaries.test.mjs)。业务分层与明确例外见[后端架构](../architecture/backend.md)。检查能识别静态SQL中的直接表引用；动态拼接SQL仍须代码评审，不可绕过模块公开能力访问别人的表。
+边界入口为[检查器](../../scripts/check-boundaries.mjs)、[表所有权](../../scripts/table-ownership.json)及[允许/违规测试](../../tests/boundaries.test.mjs)。业务分层与明确例外见[后端架构](../architecture/backend.md)。检查按 Drizzle 符号识别当前模块的 `pgTable` 声明，包括导入、局部别名与命名空间调用；表名须为静态字符串字面量，清单所有者必须与声明模块一致，缺失、误属或动态表名会报告 `table-registration`。
+
+静态 SQL 直接引用清单内其他所有者的表会报告 `table-owner`，包括身份模块的投影状态和 outbox 表。平台原始 SQL 表继续显式登记，工具测试核对两个既有平台表归属；检查器不从全部历史迁移重建当前表集合。已删除的历史 `sessions` 登记不代表当前仍有该表。动态拼接 SQL、清单之外的原始 SQL 表和非 `pgTable` 建模方式仍须代码评审，不能将本门禁视为完整 SQL 解析器，也不可绕过模块公开能力访问别人的表。
 
 [开发进程入口](../../scripts/dev.mjs)导出 `resolveDevelopmentCommands(requested, env)` 解析真实tsx/Vite命令和 `runDevelopment(commands, env)` 管理同批子进程；CLI仍直接组合两者。[进程测试](../../tests/dev-process.test.mjs)只替换tsx的API入口为临时HTTP fixture，保留真实watcher、Vite、pnpm父进程及信号转发。它不验证生产API初始化或认证，这些由数据库及发布验收负责。
 
