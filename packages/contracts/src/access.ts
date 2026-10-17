@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { entityIdSchema } from './common.js';
+import { entityIdSchema, textSchema } from './common.js';
 
 export const resourceTypes = ['group', 'menu', 'button', 'api'] as const;
 export const pageKeys = [
@@ -177,7 +177,7 @@ export const resourceInputSchema = z.strictObject({
     .min(1)
     .max(100)
     .regex(/^[a-z][a-z0-9_.-]*$/),
-  name: z.string().trim().min(1).max(100),
+  name: textSchema.min(1).max(100),
   type: z.enum(resourceTypes),
   parentId: entityIdSchema.nullable().default(null),
   sortOrder: z.number().int().min(0).max(100_000).default(0),

@@ -8,7 +8,7 @@
 
 账户是全局管理资源，由管理员或具备账户创建 API 资源的受委派账户创建；没有公开注册和删除账户接口。停用是当前撤销账户访问的操作。`accounts` 保存身份、密码摘要和状态，`account_roles` 保存角色关联；教师的班级和点名另按账户归属隔离。
 
-真实入口为 [AccountsPage](../../apps/web/src/pages/accounts/AccountsPage.tsx)、[路由入口](../../apps/api/src/modules/identity/routes.ts) 的 `/api/accounts` 路由、[身份仓储](../../apps/api/src/modules/identity/repositories/repository.ts) 的账户查询和可管理范围检查，以及 [共享契约](../../packages/contracts/src/index.ts)。
+真实入口为 [AccountsPage](../../apps/web/src/pages/accounts/AccountsPage.tsx)、[路由入口](../../apps/api/src/modules/identity/routes.ts) 的 `/api/accounts` 路由、[身份服务](../../apps/api/src/modules/identity/services/service.ts) 的管理快照与账户用例、[身份仓储](../../apps/api/src/modules/identity/repositories/repository.ts) 的账户查询和可管理范围检查，以及 [共享契约](../../packages/contracts/src/index.ts)。
 
 ## 代码入口
 
@@ -62,7 +62,7 @@
 ### 输入与查询语义
 
 - `username` trim 后为 3–40 位，只允许英文字母、数字、点、下划线、短横线，保存前转小写；创建后无修改登录名接口。
-- `displayName` trim 后 1–60 位；新建/重置密码 12–128 位且不 trim；`roleIds` 是最多 30 个雪花 ID 字符串，可为空，持久化时去重。
+- `displayName` trim 后 1–60 位并拒绝 NUL，非法字符以 `400 VALIDATION_FAILED` 的字段问题返回；新建/重置密码 12–128 位且不 trim；`roleIds` 是最多 30 个雪花 ID 字符串，可为空，持久化时去重。
 - 创建 body 使用 `z.object`；资料、角色、状态更新使用独立严格 schema，未知字段被拒绝，不能把角色或状态塞进资料 PATCH 绕过独立授权。
 - 列表 query 使用严格 schema：拒绝未知键、重复成数组的键、非法 status。`search` trim、最多 200 位、拒绝 NUL；空字符串等同不筛选。完整数组端点只接收 `search/status`，分页字段仅属于 `/api/accounts/page`。
 - 搜索在 PostgreSQL 对登录名和显示名的拼接文本执行不区分大小写的字面子串匹配，转义 `%`、`_`、`!`；`status` 与搜索取交集。

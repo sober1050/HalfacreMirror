@@ -7,7 +7,7 @@ import { registerRoutes } from './routes.js';
 export function createClassesModule(runtime: Runtime, effects: ClassDeletionEffects) {
   const service = new ClassesService(runtime, effects);
   return {
-    capability: new ClassesCapability(runtime),
-    register: (app: FastifyInstance) => registerRoutes(app, runtime, service),
+    capability: new ClassesCapability(service),
+    register: (app: FastifyInstance) => registerRoutes(app, service),
   };
 }

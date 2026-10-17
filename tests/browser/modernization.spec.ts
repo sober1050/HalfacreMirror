@@ -284,7 +284,11 @@ test('audit details translate system fields and statuses while retaining user co
   await expect(dialog).toContainText('修改后原文');
   await expect(dialog).not.toContainText('roleIds');
   await expect(dialog.locator('.language-selector')).toHaveCount(0);
-  await page.screenshot({ path: testInfo.outputPath('audit-english-desktop.png') });
+  await expect(dialog).toBeInViewport();
+  await page.screenshot({
+    path: testInfo.outputPath('audit-english-desktop.png'),
+    animations: 'disabled',
+  });
   await page.keyboard.press('Escape');
   await expect(dialog).not.toBeVisible();
   await language(page, '日本語');
@@ -292,8 +296,67 @@ test('audit details translate system fields and statuses while retaining user co
   await page.getByRole('button', { name: '詳細を表示', exact: true }).click();
   await expect(dialog).toContainText('変更前');
   await expect(dialog).toContainText('無効');
-  await page.screenshot({ path: testInfo.outputPath('audit-japanese.png') });
+  await expect(dialog).toBeInViewport();
+  await page.screenshot({
+    path: testInfo.outputPath('audit-japanese.png'),
+    animations: 'disabled',
+  });
 });
+for (const width of [1440, 390]) {
+  test(`${width}px audit resource icon changes remain visible in all three languages`, async ({
+    page,
+    context,
+  }, testInfo) => {
+    await mock(context);
+    await context.route('**/api/audit/events*', (route) =>
+      route.fulfill({
+        json: {
+          items: [
+            {
+              id: '900719925474099316',
+              actorId: accountId,
+              actorName: user.displayName,
+              action: 'resource.updated',
+              targetType: 'resource',
+              targetId: '900719925474099317',
+              occurredAt: classroom.createdAt,
+              traceId: 'audit-resource-icon',
+              changes: {
+                before: { name: '资源原文', iconKey: 'book-open' },
+                after: { name: '资源原文', iconKey: 'users' },
+              },
+            },
+          ],
+          total: 1,
+          page: 1,
+          pageSize: 20,
+        },
+      }),
+    );
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto('/audit');
+    for (const [locale, label, details, icon] of [
+      ['zh-CN', '简体中文', '查看详情', '图标'],
+      ['en-US', 'English', 'View details', 'Icon'],
+      ['ja-JP', '日本語', '詳細を表示', 'アイコン'],
+    ] as const) {
+      await language(page, label);
+      await page.getByRole('button', { name: details, exact: true }).click();
+      const dialog = page.getByRole('dialog');
+      await expect(dialog.getByText(icon, { exact: true })).toHaveCount(2);
+      await expect(dialog.getByText('book-open', { exact: true })).toBeVisible();
+      await expect(dialog.getByText('users', { exact: true })).toBeVisible();
+      await expect(dialog.getByText('资源原文', { exact: true })).toHaveCount(2);
+      await expect(dialog).toBeInViewport();
+      await page.screenshot({
+        path: testInfo.outputPath(`audit-icon-${locale}.png`),
+        animations: 'disabled',
+      });
+      await page.keyboard.press('Escape');
+      await expect(dialog).not.toBeVisible();
+    }
+  });
+}
 test('an audit resource grant opens the audit route for a nonadministrator', async ({
   page,
   context,

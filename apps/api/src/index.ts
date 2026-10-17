@@ -2,9 +2,9 @@ import { safeDiagnostics, cliFailure } from './platform/observability/diagnostic
 import { buildApp } from './app.js';
 import { readConfig } from './platform/config/index.js';
 import { loadEnvironment } from './platform/config/environment.js';
-loadEnvironment();
 let app: Awaited<ReturnType<typeof buildApp>> | undefined;
 try {
+  loadEnvironment();
   const config = readConfig();
   app = await buildApp(config, { logger: true });
   const current = app;

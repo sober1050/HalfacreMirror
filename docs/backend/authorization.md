@@ -26,7 +26,7 @@
 
 普通鉴权由 [Redis 会话存储](../../apps/api/src/modules/identity/sessions/store.ts)在一个原子操作中校验 token、终端、账户代数、角色授权与端点直属父资源关系，不访问 PostgreSQL。每个角色的资源关联与端点映射共享，不按用户或终端复制接口权限。前端资源树由 /me 按需生成，完全不含 API，不能用于服务端鉴权。
 
-写入使用 READ COMMITTED，顺序保持事务、取得 `(184371,1)` 安全锁、读取 Redis 当前会话与接口权限、执行业务及审计、提交。入口检查不能替代锁内重验。Redis 已应用撤权后才取得锁的旧写请求必须失败；数据库提交但事件尚未应用时，请求可以继续使用 Redis 旧关系。角色、账户和资源的管理范围在同一数据库事务中重新构建操作者和目标；管理读取也使用一致数据库快照，避免旧 Redis 管理员标志与新定义混用。
+写入使用 READ COMMITTED，顺序保持事务、取得 `(184371,1)` 安全锁、读取 Redis 当前会话与接口权限、执行业务及审计、提交。入口检查不能替代锁内重验。Redis 已应用撤权后才取得锁的旧写请求必须失败；数据库提交但事件尚未应用时，请求可以继续使用 Redis 旧关系。角色、账户和资源的管理范围在同一数据库事务中重新构建操作者和目标；管理读取由 IdentityService 在一致数据库快照内重建操作者与目标，避免旧 Redis 管理员标志与新定义混用，HTTP 路由不组织该事务。
 
 权限变更同事务保存审计、版本和 outbox，提交后发布对应增量；失败后台重试，不设置权限更新屏障，不因积压暂停请求。保存成功与同步完成通过 X-Identity-Revision、X-Identity-Sync 区分。具体顺序、错误和初始化边界见 [Redis 权限投影](redis-projection.md)。
 
@@ -40,7 +40,7 @@
 
 ## 真实消费者
 
-[身份路由](../../apps/api/src/modules/identity/routes.ts)、[班级路由](../../apps/api/src/modules/classes/routes.ts)、[出勤模块](../../apps/api/src/modules/attendance/module.ts)、[随机模块](../../apps/api/src/modules/random-roll-call/module.ts)和[审计模块](../../apps/api/src/modules/audit/module.ts)注册接口并消费身份能力；[bootstrap](../../apps/api/src/bootstrap/application.ts)注入实例，不允许业务模块导入其他模块私有实现。
+[身份路由](../../apps/api/src/modules/identity/routes.ts)、[班级路由](../../apps/api/src/modules/classes/routes.ts)、[出勤路由](../../apps/api/src/modules/attendance/routes.ts)、[随机路由](../../apps/api/src/modules/random-roll-call/routes.ts)和[审计路由](../../apps/api/src/modules/audit/routes.ts)注册接口并消费身份能力；[bootstrap](../../apps/api/src/bootstrap/application.ts)注入实例，不允许业务模块导入其他模块私有实现。
 
 ## 验证方式
 

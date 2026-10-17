@@ -16,6 +16,8 @@
 
 `pnpm check` 是无需数据库的快速门禁。发布前还需 `pnpm test:integration`、`pnpm test:browser:isolated`、`pnpm test:release`。CI定义见[工作流](../../.github/workflows/quality.yml)；分支保护是否要求这些作业由仓库设置决定。
 
+[边界测试](../../tests/boundaries.test.mjs)覆盖 routes/capability 经 service 访问持久化、module 委托路由注册、身份基础能力例外，以及别名、重导出和中间辅助文件的违规路径；同时保留跨模块、公开类型、表所有权和外键检查。它验证静态门禁，不替代真实鉴权、事务回滚与业务语义测试。
+
 `pnpm test:dev` 通过[开发进程模块](../../scripts/dev.mjs)的命令注入入口，启动真实tsx watcher、Vite和临时HTTP API fixture，验证组合/API单独/Web单独启动、Ctrl+C、父进程SIGTERM、真实Vite端口冲突及最终端口释放。测试不加载生产API，不验证数据库基线、认证或真实API启动；后者由集成与发布验收覆盖。没有给生产API增加测试绕过开关。
 
 ## 真实PostgreSQL与安全清理

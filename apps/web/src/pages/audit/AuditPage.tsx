@@ -255,6 +255,7 @@ function AuditChanges({ changes }: { changes: Record<string, unknown> }) {
     'parentId',
     'type',
     'sortOrder',
+    'iconKey',
     'pageKey',
     'path',
     'actionKey',

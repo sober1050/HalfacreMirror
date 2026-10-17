@@ -1,12 +1,13 @@
 import { IdentityProjection } from '../projection/index.js';
 import { SessionStore, type CookieTokens } from '../sessions/store.js';
-import type { Resource } from '@halfacre/contracts';
+import { PAGE_BINDINGS, ACTION_BINDINGS, type Resource } from '@halfacre/contracts';
 import type { AuthenticatedActor } from '../public.js';
 import {
   validateResourceGraph,
   validateResourceName,
   assertResourceScope,
   assertGrantSelection,
+  endpointBindings,
 } from './resources.js';
 import type {
   AuditAction,
@@ -17,8 +18,13 @@ import type {
   ResourceInput,
   UpdateAccountRolesInput,
   UpdateAccountStatusInput,
+  ListAccountsQuery,
+  ListAccountsPageQuery,
+  ListRolesQuery,
+  ListRolesPageQuery,
 } from '@halfacre/contracts';
 import type { Runtime } from '../../../platform/database/runtime.js';
+import type { Connection } from '../../../platform/database/client.js';
 import type { OperationContext } from '../../../platform/database/context.js';
 import type { AuditCapability } from '../../audit/public.js';
 import { ApiFailure, forbidden } from '../../../platform/http/errors.js';
@@ -33,6 +39,76 @@ export class IdentityService {
     private readonly projection: IdentityProjection,
     private readonly sessions: SessionStore,
   ) {}
+  private managementRead<T>(
+    actor: AuthenticatedActor,
+    action: (connection: Connection, current: AuthenticatedActor) => Promise<T>,
+  ) {
+    return this.runtime.transactions.readSnapshot(async (context) => {
+      const connection = this.runtime.transactions.connection(context);
+      const current = await repository.userForAccount(connection, actor.id);
+      if (!current) forbidden();
+      return action(connection, { ...current, sessionId: actor.sessionId });
+    });
+  }
+  sessionSnapshot(tokenHash: string | undefined, expectedSession: string) {
+    return this.sessions.snapshot(tokenHash, expectedSession);
+  }
+  listOwnSessions(actor: AuthenticatedActor) {
+    return this.sessions.list(actor.id, actor.sessionId);
+  }
+  revokeOwnSessions(tokenHash: string | undefined, target: string, expectedSession: string) {
+    return this.sessions.revokeOwn(tokenHash, target, expectedSession);
+  }
+  listAccountSessions(actor: AuthenticatedActor, accountId: string) {
+    return this.managementRead(actor, async (connection, current) => {
+      await repository.assertManageableAccount(connection, current, accountId);
+      return this.sessions.list(accountId, current.sessionId);
+    });
+  }
+  listAccounts(actor: AuthenticatedActor, query: ListAccountsQuery) {
+    return this.managementRead(actor, async (connection, current) =>
+      repository.accountsWithScope(
+        connection,
+        await repository.listAccounts(connection, query),
+        current,
+      ),
+    );
+  }
+  listAccountsPage(actor: AuthenticatedActor, query: ListAccountsPageQuery) {
+    return this.managementRead(actor, async (connection, current) => {
+      const result = await repository.listAccountsPage(connection, query);
+      return {
+        ...result,
+        items: await repository.accountsWithScope(connection, result.items, current),
+      };
+    });
+  }
+  listRoles(actor: AuthenticatedActor, query: ListRolesQuery) {
+    return this.managementRead(actor, async (connection, current) =>
+      (await repository.listRoles(connection, query)).map((role) =>
+        repository.roleWithScope(role, current),
+      ),
+    );
+  }
+  listRolesPage(actor: AuthenticatedActor, query: ListRolesPageQuery) {
+    return this.managementRead(actor, async (connection, current) => {
+      const result = await repository.listRolesPage(connection, query);
+      return {
+        ...result,
+        items: result.items.map((role) => repository.roleWithScope(role, current)),
+      };
+    });
+  }
+  listResources(actor: AuthenticatedActor) {
+    return this.managementRead(actor, async (connection, current) => {
+      const all = await repository.listResources(connection);
+      const owned = repository.effectiveOwnedResourceIds(current);
+      return repository.resourceTree(all, owned, owned, current.isAdmin);
+    });
+  }
+  resourceBindings() {
+    return { pages: PAGE_BINDINGS, actions: ACTION_BINDINGS, endpoints: endpointBindings() };
+  }
   async login(username: string, password: string, previous: CookieTokens, userAgent: string) {
     const account = await this.runtime.transactions.run(async (context) => {
       const connection = this.runtime.transactions.connection(context);

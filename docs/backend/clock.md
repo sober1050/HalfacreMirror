@@ -16,7 +16,7 @@
 
 ## 使用示例
 
-[会话存储](../../apps/api/src/modules/identity/sessions/store.ts)用 Clock 计算终端创建、token 到期与活动时间；[出勤服务](../../apps/api/src/modules/attendance/services/service.ts)注入 Clock 决定开始与完成时间；[审计能力](../../apps/api/src/modules/audit/capabilities/AuditCapability.ts)记录事件时间。此处为真实消费者说明，不是独立示例执行声明。
+[会话存储](../../apps/api/src/modules/identity/sessions/store.ts)用 Clock 计算终端创建、token 到期与活动时间；[出勤服务](../../apps/api/src/modules/attendance/services/service.ts)注入 Clock 决定开始与完成时间；[审计服务](../../apps/api/src/modules/audit/services/service.ts)在公开能力委托的当前事务中记录事件时间。此处为真实消费者说明，不是独立示例执行声明。
 
 ## 状态与副作用
 

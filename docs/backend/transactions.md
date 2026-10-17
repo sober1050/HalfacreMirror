@@ -24,7 +24,7 @@
 
 ## 状态与副作用
 
-普通 `IdentityCapability.read` 使用 Redis 原子鉴权，不建立数据库事务。身份管理读取中的管理范围使用 readSnapshot，从一个一致 PostgreSQL 快照取得操作者与目标。业务写入的 mutate 在 READ COMMITTED 事务中先取得安全锁，再读取 Redis 当前权限；身份管理用例进一步从当前数据库事务构建管理范围，不沿用旧身份快照。公开能力不能自行提交或逃离上下文。
+普通 `IdentityCapability.read` 使用 Redis 原子鉴权，不建立数据库事务。身份管理读取由 IdentityService 的管理读取入口使用 readSnapshot，从一个一致 PostgreSQL 快照取得操作者与目标。业务写入的 mutate 在 READ COMMITTED 事务中先取得安全锁，再读取 Redis 当前权限；身份管理用例进一步从当前数据库事务构建管理范围，不沿用旧身份快照。公开能力不能自行提交或逃离上下文。
 
 身份管理变更将投影版本、outbox 和审计一起提交，再由独立发布锁串行更新 Redis。普通写事务不能持有安全锁等待发布锁；只有首次初始化按发布锁→安全锁协调。同步失败不回滚已提交业务，不阻断普通请求。撤权等待测试以 Redis 事件应用时间为边界，详见[授权](authorization.md)和[投影](redis-projection.md)。
 
@@ -32,7 +32,7 @@
 
 ## 真实消费者
 
-[身份能力](../../apps/api/src/modules/identity/capabilities/IdentityCapability.ts)、[出勤 capability 适配](../../apps/api/src/modules/attendance/module.ts)、[审计能力](../../apps/api/src/modules/audit/capabilities/AuditCapability.ts)使用同一管理器；实例由[bootstrap](../../apps/api/src/bootstrap/application.ts)注入。
+[身份能力](../../apps/api/src/modules/identity/capabilities/IdentityCapability.ts)、[出勤服务](../../apps/api/src/modules/attendance/services/service.ts)和[审计服务](../../apps/api/src/modules/audit/services/service.ts)使用同一事务管理器；出勤和审计的公开业务能力委托各自服务复用当前 context。实例由[bootstrap](../../apps/api/src/bootstrap/application.ts)注入。
 
 ## 验证方式
 

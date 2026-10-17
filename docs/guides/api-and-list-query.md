@@ -6,7 +6,7 @@
 
 适用于新增或调整 API、筛选、排序和分页。先阅读目标[业务模块](../modules/README.md)，确认用户操作、读写权限、可信归属、返回字段和全部消费者。完整列表与分页列表是不同用途：学生表格消费 `/students/page`，Excel 导出、随机候选和出勤快照仍需要完整名册。
 
-以学生列表为现有例子，修改通常涉及[班级契约](../../packages/contracts/src/classes.ts)、[班级路由](../../apps/api/src/modules/classes/routes.ts)、[班级仓储](../../apps/api/src/modules/classes/repositories/repository.ts)和[Web API](../../apps/web/src/api/classes.ts)。没有新增持久化字段时，不增加数据库迁移；没有新的跨模块协作时，不增加公共 capability。
+以学生列表为现有例子，修改通常涉及[班级契约](../../packages/contracts/src/classes.ts)、[班级路由](../../apps/api/src/modules/classes/routes.ts)、[班级服务](../../apps/api/src/modules/classes/services/service.ts)、[班级仓储](../../apps/api/src/modules/classes/repositories/repository.ts)和[Web API](../../apps/web/src/api/classes.ts)。没有新增持久化字段时，不增加数据库迁移；没有新的跨模块协作时，不增加公共 capability。
 
 ## 1. 定义输入和响应
 
@@ -24,7 +24,7 @@ handler 仍负责三个动作：使用注册层提供的当前身份和写入事
 
 [学生创建路由](../../apps/api/src/modules/classes/routes.ts)是当前接入参考：模块注册声明端点资源访问策略，写 handler 在身份事务内解析并调用 `service.createStudent`，显式返回 201。这里链接真实消费者，不重复维护一份可能与注册接口漂移的代码片段。
 
-`user.id` 来自锁内基于 Redis 当前投影重新验证的身份；写入使用 context 对应的连接。身份管理范围另在当前数据库事务中校验，数据库提交与 Redis 发布之间的窗口遵循[授权规则](../backend/authorization.md)。简单读取和学生修改可按当前班级模块直接调用本模块仓储，跨模块删除或快照使用 service 组织。具体分工见[后端架构](../architecture/backend.md)，不要把其他模块仓储作为快捷入口。
+`user.id` 来自锁内基于 Redis 当前投影重新验证的身份；service 使用 context 对应的连接。身份管理范围另在当前数据库事务中校验，数据库提交与 Redis 发布之间的窗口遵循[授权规则](../backend/authorization.md)。简单读取、学生修改和复杂业务均由路由调用本模块 service；跨模块删除或快照由服务使用注入的公开能力组织。具体分工见[后端架构](../architecture/backend.md)，不得从路由直接调用仓储或取得数据库连接。
 
 ## 3. 实现查询与响应映射
 

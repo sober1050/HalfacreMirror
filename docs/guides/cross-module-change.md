@@ -12,7 +12,7 @@
 
 公共签名只放业务 DTO 和必要的不透明 OperationContext。写入必须传当前 context；普通独立读取只有在接口明确允许时才传 `undefined`。身份、权限和 owner 从调用方已经通过的 `IdentityCapability` 取得，能力不会自动替调用方选择 HTTP 权限。
 
-现有 [ClassesCapability](../../apps/api/src/modules/classes/public.ts)暴露完整班级与名册。出勤和随机点名分别按自己的注册端点资源授权，再读取当前账户的资源；不额外要求班级页面授权，也不允许管理员跨 owner。
+现有 [ClassesCapability](../../apps/api/src/modules/classes/public.ts)暴露完整班级与名册。HTTP 路由先进入本模块 service，再由服务调用目标公开能力；目标能力在模块内委托其 service，不直接访问仓储。出勤和随机点名分别按自己的注册端点资源授权，再读取当前账户的资源；不额外要求班级页面授权，也不允许管理员跨 owner。
 
 删除影响由源模块声明 `ClassDeletionEffects`，目标模块提供 `AttendanceCapability`。先定义需要保留和清理的内容：当前实体删除，历史 classId/studentId 可置空，班名、姓名、学号和点名结果快照保留，开始请求的历史 classId 保留以支持重试。
 

@@ -412,3 +412,54 @@ test('SESSION_CHANGED on the one permitted replay synchronizes identity without 
     assert.equal(getSessionSnapshot()?.session.id, '2');
   });
 });
+
+test('a replayed business 403 requests one permission refresh without a third write', async () => {
+  await environment(async () => {
+    let writes = 0;
+    let probes = 0;
+    let notifications = 0;
+    window.addEventListener('access-changed', () => notifications++);
+    globalThis.fetch = async (url) => {
+      if (url === '/api/auth/me') {
+        probes++;
+        return Response.json(state('1', 2));
+      }
+      writes++;
+      return writes === 1 ? failed('ACCESS_TOKEN_EXPIRED') : failed('FORBIDDEN', 403);
+    };
+    await assert.rejects(
+      request('/classes', { method: 'POST' }),
+      (cause: unknown) => cause instanceof RequestError && cause.status === 403,
+    );
+    assert.equal(writes, 2);
+    assert.equal(probes, 1);
+    assert.equal(notifications, 1);
+  });
+});
+
+test('cancelled, old-identity and authentication replay failures do not refresh permissions', async () => {
+  for (const scenario of ['cancelled', 'old-identity', 'authentication']) {
+    await environment(async () => {
+      const abort = new AbortController();
+      let calls = 0;
+      let notifications = 0;
+      window.addEventListener('access-changed', () => notifications++);
+      globalThis.fetch = async (url) => {
+        if (url === '/api/auth/me') return Response.json(state('1', 2));
+        calls++;
+        if (calls === 1) return failed('ACCESS_TOKEN_EXPIRED');
+        if (scenario === 'cancelled') abort.abort();
+        if (scenario === 'old-identity') acceptSession(state('2'));
+        return failed('FORBIDDEN', 403);
+      };
+      await assert.rejects(
+        request(scenario === 'authentication' ? '/auth/sessions' : '/classes', {
+          signal: abort.signal,
+        }),
+        (cause: unknown) => cause instanceof RequestError && cause.status === 403,
+      );
+      assert.equal(calls, 2, scenario);
+      assert.equal(notifications, 0, scenario);
+    });
+  }
+});

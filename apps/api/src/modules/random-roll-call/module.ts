@@ -1,23 +1,10 @@
-import { requestActor } from '../../platform/http/authorization.js';
-import { registerRoute } from '../../platform/http/contracts.js';
 import type { FastifyInstance } from 'fastify';
-import { z } from 'zod';
-import { entityIdSchema, listClassesQuerySchema } from '@halfacre/contracts';
 import type { ClassesCapability } from '../classes/public.js';
+import { RandomRollCallService } from './services/service.js';
+import { registerRoutes } from './routes.js';
 export function createRandomRollCallModule(classes: ClassesCapability) {
+  const service = new RandomRollCallService(classes);
   return {
-    register(app: FastifyInstance) {
-      registerRoute(app, 'get__api_random_roll_call_classes', async (request) => {
-        const user = requestActor(request);
-        return classes.listOwnedClasses(user.id, listClassesQuerySchema.parse(request.query));
-      });
-      registerRoute(app, 'get__api_random_roll_call_classes_classId_students', async (request) => {
-        const user = requestActor(request);
-        const { classId } = z.object({ classId: entityIdSchema }).parse(request.params);
-        z.strictObject({}).parse(request.query);
-        const { students } = await classes.getOwnedRoster(undefined, user.id, classId);
-        return students.map(({ id, name, studentNumber }) => ({ id, name, studentNumber }));
-      });
-    },
+    register: (app: FastifyInstance) => registerRoutes(app, service),
   };
 }

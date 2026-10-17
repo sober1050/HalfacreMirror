@@ -17,6 +17,7 @@ import pg from 'pg';
 import type { FastifyInstance } from 'fastify';
 import type {
   Account,
+  ApiError,
   AttendanceDetail,
   AttendanceRecord,
   Classroom,
@@ -198,6 +199,52 @@ describe(
     });
     after(async () => {
       await pool?.end();
+    });
+
+    it('rejects NUL management text without changing rows, audit or authorization revisions', async () => {
+      const role = await makeRole('text-probe', []);
+      const { id: resourceId, ...resource } = catalog.find((entry) => entry.type === 'group')!;
+      const state = async () =>
+        (
+          await pool.query(`SELECT
+            (SELECT jsonb_agg(jsonb_build_array(id, display_name, credential_revision) ORDER BY id)
+              FROM accounts) AS accounts,
+            (SELECT jsonb_agg(jsonb_build_array(id, name, description) ORDER BY id)
+              FROM roles) AS roles,
+            (SELECT jsonb_agg(jsonb_build_array(id, name) ORDER BY id)
+              FROM resources) AS resources,
+            (SELECT revision FROM identity_projection_state WHERE scope = 'identity') AS revision,
+            (SELECT count(*) FROM identity_outbox) AS outbox,
+            (SELECT count(*) FROM audit_events) AS audit`)
+        ).rows[0];
+      const before = await state();
+      for (const [method, url, input, fields] of [
+        [
+          'POST',
+          '/api/accounts',
+          { username: 'nul-probe', displayName: 'Valid', password, roleIds: [] },
+          ['displayName'],
+        ],
+        ['PATCH', `/api/accounts/${adminAccount.id}`, { displayName: 'Valid' }, ['displayName']],
+        ['POST', '/api/roles', { code: 'nul-probe', name: 'Valid' }, ['name', 'description']],
+        ['PATCH', `/api/roles/${role.id}`, { name: 'Valid' }, ['name', 'description']],
+        ['POST', '/api/resources', { code: 'nul.probe', name: 'Valid', type: 'group' }, ['name']],
+        ['PATCH', `/api/resources/${resourceId}`, resource, ['name']],
+      ] as const) {
+        for (const field of fields) {
+          const response = await app.inject({
+            method,
+            url,
+            headers: { ...writeHeaders, cookie: adminCookie },
+            payload: { ...input, [field]: 'A\0B' },
+          });
+          assert.equal(response.statusCode, 400, response.body);
+          const error = response.json<ApiError>();
+          assert.equal(error.code, 'VALIDATION_FAILED');
+          assert.deepEqual(error.issues, [{ path: [field], code: 'INVALID_CHARACTERS' }]);
+        }
+      }
+      assert.deepEqual(await state(), before);
     });
 
     it('grants one action explicitly, validates dependencies only at save time, and rejects sibling APIs', async () => {

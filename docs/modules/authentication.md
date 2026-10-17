@@ -10,17 +10,17 @@
 
 ## 代码入口
 
-| 入口                                                                                                                                                                    | 职责                                       |
-| ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------ |
-| [身份路由](../../apps/api/src/modules/identity/routes.ts)                                                                                                               | 认证及终端端点、输入校验与 Cookie 适配     |
-| [身份用例](../../apps/api/src/modules/identity/services/service.ts)                                                                                                     | 密码登录、改密、账户管理、审计与 outbox    |
-| [SessionStore](../../apps/api/src/modules/identity/sessions/store.ts)                                                                                                   | 终端创建、读取、轮换、展示投影和回执加解密 |
-| [会话 Lua](../../apps/api/src/modules/identity/sessions/scripts.ts)                                                                                                     | Redis 原子鉴权、凭据轮换与注销代数         |
-| [权限投影](../backend/redis-projection.md)                                                                                                                              | 持久变更的增量发布、去重与恢复             |
-| [Cookie](../../apps/api/src/platform/http/session.ts)、[密码](../../apps/api/src/platform/security/password.ts)                                                         | Cookie 路径/期限，scrypt 和 token 摘要     |
-| [身份能力](../../apps/api/src/modules/identity/capabilities/IdentityCapability.ts)                                                                                      | 统一鉴权与写锁后复核                       |
-| [登录页](../../apps/web/src/pages/login/LoginPage.tsx)、[改密](../../apps/web/src/pages/login/ChangePassword.tsx)、[登录样式](../../apps/web/src/pages/login/login.css) | 共享表单校验、三语、草稿和提交锁           |
-| [会话协调](../frontend/session-http.md)、[登录设备](../frontend/session-devices.md)                                                                                     | 浏览器同源锁、续期、错误恢复和终端界面     |
+| 入口                                                                                                                                                                    | 职责                                                      |
+| ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------- |
+| [身份路由](../../apps/api/src/modules/identity/routes.ts)                                                                                                               | 认证及终端端点、输入校验与 Cookie 适配                    |
+| [身份用例](../../apps/api/src/modules/identity/services/service.ts)                                                                                                     | 密码登录、个人终端、管理读取快照、账户写入、审计与 outbox |
+| [SessionStore](../../apps/api/src/modules/identity/sessions/store.ts)                                                                                                   | 终端创建、读取、轮换、展示投影和回执加解密                |
+| [会话 Lua](../../apps/api/src/modules/identity/sessions/scripts.ts)                                                                                                     | Redis 原子鉴权、凭据轮换与注销代数                        |
+| [权限投影](../backend/redis-projection.md)                                                                                                                              | 持久变更的增量发布、去重与恢复                            |
+| [Cookie](../../apps/api/src/platform/http/session.ts)、[密码](../../apps/api/src/platform/security/password.ts)                                                         | Cookie 路径/期限，scrypt 和 token 摘要                    |
+| [身份能力](../../apps/api/src/modules/identity/capabilities/IdentityCapability.ts)                                                                                      | 统一鉴权与写锁后复核                                      |
+| [登录页](../../apps/web/src/pages/login/LoginPage.tsx)、[改密](../../apps/web/src/pages/login/ChangePassword.tsx)、[登录样式](../../apps/web/src/pages/login/login.css) | 共享表单校验、三语、草稿和提交锁                          |
+| [会话协调](../frontend/session-http.md)、[登录设备](../frontend/session-devices.md)                                                                                     | 浏览器同源锁、续期、错误恢复和终端界面                    |
 
 ## 业务规则与流程
 

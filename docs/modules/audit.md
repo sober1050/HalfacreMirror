@@ -8,21 +8,21 @@
 
 ## 代码入口
 
-| 职责            | 入口                                                                                                                                                                             |
-| --------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 契约            | [audit.ts](../../packages/contracts/src/audit.ts)                                                                                                                                |
-| 页面与布局      | [AuditPage](../../apps/web/src/pages/audit/AuditPage.tsx)、[页面样式](../../apps/web/src/pages/audit/audit.css)                                                                  |
-| API 请求        | [audit API](../../apps/web/src/api/audit.ts)                                                                                                                                     |
-| HTTP 与访问控制 | [审计模块](../../apps/api/src/modules/audit/module.ts)                                                                                                                           |
-| 同事务写入      | [AuditCapability](../../apps/api/src/modules/audit/capabilities/AuditCapability.ts)、[公开类型](../../apps/api/src/modules/audit/public.ts)                                      |
-| 数据            | [仓储](../../apps/api/src/modules/audit/repositories/repository.ts)、[模型](../../apps/api/src/modules/audit/models/schema.ts)、[迁移](../../apps/api/migrations/0003_audit.sql) |
-| 真实记录消费者  | [身份管理用例](../../apps/api/src/modules/identity/services/service.ts)                                                                                                          |
+| 职责            | 入口                                                                                                                                                                                                              |
+| --------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 契约            | [audit.ts](../../packages/contracts/src/audit.ts)                                                                                                                                                                 |
+| 页面与布局      | [AuditPage](../../apps/web/src/pages/audit/AuditPage.tsx)、[页面样式](../../apps/web/src/pages/audit/audit.css)                                                                                                   |
+| API 请求        | [audit API](../../apps/web/src/api/audit.ts)                                                                                                                                                                      |
+| HTTP 与访问控制 | [审计路由](../../apps/api/src/modules/audit/routes.ts)、[模块装配](../../apps/api/src/modules/audit/module.ts)                                                                                                    |
+| 同事务写入      | [AuditCapability](../../apps/api/src/modules/audit/capabilities/AuditCapability.ts)、[AuditService](../../apps/api/src/modules/audit/services/service.ts)、[公开类型](../../apps/api/src/modules/audit/public.ts) |
+| 数据            | [仓储](../../apps/api/src/modules/audit/repositories/repository.ts)、[模型](../../apps/api/src/modules/audit/models/schema.ts)、[迁移](../../apps/api/migrations/0003_audit.sql)                                  |
+| 真实记录消费者  | [身份管理用例](../../apps/api/src/modules/identity/services/service.ts)                                                                                                                                           |
 
 ## 业务规则与流程
 
 管理操作在授权事务中完成修改、记录事件与不可变 outbox，然后一起提交。审计保存失败全部回滚；数据库已提交但 Redis 发布失败时，审计仍保留已提交事实，发布器继续重试。事件涵盖账户创建/修改/重置密码/本人改密，以及角色创建/修改/删除/资源授权，以及资源创建/修改/删除。管理员指定终端或全部下线另记录 `account.sessions_revocation_requested`，changes 只包含 operationId、scope 和可选 sessionId；事件表示撤销请求已提交，不代表 Redis 已确认下线。outbox 应用结果决定生效时间，重试不重复新增撤销请求审计。个人登录、续期、终端退出、失败尝试和教师业务操作不属于这组组织管理审计。
 
-具备审计查询能力的账户进入审计菜单配置路径（初始为 `/audit`），编辑操作者 ID、目标 ID、事件和时间范围后提交查询；分页复用已提交条件。结果默认按事件时间、ID 倒序；独立排序浮层可设置多条件顺序，条件提交到服务端，在完整筛选结果中排序后分页。详情展示允许记录的变更和 traceId。语言切换保留筛选；用户名称与自定义内容不翻译。操作时间按客户端时区使用[统一格式](../frontend/date-time.md)，时间文本和列标题均不显示时区。筛选区和详情只保留字段与值，不增加权限或实现机制介绍。
+具备审计查询能力的账户进入审计菜单配置路径（初始为 `/audit`），编辑操作者 ID、目标 ID、事件和时间范围后提交查询；分页复用已提交条件。结果默认按事件时间、ID 倒序；独立排序浮层可设置多条件顺序，条件提交到服务端，在完整筛选结果中排序后分页。详情展示允许记录的变更和 traceId，资源图标变更包含 iconKey 的前后值，字段标签随当前语言翻译。语言切换保留筛选；用户名称与自定义内容不翻译。操作时间按客户端时区使用[统一格式](../frontend/date-time.md)，时间文本和列标题均不显示时区。筛选区和详情只保留字段与值，不增加权限或实现机制介绍。
 
 ## 数据与接口
 
@@ -66,6 +66,8 @@
 [契约测试](../../packages/contracts/test/contracts.test.ts) 覆盖资源输入、时间区间及分页；[分页契约测试](../../packages/contracts/test/pagination.test.ts) 覆盖全部分页端点的排序白名单、优先顺序、重复字段和页码边界；[SQL 分页集成测试](../../apps/api/test/list-pagination.test.ts) 使用真实 PostgreSQL 与 HTTP 验证审计多条件、数值 ID 顺序、跨页稳定性、时间边界、筛选计数、实际页码及非法请求；[API 集成测试](../../apps/api/test/integration.test.ts) 验证管理事件、查询范围、权限与同事务回滚。[日期筛选浏览器测试](../../tests/browser/audit-filters.spec.ts) 使用模拟接口检查桌面/手机弹层边界、有效当地时间直接查询、非法或未完成日期拦截、清空与重置，不证明真实服务端鉴权。页面和三语验收使用[浏览器入口](../../playwright.config.ts)，完整环境和清理约定见[测试指南](../standards/testing.md)。
 
 运行 `pnpm test:integration`，由隔离运行器创建独立临时数据库，串行执行原集成测试与分页集成测试，结束后清理本作业拥有的库和容器；不连接开发数据库。本文描述实现契约与验证入口，不把未运行的验收视作通过。
+
+[三语浏览器测试](../../tests/browser/modernization.spec.ts)覆盖账户字段与状态的本地化、用户内容保留，以及桌面和手机上的资源图标变更前后值；图标字段标签覆盖简中、英文和日文。使用模拟审计响应，仅验证前端详情呈现。
 
 ## 维护清单
 

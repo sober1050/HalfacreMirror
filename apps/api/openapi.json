@@ -1983,7 +1983,12 @@
         "operationId": "get__api_accounts",
         "security": [{ "session": [] }],
         "parameters": [
-          { "name": "search", "in": "query", "required": false, "schema": { "type": "string" } },
+          {
+            "name": "search",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "string", "maxLength": 200 }
+          },
           {
             "name": "status",
             "in": "query",
@@ -2246,7 +2251,12 @@
         "operationId": "get__api_accounts_page",
         "security": [{ "session": [] }],
         "parameters": [
-          { "name": "search", "in": "query", "required": false, "schema": { "type": "string" } },
+          {
+            "name": "search",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "string", "maxLength": 200 }
+          },
           {
             "name": "status",
             "in": "query",
@@ -2630,7 +2640,12 @@
         "operationId": "get__api_roles",
         "security": [{ "session": [] }],
         "parameters": [
-          { "name": "search", "in": "query", "required": false, "schema": { "type": "string" } }
+          {
+            "name": "search",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "string", "maxLength": 200 }
+          }
         ],
         "responses": {
           "200": {
@@ -2848,7 +2863,12 @@
         "operationId": "get__api_roles_page",
         "security": [{ "session": [] }],
         "parameters": [
-          { "name": "search", "in": "query", "required": false, "schema": { "type": "string" } },
+          {
+            "name": "search",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "string", "maxLength": 200 }
+          },
           {
             "name": "page",
             "in": "query",
@@ -4777,7 +4797,12 @@
         "operationId": "get__api_classes",
         "security": [{ "session": [] }],
         "parameters": [
-          { "name": "search", "in": "query", "required": false, "schema": { "type": "string" } }
+          {
+            "name": "search",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "string", "maxLength": 200 }
+          }
         ],
         "responses": {
           "200": {
@@ -4865,7 +4890,7 @@
             "application/json": {
               "schema": {
                 "type": "object",
-                "properties": { "name": { "type": "string" } },
+                "properties": { "name": { "type": "string", "minLength": 1, "maxLength": 60 } },
                 "required": ["name"],
                 "additionalProperties": false
               }
@@ -5056,7 +5081,7 @@
             "application/json": {
               "schema": {
                 "type": "object",
-                "properties": { "name": { "type": "string" } },
+                "properties": { "name": { "type": "string", "minLength": 1, "maxLength": 60 } },
                 "required": ["name"],
                 "additionalProperties": false
               }
@@ -5223,7 +5248,12 @@
               "description": "Positive decimal ID, at most 9223372036854775807; never a JSON number."
             }
           },
-          { "name": "search", "in": "query", "required": false, "schema": { "type": "string" } }
+          {
+            "name": "search",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "string", "maxLength": 200 }
+          }
         ],
         "responses": {
           "200": {
@@ -5325,9 +5355,9 @@
               "schema": {
                 "type": "object",
                 "properties": {
-                  "name": { "type": "string" },
-                  "studentNumber": { "default": "", "type": "string" },
-                  "notes": { "default": "", "type": "string" }
+                  "name": { "type": "string", "minLength": 1, "maxLength": 60 },
+                  "studentNumber": { "default": "", "type": "string", "maxLength": 40 },
+                  "notes": { "default": "", "type": "string", "maxLength": 500 }
                 },
                 "required": ["name"],
                 "additionalProperties": false
@@ -5426,7 +5456,12 @@
               "description": "Positive decimal ID, at most 9223372036854775807; never a JSON number."
             }
           },
-          { "name": "search", "in": "query", "required": false, "schema": { "type": "string" } },
+          {
+            "name": "search",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "string", "maxLength": 200 }
+          },
           {
             "name": "page",
             "in": "query",
@@ -5580,9 +5615,9 @@
                     "items": {
                       "type": "object",
                       "properties": {
-                        "name": { "type": "string" },
-                        "studentNumber": { "default": "", "type": "string" },
-                        "notes": { "default": "", "type": "string" }
+                        "name": { "type": "string", "minLength": 1, "maxLength": 60 },
+                        "studentNumber": { "default": "", "type": "string", "maxLength": 40 },
+                        "notes": { "default": "", "type": "string", "maxLength": 500 }
                       },
                       "required": ["name"],
                       "additionalProperties": false
@@ -5791,9 +5826,9 @@
               "schema": {
                 "type": "object",
                 "properties": {
-                  "name": { "type": "string" },
-                  "studentNumber": { "default": "", "type": "string" },
-                  "notes": { "default": "", "type": "string" }
+                  "name": { "type": "string", "minLength": 1, "maxLength": 60 },
+                  "studentNumber": { "default": "", "type": "string", "maxLength": 40 },
+                  "notes": { "default": "", "type": "string", "maxLength": 500 }
                 },
                 "required": ["name"],
                 "additionalProperties": false
@@ -5963,7 +5998,12 @@
         "operationId": "get__api_attendance_classes",
         "security": [{ "session": [] }],
         "parameters": [
-          { "name": "search", "in": "query", "required": false, "schema": { "type": "string" } }
+          {
+            "name": "search",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "string", "maxLength": 200 }
+          }
         ],
         "responses": {
           "200": {
@@ -6394,7 +6434,12 @@
             "required": false,
             "schema": { "default": 10, "type": "integer", "minimum": 1, "maximum": 100 }
           },
-          { "name": "search", "in": "query", "required": false, "schema": { "type": "string" } },
+          {
+            "name": "search",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "string", "maxLength": 200 }
+          },
           {
             "name": "sort",
             "in": "query",
@@ -6569,7 +6614,12 @@
             "required": false,
             "schema": { "default": 10, "type": "integer", "minimum": 1, "maximum": 100 }
           },
-          { "name": "search", "in": "query", "required": false, "schema": { "type": "string" } },
+          {
+            "name": "search",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "string", "maxLength": 200 }
+          },
           {
             "name": "status",
             "in": "query",
@@ -6886,7 +6936,7 @@
                 "type": "object",
                 "properties": {
                   "status": { "type": "string", "enum": ["present", "absent"] },
-                  "absenceReason": { "type": "string" }
+                  "absenceReason": { "type": "string", "maxLength": 500 }
                 },
                 "additionalProperties": false
               }
@@ -7218,7 +7268,12 @@
         "operationId": "get__api_random_roll_call_classes",
         "security": [{ "session": [] }],
         "parameters": [
-          { "name": "search", "in": "query", "required": false, "schema": { "type": "string" } }
+          {
+            "name": "search",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "string", "maxLength": 200 }
+          }
         ],
         "responses": {
           "200": {

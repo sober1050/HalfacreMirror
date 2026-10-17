@@ -24,7 +24,7 @@
 
 学生分页先验证当前账户拥有班级，再统计完整匹配集并排序，最后 limit/offset；排序末尾加入稳定 ID，接口返回收敛后的页码。创建先检查父班级，使用注入的发号器。编辑通过归属条件限制目标；找不到可操作学生时返回机器错误，不泄露他人对象。
 
-删除经过 [ClassesService](../../apps/api/src/modules/classes/services/service.ts)：确认对象属于当前账户，调用删除影响能力清理历史来源引用，再删除学生，全部复用一个事务 context。点名快照保留。跨模块接法见[模块公共能力](../backend/module-capabilities.md)与[跨模块修改](cross-module-change.md)。普通读取和简单修改可像当前实现一样由路由调用本模块仓储，不为每个动作额外制造一层 service。
+所有学生业务入口经过 [ClassesService](../../apps/api/src/modules/classes/services/service.ts)，包括普通读取、分页、创建、修改和导入。删除用例确认对象属于当前账户，调用删除影响能力清理历史来源引用，再删除学生，全部复用一个事务 context。点名快照保留。跨模块接法见[模块公共能力](../backend/module-capabilities.md)与[跨模块修改](cross-module-change.md)。路由不因操作简单而直接调用仓储。
 
 ### 3. 注册 HTTP 契约并显式解析
 

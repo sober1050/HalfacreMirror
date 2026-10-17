@@ -40,7 +40,7 @@ flowchart LR
 | random-roll-call | 以自身权限读取班级名册；[装配入口](../../apps/api/src/modules/random-roll-call/module.ts)，抽取状态归浏览器 |
 | audit            | 组织管理变更记录与授权查询；[公开类型](../../apps/api/src/modules/audit/public.ts)                          |
 
-`routes` 适配 HTTP，`repositories` 访问本模块数据，`models` 定义私有表。复杂用例和跨模块协作由服务承载；现有简单读写也可由路由在鉴权入口内调用本模块仓储。不是每个模块都具有完整相同的目录层次。
+`routes` 适配 HTTP，所有业务入口包括简单读写均委托本模块 `services`；服务组织用例并调用 `repositories`，`models` 定义私有表。公开业务 capability 在模块内复用服务，module 只装配并委托路由注册。无自有数据的模块不建立空仓储或模型；身份认证/事务基础入口及内部会话、投影职责见[后端架构](backend.md)。
 
 其他模块只从 `public.ts` 导入类型，运行时实例由[bootstrap](../../apps/api/src/bootstrap/application.ts)注入；`module.ts` 是装配入口。公开接口不泄漏 ORM、连接或表。写协作共用当前事务，关联与删除规则见[后端架构](backend.md)、[事务](../backend/transactions.md)及[数据库](../backend/database.md)。
 

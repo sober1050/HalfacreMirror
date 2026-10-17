@@ -1,4 +1,10 @@
-import type { ClassInput, StudentInput } from '@halfacre/contracts';
+import type {
+  ClassInput,
+  ListClassesQuery,
+  ListStudentsQuery,
+  ListStudentsPageQuery,
+  StudentInput,
+} from '@halfacre/contracts';
 import type { Runtime } from '../../../platform/database/runtime.js';
 import type { OperationContext } from '../../../platform/database/context.js';
 import type { ClassDeletionEffects } from '../public.js';
@@ -8,12 +14,51 @@ export class ClassesService {
     private readonly runtime: Runtime,
     private readonly effects: ClassDeletionEffects,
   ) {}
+  listClasses(ownerId: string, query: ListClassesQuery) {
+    return repository.listClasses(this.runtime.transactions.connection(), ownerId, query);
+  }
+  findClass(ownerId: string, classId: string) {
+    return repository.findClass(this.runtime.transactions.connection(), ownerId, classId);
+  }
+  listStudents(ownerId: string, classId: string, query: ListStudentsQuery) {
+    return repository.listStudents(this.runtime.transactions.connection(), ownerId, classId, query);
+  }
+  listStudentsPage(ownerId: string, classId: string, query: ListStudentsPageQuery) {
+    return repository.listStudentsPage(
+      this.runtime.transactions.connection(),
+      ownerId,
+      classId,
+      query,
+    );
+  }
+  findStudent(ownerId: string, classId: string, studentId: string) {
+    return repository.findStudent(
+      this.runtime.transactions.connection(),
+      ownerId,
+      classId,
+      studentId,
+    );
+  }
+  async getOwnedRoster(context: OperationContext | undefined, ownerId: string, classId: string) {
+    const connection = this.runtime.transactions.connection(context);
+    const classroom = await repository.findClass(connection, ownerId, classId);
+    const students = await repository.listStudents(connection, ownerId, classId, {});
+    return { classroom, students };
+  }
   create(context: OperationContext, ownerId: string, input: ClassInput) {
     return repository.createClass(
       this.runtime.transactions.connection(context),
       ownerId,
       input,
       this.runtime.ids,
+    );
+  }
+  updateClass(context: OperationContext, ownerId: string, classId: string, input: ClassInput) {
+    return repository.updateClass(
+      this.runtime.transactions.connection(context),
+      ownerId,
+      classId,
+      input,
     );
   }
   createStudent(context: OperationContext, ownerId: string, classId: string, input: StudentInput) {
@@ -23,6 +68,21 @@ export class ClassesService {
       classId,
       input,
       this.runtime.ids,
+    );
+  }
+  updateStudent(
+    context: OperationContext,
+    ownerId: string,
+    classId: string,
+    studentId: string,
+    input: StudentInput,
+  ) {
+    return repository.updateStudent(
+      this.runtime.transactions.connection(context),
+      ownerId,
+      classId,
+      studentId,
+      input,
     );
   }
   importStudents(

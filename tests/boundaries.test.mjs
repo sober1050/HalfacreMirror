@@ -128,3 +128,310 @@ test('runtime SQL cannot create foreign keys with cascade actions', async () => 
   });
   assert.equal(errors.filter((issue) => issue.code === 'foreign-key').length, 1);
 });
+
+const layeredFiles = {
+  'node_modules/fastify/index.d.ts':
+    'export interface FastifyInstance { get(path: string, handler: () => unknown): void; post(path: string, handler: () => unknown): void }',
+  'apps/api/src/platform/database/context.ts':
+    'export interface OperationContext { readonly token: string }',
+  'apps/api/src/platform/database/transactions.ts':
+    'export class Transactions { connection() {} run(action: () => unknown) { return action(); } readSnapshot(action: () => unknown) { return action(); } }',
+  'apps/api/src/platform/database/runtime.ts':
+    "import type { Transactions } from './transactions.js'; export interface Runtime { transactions: Transactions }",
+  'apps/api/src/platform/database/client.ts': 'export interface Connection { execute(): void }',
+  'apps/api/src/platform/http/contracts.ts':
+    "import type { FastifyInstance } from 'fastify'; export interface RouteContract { url: string } export const routeContracts: RouteContract[] = []; export function registerRoute(app: FastifyInstance, id: string, handler: () => unknown) { app.get(id, handler); }",
+  'apps/api/src/modules/classes/repositories/repository.ts': 'export const read = () => 1;',
+  'apps/api/src/modules/classes/services/service.ts':
+    "import { read } from '../repositories/repository.js'; import type { Runtime } from '../../../platform/database/runtime.js'; export class Service { constructor(runtime: Runtime) {} read() { return read(); } }",
+  'apps/api/src/modules/classes/capabilities/ClassesCapability.ts':
+    "import type { Service } from '../services/service.js'; import type { OperationContext as Context } from '../../../platform/database/context.js'; export class Capability { constructor(private service: Service) {} read(context: Context) { return this.service.read(); } }",
+  'apps/api/src/modules/classes/routes.ts':
+    "import type { FastifyInstance } from 'fastify'; import type { Service } from './services/service.js'; export function registerRoutes(app: FastifyInstance, service: Service) { app.get('/classes', () => service.read()); }",
+  'apps/api/src/modules/classes/module.ts':
+    "import type { FastifyInstance } from 'fastify'; import type { Runtime } from '../../platform/database/runtime.js'; import { Service } from './services/service.js'; import { Capability } from './capabilities/ClassesCapability.js'; import { registerRoutes } from './routes.js'; export function create(runtime: Runtime) { const service = new Service(runtime); return { capability: new Capability(service), register: (app: FastifyInstance) => registerRoutes(app, service) }; }",
+};
+
+test('routes and capabilities enter services while services retain repository access', async () => {
+  assert.deepEqual(await fixture(layeredFiles), []);
+});
+
+test('a service method named readSnapshot is still a business service call', async () => {
+  assert.deepEqual(
+    await fixture({
+      ...layeredFiles,
+      'apps/api/src/modules/classes/services/service.ts':
+        'export class Service { readSnapshot() { return 1; } }',
+      'apps/api/src/modules/classes/routes.ts':
+        "import type { Service } from './services/service.js'; export const read = (service: Service) => service.readSnapshot();",
+    }),
+    [],
+  );
+});
+
+test('pure OperationContext aliases and protocol metadata are allowed without HTTP executors', async () => {
+  assert.deepEqual(
+    await fixture({
+      ...layeredFiles,
+      'apps/api/src/modules/classes/metadata.ts':
+        "export { routeContracts as endpoints } from '../../platform/http/contracts.js'; export type { RouteContract as Endpoint } from '../../platform/http/contracts.js';",
+      'apps/api/src/modules/classes/services/service.ts':
+        "import { endpoints, type Endpoint } from '../metadata.js'; export class Service { read(): Endpoint[] { return endpoints; } }",
+      'apps/api/src/modules/classes/routes/context.ts':
+        "export type Context = import('../../../platform/database/context.js').OperationContext;",
+    }),
+    [],
+  );
+});
+
+test('identity authentication capability and its exact seed maintenance export remain permitted', async () => {
+  assert.deepEqual(
+    await fixture({
+      ...layeredFiles,
+      'apps/api/src/modules/identity/capabilities/IdentityCapability.ts':
+        "import { read } from '../repositories/repository.js'; import { SessionStore } from '../sessions/store.js'; import { Transactions } from '../../../platform/database/transactions.js'; export class IdentityCapability { read() { return new Transactions().run(() => read(new SessionStore())); } }",
+      'apps/api/src/modules/identity/repositories/repository.ts':
+        'export const read = (...args: unknown[]) => 1;',
+      'apps/api/src/modules/identity/sessions/store.ts': 'export class SessionStore {}',
+      'apps/api/src/platform/redis/index.ts':
+        "import { createClient } from 'redis'; export type RedisConnection = ReturnType<typeof createClient>;",
+      'apps/api/src/modules/identity/repositories/seed.ts': 'export function seedIdentity() {}',
+      'apps/api/src/modules/identity/module.ts':
+        "import type { RedisConnection } from '../../platform/redis/index.js'; export { seedIdentity } from './repositories/seed.js';",
+    }),
+    [],
+  );
+});
+
+for (const [label, source, extra = {}] of [
+  ['direct repository', "import { read } from './repositories/repository.js';"],
+  ['path alias', "import { read as query } from '#modules/classes/repositories/repository.js';"],
+  ['re-export', "export { read } from './repositories/repository.js';"],
+  ['dynamic import', "const repository = import('./repositories/repository.js');"],
+  [
+    'neutral barrel',
+    "import { query } from './bridge.js';",
+    {
+      'apps/api/src/modules/classes/bridge.ts':
+        "export { read as query } from './repositories/repository.js';",
+    },
+  ],
+  [
+    'service barrel',
+    "import { query } from './services/barrel.js';",
+    {
+      'apps/api/src/modules/classes/services/barrel.ts':
+        "export { read as query } from '../repositories/repository.js';",
+    },
+  ],
+  [
+    'namespace service barrel',
+    "import * as service from './services/barrel.js'; service.read();",
+    {
+      'apps/api/src/modules/classes/services/barrel.ts':
+        "export * from '../repositories/repository.js';",
+    },
+  ],
+  [
+    'helper wrapper',
+    "import { query } from './bridge.js';",
+    {
+      'apps/api/src/modules/classes/bridge.ts':
+        "import { read } from './repositories/repository.js'; export const query = () => read();",
+    },
+  ],
+  [
+    'database type alias',
+    "import type { Database } from './bridge.js';",
+    {
+      'apps/api/src/modules/classes/bridge.ts':
+        "export type { Connection as Database } from '../../platform/database/client.js';",
+    },
+  ],
+  ['Runtime', "import type { Runtime } from '../../platform/database/runtime.js';"],
+  ['ordinary capability', "import type { Capability } from './capabilities/ClassesCapability.js';"],
+  ['Redis package', "import { createClient } from 'redis';"],
+  [
+    'session store',
+    "import { Store } from './sessions/store.js';",
+    {
+      'apps/api/src/modules/classes/sessions/store.ts': 'export class Store {}',
+    },
+  ],
+  [
+    'projection',
+    "import { Projection } from './projection/index.js';",
+    {
+      'apps/api/src/modules/classes/projection/index.ts': 'export class Projection {}',
+    },
+  ],
+])
+  test(`routes cannot bypass services through ${label}`, async () => {
+    const errors = await fixture({
+      ...layeredFiles,
+      ...extra,
+      'apps/api/src/modules/classes/routes.ts': source,
+    });
+    assert.ok(
+      errors.some(
+        (issue) => issue.file.endsWith('/classes/routes.ts') && issue.code === 'layer-dependency',
+      ),
+    );
+  });
+
+test('route folders and ordinary capabilities cannot own persistence or transactions', async () => {
+  const errors = await fixture({
+    ...layeredFiles,
+    'apps/api/src/modules/classes/routes/query.ts':
+      "declare const runtime: any; runtime.transactions.connection(); runtime.transactions['readSnapshot'](() => 1);",
+    'apps/api/src/modules/classes/capabilities/ClassesCapability.ts':
+      "import { read } from '../repositories/repository.js'; export const capability = { read };",
+  });
+  assert.equal(errors.filter((issue) => issue.code === 'layer-persistence-call').length, 2);
+  assert.ok(
+    errors.some(
+      (issue) => issue.file.endsWith('/ClassesCapability.ts') && issue.code === 'layer-dependency',
+    ),
+  );
+});
+
+test('routes cannot invoke capabilities imported from another module public contract', async () => {
+  const errors = await fixture({
+    ...layeredFiles,
+    'apps/api/src/modules/classes/public.ts':
+      'export interface ClassesCapability { read(): number }',
+    'apps/api/src/modules/attendance/routes.ts':
+      "import type { ClassesCapability } from '../classes/public.js'; export const read = (classes: ClassesCapability) => classes.read();",
+  });
+  assert.ok(
+    errors.some(
+      (issue) =>
+        issue.file.endsWith('/attendance/routes.ts') && issue.code === 'route-capability-call',
+    ),
+  );
+});
+
+test('composition cannot hide transaction ownership in an ordinary helper', async () => {
+  const errors = await fixture({
+    ...layeredFiles,
+    'apps/api/src/modules/classes/module.ts':
+      "import type { Runtime } from '../../platform/database/runtime.js'; import { prepare } from './startup.js'; export const create = (runtime: Runtime) => prepare(runtime);",
+    'apps/api/src/modules/classes/startup.ts':
+      "import type { Runtime } from '../../platform/database/runtime.js'; export const prepare = (runtime: Runtime) => runtime.transactions.connection();",
+  });
+  assert.ok(
+    errors.some(
+      (issue) =>
+        issue.file.endsWith('/classes/module.ts') && issue.code === 'layer-persistence-call',
+    ),
+  );
+});
+
+test('the identity infrastructure exception does not authorize Fastify implementations', async () => {
+  const errors = await fixture({
+    ...layeredFiles,
+    'apps/api/src/modules/identity/capabilities/IdentityCapability.ts':
+      "import type { FastifyInstance } from 'fastify'; export const attach = (app: FastifyInstance) => app.get('/x', () => 1);",
+  });
+  assert.ok(
+    errors.some(
+      (issue) => issue.file.endsWith('/IdentityCapability.ts') && issue.code === 'layer-dependency',
+    ),
+  );
+});
+
+test('metadata and context re-exports do not exempt the rest of a helper from inspection', async () => {
+  const errors = await fixture({
+    ...layeredFiles,
+    'apps/api/src/modules/classes/context.ts':
+      "export type { OperationContext } from '../../platform/database/context.js'; import { read } from './repositories/repository.js'; read();",
+    'apps/api/src/modules/classes/routes.ts':
+      "import type { OperationContext } from './context.js'; export type Context = OperationContext;",
+    'apps/api/src/modules/classes/metadata.ts':
+      "export { routeContracts } from '../../platform/http/contracts.js'; import type { FastifyInstance } from 'fastify';",
+    'apps/api/src/modules/classes/services/service.ts':
+      "import { routeContracts } from '../metadata.js'; export const bindings = () => routeContracts;",
+  });
+  assert.ok(
+    errors.some(
+      (issue) => issue.file.endsWith('/classes/routes.ts') && issue.code === 'layer-dependency',
+    ),
+  );
+  assert.ok(
+    errors.some(
+      (issue) => issue.file.endsWith('/services/service.ts') && issue.code === 'layer-dependency',
+    ),
+  );
+});
+
+for (const [label, source, extra = {}] of [
+  [
+    'route registration alias',
+    "import { registerRoute as attach } from '../../platform/http/contracts.js'; declare const app: any; const alias = attach; alias(app, '/x', () => 1);",
+  ],
+  [
+    'Fastify handler',
+    "import type { FastifyInstance } from 'fastify'; export function create(app: FastifyInstance) { const server = app; server['post']('/x', () => 1); }",
+  ],
+  [
+    'handler helper outside routes',
+    "export { mount } from './http-helper.js';",
+    {
+      'apps/api/src/modules/classes/http-helper.ts':
+        "import type { FastifyInstance } from 'fastify'; export function mount(app: FastifyInstance) { app.get('/x', () => 1); }",
+    },
+  ],
+])
+  test(`module composition rejects ${label}`, async () => {
+    const errors = await fixture({
+      ...layeredFiles,
+      ...extra,
+      'apps/api/src/modules/classes/module.ts': source,
+    });
+    assert.ok(
+      errors.some(
+        (issue) => issue.file.endsWith('/classes/module.ts') && issue.code === 'composition-http',
+      ),
+    );
+  });
+
+test('module repository aliases and renamed seed exports do not gain the maintenance exception', async () => {
+  const errors = await fixture({
+    ...layeredFiles,
+    'apps/api/src/modules/classes/module.ts':
+      "import { read } from '#modules/classes/repositories/repository.js'; export const create = () => read();",
+    'apps/api/src/modules/identity/repositories/seed.ts': 'export function seedIdentity() {}',
+    'apps/api/src/modules/identity/module.ts':
+      "export { seedIdentity as seed } from './repositories/seed.js';",
+  });
+  assert.equal(errors.filter((issue) => issue.code === 'layer-dependency').length, 2);
+});
+
+for (const [label, source, extra = {}] of [
+  ['routes', "import { registerRoutes } from '../routes.js';"],
+  ['module', "import { create } from '../module.js';"],
+  [
+    'Fastify type via barrel',
+    "import type { Http } from '../http-types.js';",
+    {
+      'apps/api/src/modules/classes/http-types.ts':
+        "export type { FastifyInstance as Http } from 'fastify';",
+    },
+  ],
+  [
+    'HTTP executor beside allowed metadata',
+    "import { routeContracts, registerRoute } from '../../../platform/http/contracts.js';",
+  ],
+])
+  test(`services cannot depend on ${label}`, async () => {
+    const errors = await fixture({
+      ...layeredFiles,
+      ...extra,
+      'apps/api/src/modules/classes/services/service.ts': source,
+    });
+    assert.ok(
+      errors.some(
+        (issue) => issue.file.endsWith('/services/service.ts') && issue.code === 'layer-dependency',
+      ),
+    );
+  });

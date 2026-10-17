@@ -11,7 +11,7 @@
 | `pnpm check` / `pnpm check:fast` | 格式、ESLint、模块边界、类型、无需数据库的测试、OpenAPI、文档、构建；不连接数据库，不替代浏览器与发布验收 |
 | `pnpm format:check`              | 检查 Prettier 格式；修改时仅格式化本次任务路径                                                            |
 | `pnpm lint`                      | Hooks规则与依赖、浮动Promise、异步回调误用；配置见[ESLint](../../eslint.config.mjs)                       |
-| `pnpm boundaries:check`          | 真实路径、类型导入、装配边界、循环、公开类型依赖、表所有权及禁止数据库外键                                |
+| `pnpm boundaries:check`          | 真实路径、类型导入、业务分层与装配边界、循环、公开类型依赖、表所有权及禁止数据库外键                      |
 | `pnpm typecheck`                 | 工作区以及 Web测试、Playwright配置和浏览器测试；见[测试配置](../../tsconfig.tests.json)                   |
 | `pnpm test`                      | API纯测试、Web纯测试、contracts、开发进程、文档与工具测试                                                 |
 | `pnpm test:contracts`            | 共享协议及输入输出验证                                                                                    |
@@ -22,7 +22,7 @@
 | `pnpm openapi:check`             | 根据真实路由定义验证生成协议与保存产物一致                                                                |
 | `pnpm openapi:generate`          | 显式更新OpenAPI产物；应审查并随代码交付                                                                   |
 
-边界入口为[检查器](../../scripts/check-boundaries.mjs)、[表所有权](../../scripts/table-ownership.json)及[违规测试](../../tests/boundaries.test.mjs)。检查能识别静态SQL中的直接表引用；动态拼接SQL仍须代码评审，不可绕过模块公开能力访问别人的表。
+边界入口为[检查器](../../scripts/check-boundaries.mjs)、[表所有权](../../scripts/table-ownership.json)及[允许/违规测试](../../tests/boundaries.test.mjs)。业务分层与明确例外见[后端架构](../architecture/backend.md)。检查能识别静态SQL中的直接表引用；动态拼接SQL仍须代码评审，不可绕过模块公开能力访问别人的表。
 
 [开发进程入口](../../scripts/dev.mjs)导出 `resolveDevelopmentCommands(requested, env)` 解析真实tsx/Vite命令和 `runDevelopment(commands, env)` 管理同批子进程；CLI仍直接组合两者。[进程测试](../../tests/dev-process.test.mjs)只替换tsx的API入口为临时HTTP fixture，保留真实watcher、Vite、pnpm父进程及信号转发。它不验证生产API初始化或认证，这些由数据库及发布验收负责。
 

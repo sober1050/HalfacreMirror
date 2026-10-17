@@ -4,6 +4,7 @@ import type {
   ListAttendanceQuery,
   ListAttendancePageQuery,
   ListAttendanceEntriesQuery,
+  ListClassesQuery,
 } from '@halfacre/contracts';
 import type { Runtime } from '../../../platform/database/runtime.js';
 import type { OperationContext } from '../../../platform/database/context.js';
@@ -15,6 +16,19 @@ export class AttendanceService {
     private readonly runtime: Runtime,
     private readonly classes: ClassesCapability,
   ) {}
+  listClasses(ownerId: string, query: ListClassesQuery) {
+    return this.classes.listOwnedClasses(ownerId, query);
+  }
+  classDeleted(context: OperationContext, ownerId: string, classId: string) {
+    return repository.detachClass(this.runtime.transactions.connection(context), ownerId, classId);
+  }
+  studentDeleted(context: OperationContext, ownerId: string, studentId: string) {
+    return repository.detachStudent(
+      this.runtime.transactions.connection(context),
+      ownerId,
+      studentId,
+    );
+  }
   list(ownerId: string, query: ListAttendanceQuery) {
     return repository.listAttendance(this.runtime.transactions.connection(), ownerId, query);
   }

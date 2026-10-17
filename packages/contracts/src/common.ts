@@ -18,7 +18,7 @@ export const textSchema = z
   .string()
   .trim()
   .refine((value) => !value.includes('\0'), { params: { rule: 'INVALID_CHARACTERS' } });
-export const listSearchSchema = textSchema.pipe(z.string().max(200)).optional();
+export const listSearchSchema = textSchema.max(200).optional();
 
 export const paginationQueryShape = {
   page: z.coerce.number().int().min(1).max(1_000_000).default(1),

@@ -6,7 +6,7 @@
 
 ### 责任与数据归属
 
-[ClassesPage](../../apps/web/src/pages/classes/ClassesPage.tsx) 管理班级选择、搜索、创建、改名和删除；[ClassStudents](../../apps/web/src/pages/classes/components/ClassStudents.tsx) 管理选中班级的学生列表、编辑表单和文件功能入口。API 集中在 [路由入口](../../apps/api/src/modules/classes/routes.ts)，数据库操作集中在 [班级仓储](../../apps/api/src/modules/classes/repositories/repository.ts)，输入和返回类型在 [共享契约](../../packages/contracts/src/index.ts)。
+[ClassesPage](../../apps/web/src/pages/classes/ClassesPage.tsx) 管理班级选择、搜索、创建、改名和删除；[ClassStudents](../../apps/web/src/pages/classes/components/ClassStudents.tsx) 管理选中班级的学生列表、编辑表单和文件功能入口。API 集中在 [路由入口](../../apps/api/src/modules/classes/routes.ts)，业务入口集中在 [班级服务](../../apps/api/src/modules/classes/services/service.ts)，数据库操作集中在 [班级仓储](../../apps/api/src/modules/classes/repositories/repository.ts)，输入和返回类型在 [共享契约](../../packages/contracts/src/index.ts)。
 
 班级持有 `owner_id`，取自服务端认证结果 `user.id`；学生没有独立 owner 字段，只经由 `class_id` 继承归属。管理员也不能读取或修改其他账户的班级、学生。写请求不能通过 payload 选择 owner、创建时间或学生所属班级。
 
@@ -20,10 +20,10 @@
 | --------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------ |
 | [ClassesPage](../../apps/web/src/pages/classes/ClassesPage.tsx)                                                       | Application 的 classes 路由；拥有班级选择、班级查询和操作    |
 | [ClassStudents](../../apps/web/src/pages/classes/components/ClassStudents.tsx)                                        | ClassesPage 按选中班级挂载；拥有学生表单、查询和导入导出入口 |
-| [班级仓储](../../apps/api/src/modules/classes/repositories/repository.ts)                                             | 班级用例和公开能力调用；其他模块不能直接访问仓储             |
+| [班级仓储](../../apps/api/src/modules/classes/repositories/repository.ts)                                             | 班级服务调用；其他模块不能直接访问仓储                       |
 | [共享契约](../../packages/contracts/src/index.ts) 与 [schema.ts](../../apps/api/src/modules/classes/models/schema.ts) | 页面/路由的输入输出与数据库结构                              |
 
-[ClassesService](../../apps/api/src/modules/classes/services/service.ts) 拥有创建、导入与显式删除影响；[模块装配](../../apps/api/src/modules/classes/module.ts) 注入点名来源清理端口。班级页面通过[集中 API](../../apps/web/src/api/classes.ts)调用，页面布局在[classes.css](../../apps/web/src/pages/classes/classes.css)。
+[ClassesService](../../apps/api/src/modules/classes/services/service.ts) 统一拥有班级/学生查询、修改、创建、导入、完整名册组合与显式删除影响；HTTP 和公开能力都委托该服务。[模块装配](../../apps/api/src/modules/classes/module.ts) 注入点名来源清理端口。班级页面通过[集中 API](../../apps/web/src/api/classes.ts)调用，页面布局在[classes.css](../../apps/web/src/pages/classes/classes.css)。
 
 ## 业务规则与流程
 

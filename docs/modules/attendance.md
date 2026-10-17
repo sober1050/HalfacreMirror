@@ -14,7 +14,7 @@
 
 [AttendancePage](../../apps/web/src/pages/attendance/AttendancePage.tsx) 管理班级选择、开始请求和历史列表；[AttendanceSession](../../apps/web/src/pages/attendance/components/AttendanceSession.tsx) 管理本次点名、快捷键、原因编辑与完成操作。时间使用[公共 formatter](../frontend/date-time.md)按浏览器时区展示，所有语言使用同一格式且不显示时区标签，不改变数据库时间。
 
-服务端路由位于 [路由入口](../../apps/api/src/modules/attendance/module.ts)，事务内用例位于 [点名服务](../../apps/api/src/modules/attendance/services/service.ts)，持久化由 [点名仓储](../../apps/api/src/modules/attendance/repositories/repository.ts)负责，共享接口位于 [contracts](../../packages/contracts/src/index.ts)。`attendance_sessions.owner_id` 独立持有当前账户归属；删除原班级后仍能查询历史。管理员没有跨账户特例。
+服务端路由位于 [路由入口](../../apps/api/src/modules/attendance/routes.ts)，查询、跨模块班级选择及事务内用例位于 [点名服务](../../apps/api/src/modules/attendance/services/service.ts)，持久化由 [点名仓储](../../apps/api/src/modules/attendance/repositories/repository.ts)负责，共享接口位于 [contracts](../../packages/contracts/src/index.ts)。`attendance_sessions.owner_id` 独立持有当前账户归属；删除原班级后仍能查询历史。管理员没有跨账户特例。
 
 `attendance` 页面菜单初始路径为 `/attendance`，可在资源管理中调整。页面与操作按钮分别明确授权，查询和写入 API 从各自直属父节点派生。点名有自己的班级选择 API，无须授予班级管理菜单或其 API；仅具备点名菜单的账户可以读取自己的既有班级与点名历史，写操作仍需对应按钮能力。
 

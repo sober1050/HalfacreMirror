@@ -10,17 +10,17 @@
 
 ## 代码入口
 
-| 职责           | 真实入口                                                                                                                                                                                               | 使用者与责任                                                                    |
-| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------- |
-| 页面和本地会话 | [RandomRollCallPage.tsx](../../apps/web/src/pages/random-roll-call/RandomRollCallPage.tsx)                                                                                                             | 班级选择、名册请求、模式与主题设置、本地恢复、并发提交、重开确认和全屏          |
-| 页面布局       | [random-roll-call.css](../../apps/web/src/pages/random-roll-call/random-roll-call.css)                                                                                                                 | 设置区、舞台框架、桌面与移动布局、窗口全屏降级                                  |
-| 状态与抽取     | [state.ts](../../apps/web/src/pages/random-roll-call/state.ts)                                                                                                                                         | 本地状态格式、读写校验、候选集、随机选择和历史快照；由页面调用                  |
-| 主题舞台       | [DrawStage.tsx](../../apps/web/src/pages/random-roll-call/components/DrawStage.tsx)、[stage.css](../../apps/web/src/pages/random-roll-call/components/stage.css)                                       | 根据页面已经确定的结果呈现主题动画，不自行决定抽中谁                            |
-| 契约和访问入口 | [共享契约](../../packages/contracts/src/index.ts)、[ApplicationRoutes](../../apps/web/src/routes/index.tsx)                                                                                            | `RandomRollCallStudent`、菜单与权限，及按终端 session.id 重新挂载的动态授权路由 |
-| 名册 API       | [路由入口](../../apps/api/src/modules/random-roll-call/module.ts)、[班级能力](../../apps/api/src/modules/classes/public.ts)、[班级仓储](../../apps/api/src/modules/classes/repositories/repository.ts) | 每次请求校验权限，复用班级和学生的账户归属查询，显式投影名册响应                |
-| 资源初始化     | [schema.ts](../../apps/api/src/modules/identity/models/schema.ts)、[seed.ts](../../apps/api/src/bootstrap/seed.ts)、[业务基线](../../apps/api/migrations/0002_business.sql)                            | 资源目录、新基线与首次默认授权，不新增随机记录表                                |
+| 职责           | 真实入口                                                                                                                                                                                                                                                                            | 使用者与责任                                                                    |
+| -------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------- |
+| 页面和本地会话 | [RandomRollCallPage.tsx](../../apps/web/src/pages/random-roll-call/RandomRollCallPage.tsx)                                                                                                                                                                                          | 班级选择、名册请求、模式与主题设置、本地恢复、并发提交、重开确认和全屏          |
+| 页面布局       | [random-roll-call.css](../../apps/web/src/pages/random-roll-call/random-roll-call.css)                                                                                                                                                                                              | 设置区、舞台框架、桌面与移动布局、窗口全屏降级                                  |
+| 状态与抽取     | [state.ts](../../apps/web/src/pages/random-roll-call/state.ts)                                                                                                                                                                                                                      | 本地状态格式、读写校验、候选集、随机选择和历史快照；由页面调用                  |
+| 主题舞台       | [DrawStage.tsx](../../apps/web/src/pages/random-roll-call/components/DrawStage.tsx)、[stage.css](../../apps/web/src/pages/random-roll-call/components/stage.css)                                                                                                                    | 根据页面已经确定的结果呈现主题动画，不自行决定抽中谁                            |
+| 契约和访问入口 | [共享契约](../../packages/contracts/src/index.ts)、[ApplicationRoutes](../../apps/web/src/routes/index.tsx)                                                                                                                                                                         | `RandomRollCallStudent`、菜单与权限，及按终端 session.id 重新挂载的动态授权路由 |
+| 名册 API       | [路由入口](../../apps/api/src/modules/random-roll-call/routes.ts)、[随机服务](../../apps/api/src/modules/random-roll-call/services/service.ts)、[班级能力](../../apps/api/src/modules/classes/public.ts)、[班级仓储](../../apps/api/src/modules/classes/repositories/repository.ts) | 每次请求校验权限，复用班级和学生的账户归属查询，显式投影名册响应                |
+| 资源初始化     | [schema.ts](../../apps/api/src/modules/identity/models/schema.ts)、[seed.ts](../../apps/api/src/bootstrap/seed.ts)、[业务基线](../../apps/api/migrations/0002_business.sql)                                                                                                         | 资源目录、新基线与首次默认授权，不新增随机记录表                                |
 
-[精简响应公开类型](../../apps/api/src/modules/random-roll-call/public.ts) 来自共享契约；Web 使用[随机点名 API](../../apps/web/src/api/random-roll-call.ts)，完整候选不受列表分页影响。读取经过注入的 ClassesCapability，随机模块不直接调用班级仓储；参数前提见[模块公共能力](../backend/module-capabilities.md)。
+[精简响应公开类型](../../apps/api/src/modules/random-roll-call/public.ts) 来自共享契约；Web 使用[随机点名 API](../../apps/web/src/api/random-roll-call.ts)，完整候选不受列表分页影响。路由委托 RandomRollCallService，服务通过注入的 ClassesCapability 读取并投影名册，随机模块不直接调用班级仓储；参数前提见[模块公共能力](../backend/module-capabilities.md)。
 
 ## 业务规则与流程
 
@@ -56,7 +56,7 @@
 
 舞台顶栏集中提供“已点名单”“重新开始本班点名”和全屏入口；模式与主题设置也在同一舞台容器中。普通页面与全屏都可直接查看已点名单、切换模式和主题、确认重开，无须滚动到下方记录表或先退出全屏。
 
-已点名单按最近点到的顺序排列，使用学生 ID 合并同一学生的多次抽取并显示次数；同名但不同 ID 的学生分别显示。姓名和学号采用该学生最近一次点名时的快照。名单可收起，点击名单内的关闭按钮后，焦点返回顶栏名单按钮。动画进行中的本次结果在揭晓前不加入名单。下方详细记录表仍保留每次抽取的时间和次序，全屏中通过名单查看本轮已点情况。
+已点名单基于完整已揭晓历史，按最近点到的顺序排列，使用学生 ID 合并同一学生的多次抽取并显示次数；同名但不同 ID 的学生分别显示。姓名和学号采用该学生最近一次点名时的快照。下方记录表的搜索、排序和分页不改变名单及其人数、次数。名单可收起，点击名单内的关闭按钮后，焦点返回顶栏名单按钮。动画进行中的本次结果在揭晓前不加入名单。下方详细记录表仍保留每次抽取的时间和次序，全屏中通过名单查看本轮已点情况。
 
 “全屏点名”优先使用浏览器 Fullscreen API；不支持或请求失败时，舞台展开为当前窗口的全屏布局，并提示可按 Esc 退出。进入全屏时，宽度至少 960px 的视口自动在右侧展开已点名单；窄屏默认展示舞台，通过名单按钮切换舞台与名单。视口高度大于 600px 时，全屏顶栏保留在可视区域，舞台与名单各自在内部滚动；高度不超过 600px 时，改为整个全屏容器滚动，保留舞台最小高度，点名按钮随内容排列，避免顶部控制挤掉场景或按钮。
 
@@ -136,7 +136,7 @@
 
 API 与浏览器验收使用表中的隔离入口，由运行器创建临时库、服务和凭据并清理自有资源；不复用开发数据库。直接运行可选数据库测试出现跳过不算验收通过。环境细节见[测试规范](../standards/testing.md)，本页说明测试覆盖，不记录历史运行结果。
 
-[浏览器边界测试](../../tests/browser/random-roll-call-errors.spec.ts)模拟会话与名册 API，覆盖损坏记录显式恢复、写入配额失败、账户隔离、迟到班级响应、全屏拒绝降级、动画中跨标签同步及等待锁期间切班取消。布局用例覆盖桌面和手机顶栏重开按钮、原生全屏内的模式下拉与重开确认、名单合并计数、手机名单返回后继续点名、三主题手机全屏的结果与按钮可见性，以及窗口全屏中 Esc 优先关闭弹层和焦点恢复。低高度用例在 667×375 和 320×320 视口检查窗口全屏保留舞台高度、可滚动到结果和按钮、取消重开保留记录。这些用例的接口是模拟数据，即使通过 `pnpm test:browser:isolated` 运行，也不作为服务端鉴权证据。
+[浏览器边界测试](../../tests/browser/random-roll-call-errors.spec.ts)模拟会话与名册 API，覆盖损坏记录显式恢复、写入配额失败、账户隔离、迟到班级响应、全屏拒绝降级、动画中跨标签同步及等待锁期间切班取消。布局用例覆盖桌面和手机顶栏重开按钮、原生全屏内的模式下拉与重开确认、名单合并计数、历史搜索有匹配或无匹配时仍保留完整本轮名单与全屏统计、手机名单返回后继续点名、三主题手机全屏的结果与按钮可见性，以及窗口全屏中 Esc 优先关闭弹层和焦点恢复。低高度用例在 667×375 和 320×320 视口检查窗口全屏保留舞台高度、可滚动到结果和按钮、取消重开保留记录。这些用例的接口是模拟数据，即使通过 `pnpm test:browser:isolated` 运行，也不作为服务端鉴权证据。
 
 需要实际观察桌面、移动端、长姓名、动画揭晓和全屏退出。自动化覆盖不能证明所有浏览器对原生全屏与 Web Locks 的支持，也未建立任意超大名册或长期无限历史下的性能保证；存储空间有限时必须保留显式失败行为。
 

@@ -13,7 +13,7 @@
 | 职责     | 入口                                                                                                                                                                                                                                      | 责任                           |
 | -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------ |
 | 共享契约 | [资源契约](../../packages/contracts/src/access.ts)                                                                                                                                                                                        | 类型、输入、树结构及依赖       |
-| 服务端   | [身份路由](../../apps/api/src/modules/identity/routes.ts)、[资源用例](../../apps/api/src/modules/identity/services/resources.ts)                                                                                                          | 资源读写、委派范围、事务与审计 |
+| 服务端   | [身份路由](../../apps/api/src/modules/identity/routes.ts)、[应用服务](../../apps/api/src/modules/identity/services/service.ts)、[资源规则](../../apps/api/src/modules/identity/services/resources.ts)                                     | 资源读写、委派范围、事务与审计 |
 | 数据     | [身份模型](../../apps/api/src/modules/identity/models/schema.ts)、[仓储](../../apps/api/src/modules/identity/repositories/repository.ts)                                                                                                  | 资源节点和角色资源关联         |
 | 前端页面 | [ResourcesPage](../../apps/web/src/pages/resources/ResourcesPage.tsx)、[树表投影](../../apps/web/src/pages/resources/model.ts)、[样式](../../apps/web/src/pages/resources/resources.css)、[资源 API](../../apps/web/src/api/resources.ts) | 资源树、表单和保存刷新         |
 | 前端入口 | [路由](../../apps/web/src/routes/index.tsx)、[应用壳](../../apps/web/src/layouts/AppLayout/AppShell.tsx)                                                                                                                                  | 组件注册、动态路由与资源导航   |
@@ -28,7 +28,7 @@
 
 ## 数据与接口
 
-节点记录 ID、code、名称字符串（初始化翻译 key 或自建原文）、类型、parentId、sortOrder，可选 iconKey，以及按类型使用的 pageKey/path、actionKey 或 method/url。iconKey 仅允许共享白名单的 25 个键或 null，API 必须为 null；空图标表示不展示图标。资源树响应提供 children 和当前账户的 granted/grantable/manageable 状态。code 为 1–100 位稳定小写标识，name 为 1–100 位非空字符串，sortOrder 为 0–100000 整数；未使用的类型绑定字段为 null。父子关系由应用事务校验，数据库保留主键、索引和唯一约束，不建立外键或级联。
+节点记录 ID、code、名称字符串（初始化翻译 key 或自建原文）、类型、parentId、sortOrder，可选 iconKey，以及按类型使用的 pageKey/path、actionKey 或 method/url。iconKey 仅允许共享白名单的 25 个键或 null，API 必须为 null；空图标表示不展示图标。资源树响应提供 children 和当前账户的 granted/grantable/manageable 状态。code 为 1–100 位稳定小写标识，name trim 后为 1–100 位非空字符串并拒绝 NUL，sortOrder 为 0–100000 整数；未使用的类型绑定字段为 null。非法名称以 `400 VALIDATION_FAILED` 和 `INVALID_CHARACTERS` 字段问题返回。父子关系由应用事务校验，数据库保留主键、索引和唯一约束，不建立外键或级联。
 
 根节点允许分组或菜单；分组下可以有分组或菜单，菜单下可以有菜单、按钮或 API，按钮下只有 API。按钮必须直接挂在其 actionKey 所属页面菜单下。code、非空 path/pageKey/actionKey 唯一；相同父节点内禁止重复 method/url，跨父节点允许共用接口。页面路径为应用内绝对路径，拒绝 `/`、`/login`、`/api` 和 `/_system` 保留空间、参数路由、查询字符串与外链。
 

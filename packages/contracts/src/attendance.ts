@@ -25,7 +25,7 @@ export const listAttendancePageQuerySchema = listAttendanceQuerySchema.extend({
 export const updateAttendanceEntrySchema = z
   .strictObject({
     status: z.enum(['present', 'absent']).optional(),
-    absenceReason: textSchema.pipe(z.string().max(500)).optional(),
+    absenceReason: textSchema.max(500).optional(),
   })
   .refine((value) => value.status !== undefined || value.absenceReason !== undefined, {
     params: { rule: 'EMPTY_UPDATE' },

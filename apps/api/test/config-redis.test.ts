@@ -48,6 +48,31 @@ test('environment loading preserves explicit and local precedence and skips miss
   }
 });
 
+test('API startup reports an unreadable environment file through stable CLI diagnostics', async () => {
+  const directory = await mkdtemp(join(tmpdir(), 'halfacre-env-failure-'));
+  try {
+    await mkdir(join(directory, '.env'));
+    const result = spawnSync(
+      process.execPath,
+      [
+        '--import',
+        import.meta.resolve('tsx'),
+        '--input-type=module',
+        '--eval',
+        `await import(${JSON.stringify(new URL('../src/index.ts', import.meta.url).href)});`,
+      ],
+      { cwd: directory, env: {}, encoding: 'utf8', timeout: 10_000 },
+    );
+    assert.equal(result.status, 1, result.stderr);
+    assert.equal(result.stdout, '');
+    const diagnostic = JSON.parse(result.stderr) as { code: string; frames: unknown };
+    assert.equal(diagnostic.code, 'COMMAND_FAILED');
+    assert.ok(Array.isArray(diagnostic.frames));
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+});
+
 test('database maintenance configuration remains independent from Redis and token secrets', () => {
   assert.equal(readDatabaseUrl({ DATABASE_URL: base.DATABASE_URL }), base.DATABASE_URL);
   assert.throws(() => readConfig({ DATABASE_URL: base.DATABASE_URL }), /REDIS_URL_REQUIRED/);

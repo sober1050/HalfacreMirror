@@ -62,7 +62,7 @@
 | 网络失败、503、429、结果不明的写入             | 保留身份与当前页面草稿，不自动重发         |
 | 旧身份的成功或失败                             | 不写入新身份、不触发新身份权限刷新         |
 
-403 本身不触发凭据轮换；Provider 复核时若发现 access 已过期，仍按正常认证恢复流程续期，但不会重发产生 403 的业务请求。
+非 `/auth/` 业务请求首次发送或认证恢复后的唯一重发返回 403 时，只要请求未取消且身份 generation 未变化，都会通知 Provider 复核权限。403 本身不触发凭据轮换；Provider 复核时若发现 access 已过期，仍按正常认证恢复流程续期，但不会重发产生 403 的业务请求，也不会发送第三次业务请求。
 
 已知身份的 GET 与写请求均带预期 sid；服务端在 handler 前拒绝不匹配。旧身份切换后的请求结果仍由页面的取消、资源 key 和卸载保护隔离。前端不能阻止浏览器处理迟到 Set-Cookie，安全性依赖同源锁、服务端凭据代数、失败不清 Cookie 与终端撤销共同保证。
 
@@ -79,7 +79,7 @@ Cookie 写操作不接受业务组件的取消信号来提前释放认证锁。l
 
 ## 验证方式
 
-[api-client.test.ts](../../apps/web/test/api-client.test.ts)验证错误协议与身份代数；[session-coordinator.test.ts](../../apps/web/test/session-coordinator.test.ts)验证并发续期、有限重发、rotationId 恢复、切 sid、防并发 Cookie 写和网络错误保留身份。[sessions.spec.ts](../../tests/browser/sessions.spec.ts)使用真实 Chrome 标签页与模拟响应验证同源锁和终端抽屉，并将会话快照时钟推进到 access 到期后，覆盖慢续期、503、同终端恢复时保留草稿，以及切换终端或确认失效时清理旧草稿。[sessions-live.spec.ts](../../tests/browser/sessions-live.spec.ts)连接隔离 API、PostgreSQL 和 Redis，关闭并重开独立持久浏览器目录，验证 Cookie 恢复、access Cookie 缺失时双页只轮换一次、独立终端与单端/全部注销。测试只清理本次创建的浏览器目录；模拟响应不替代服务端集成测试。运行 `pnpm --filter @halfacre/web test` 与隔离浏览器入口，实际结果另行记录。
+[api-client.test.ts](../../apps/web/test/api-client.test.ts)验证错误协议与身份代数；[session-coordinator.test.ts](../../apps/web/test/session-coordinator.test.ts)验证并发续期、有限重发、重发 403 的权限复核通知及取消/旧身份隔离、rotationId 恢复、切 sid、防并发 Cookie 写和网络错误保留身份。[sessions.spec.ts](../../tests/browser/sessions.spec.ts)使用真实 Chrome 标签页与模拟响应验证同源锁和终端抽屉，并将会话快照时钟推进到 access 到期后，覆盖慢续期、503、同终端恢复时保留草稿，以及切换终端或确认失效时清理旧草稿。[sessions-live.spec.ts](../../tests/browser/sessions-live.spec.ts)连接隔离 API、PostgreSQL 和 Redis，关闭并重开独立持久浏览器目录，验证 Cookie 恢复、access Cookie 缺失时双页只轮换一次、独立终端与单端/全部注销。测试只清理本次创建的浏览器目录；模拟响应不替代服务端集成测试。运行 `pnpm --filter @halfacre/web test` 与隔离浏览器入口，实际结果另行记录。
 
 ## 维护清单
 

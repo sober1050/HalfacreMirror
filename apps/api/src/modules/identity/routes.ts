@@ -1,16 +1,9 @@
 import { requestActor, requestMutation } from '../../platform/http/authorization.js';
-import { endpointBindings } from './services/resources.js';
 import { registerRoute } from '../../platform/http/contracts.js';
-import type { FastifyInstance, FastifyRequest } from 'fastify';
-import type { Connection } from '../../platform/database/client.js';
-import type { AuthenticatedActor } from './public.js';
+import type { FastifyInstance } from 'fastify';
 import type { IssuedSession } from '../../platform/http/actor.js';
-import { forbidden } from '../../platform/http/errors.js';
-import { SessionStore } from './sessions/store.js';
 import { z } from 'zod';
 import {
-  PAGE_BINDINGS,
-  ACTION_BINDINGS,
   createResourceSchema,
   updateResourceSchema,
   updateAccountRolesSchema,
@@ -29,7 +22,6 @@ import {
   listRolesPageQuerySchema,
   entityIdSchema,
 } from '@halfacre/contracts';
-import type { Runtime } from '../../platform/database/runtime.js';
 import {
   requestToken,
   requestTokens,
@@ -37,26 +29,12 @@ import {
   clearSession,
   setSession,
 } from '../../platform/http/session.js';
-import { IdentityService, hashPassword } from './services/service.js';
-import {
-  listAccounts,
-  listAccountsPage,
-  listRoles,
-  listRolesPage,
-  userForAccount,
-  assertManageableAccount,
-  listResources,
-  accountsWithScope,
-  roleWithScope,
-  resourceTree,
-  effectiveOwnedResourceIds,
-} from './repositories/repository.js';
+import { hashPassword, type IdentityService } from './services/service.js';
 const path = z.object({ id: entityIdSchema });
 export function registerRoutes(
   app: FastifyInstance,
-  runtime: Runtime,
+  production: boolean,
   service: IdentityService,
-  sessions: SessionStore,
 ) {
   registerRoute(
     app,
@@ -70,23 +48,12 @@ export function registerRoutes(
         requestTokens(request),
         request.headers['user-agent'] ?? '',
       );
-      setSession(reply, runtime.config.production, result);
+      setSession(reply, production, result);
       return result.snapshot;
     },
   );
-  async function managementRead<T>(
-    request: FastifyRequest,
-    action: (connection: Connection, actor: AuthenticatedActor) => Promise<T>,
-  ) {
-    return runtime.transactions.readSnapshot(async (context) => {
-      const connection = runtime.transactions.connection(context);
-      const actor = await userForAccount(connection, requestActor(request).id);
-      if (!actor) forbidden();
-      return action(connection, { ...actor, sessionId: requestActor(request).sessionId });
-    });
-  }
   registerRoute(app, 'get__api_auth_me', (request) =>
-    sessions.snapshot(requestToken(request), expectedSession(request)),
+    service.sessionSnapshot(requestToken(request), expectedSession(request)),
   );
   registerRoute(
     app,
@@ -94,19 +61,19 @@ export function registerRoutes(
     { config: { rateLimit: { max: 60, timeWindow: '1 minute' } } },
     async (request, reply) => {
       const issued = request.prepared as IssuedSession;
-      setSession(reply, runtime.config.production, issued);
+      setSession(reply, production, issued);
       return issued.snapshot;
     },
   );
   registerRoute(app, 'post__api_auth_logout', async (_request, reply) => {
-    clearSession(reply, runtime.config.production);
+    clearSession(reply, production);
     return { ok: true };
   });
   registerRoute(app, 'get__api_auth_sessions', (request) =>
-    sessions.list(requestActor(request).id, requestActor(request).sessionId),
+    service.listOwnSessions(requestActor(request)),
   );
   registerRoute(app, 'delete__api_auth_sessions_id', async (request) => {
-    await sessions.revokeOwn(
+    await service.revokeOwnSessions(
       requestToken(request),
       path.parse(request.params).id,
       expectedSession(request),
@@ -114,16 +81,12 @@ export function registerRoutes(
     return { ok: true };
   });
   registerRoute(app, 'post__api_auth_logout_all', async (request, reply) => {
-    await sessions.revokeOwn(requestToken(request), 'all', expectedSession(request));
-    clearSession(reply, runtime.config.production);
+    await service.revokeOwnSessions(requestToken(request), 'all', expectedSession(request));
+    clearSession(reply, production);
     return { ok: true };
   });
   registerRoute(app, 'get__api_accounts_id_sessions', (request) =>
-    managementRead(request, async (connection, actor) => {
-      const id = path.parse(request.params).id;
-      await assertManageableAccount(connection, actor, id);
-      return sessions.list(id, actor.sessionId);
-    }),
+    service.listAccountSessions(requestActor(request), path.parse(request.params).id),
   );
   registerRoute(app, 'delete__api_accounts_id_sessions_sessionId', (request) =>
     requestMutation(request, (context, actor) => {
@@ -155,22 +118,13 @@ export function registerRoutes(
     },
   );
   registerRoute(app, 'get__api_accounts', (request) =>
-    managementRead(request, async (connection, actor) =>
-      accountsWithScope(
-        connection,
-        await listAccounts(connection, listAccountsQuerySchema.parse(request.query)),
-        actor,
-      ),
-    ),
+    service.listAccounts(requestActor(request), listAccountsQuerySchema.parse(request.query)),
   );
   registerRoute(app, 'get__api_accounts_page', (request) =>
-    managementRead(request, async (connection, actor) => {
-      const result = await listAccountsPage(
-        connection,
-        listAccountsPageQuerySchema.parse(request.query),
-      );
-      return { ...result, items: await accountsWithScope(connection, result.items, actor) };
-    }),
+    service.listAccountsPage(
+      requestActor(request),
+      listAccountsPageQuerySchema.parse(request.query),
+    ),
   );
   registerRoute(
     app,
@@ -219,17 +173,10 @@ export function registerRoutes(
     },
   );
   registerRoute(app, 'get__api_roles', (request) =>
-    managementRead(request, async (connection, actor) =>
-      (await listRoles(connection, listRolesQuerySchema.parse(request.query))).map((role) =>
-        roleWithScope(role, actor),
-      ),
-    ),
+    service.listRoles(requestActor(request), listRolesQuerySchema.parse(request.query)),
   );
   registerRoute(app, 'get__api_roles_page', (request) =>
-    managementRead(request, async (connection, actor) => {
-      const result = await listRolesPage(connection, listRolesPageQuerySchema.parse(request.query));
-      return { ...result, items: result.items.map((role) => roleWithScope(role, actor)) };
-    }),
+    service.listRolesPage(requestActor(request), listRolesPageQuerySchema.parse(request.query)),
   );
   registerRoute(
     app,
@@ -292,17 +239,9 @@ export function registerRoutes(
     ),
   );
   registerRoute(app, 'get__api_resources', (request) =>
-    managementRead(request, async (connection, actor) => {
-      const all = await listResources(connection);
-      const owned = effectiveOwnedResourceIds(actor);
-      return resourceTree(all, owned, owned, actor.isAdmin);
-    }),
+    service.listResources(requestActor(request)),
   );
-  registerRoute(app, 'get__api_resource_bindings', async () => ({
-    pages: PAGE_BINDINGS,
-    actions: ACTION_BINDINGS,
-    endpoints: endpointBindings(),
-  }));
+  registerRoute(app, 'get__api_resource_bindings', async () => service.resourceBindings());
   registerRoute(app, 'post__api_resources', (request, reply) =>
     requestMutation(
       request,

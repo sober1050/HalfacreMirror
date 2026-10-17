@@ -4,7 +4,7 @@
 
 ## 职责与边界
 
-[审计能力](../../apps/api/src/modules/audit/capabilities/AuditCapability.ts)保存账户、角色、资源和授权操作的成功事件，与业务写入同事务。查询要求审计 API 资源，可通过普通角色委派；不收集教师班级、学生、出勤或随机点名内容。
+[审计能力](../../apps/api/src/modules/audit/capabilities/AuditCapability.ts)委托 [AuditService](../../apps/api/src/modules/audit/services/service.ts) 保存账户、角色、资源和授权操作的成功事件，与业务写入同事务。查询要求审计 API 资源，可通过普通角色委派；不收集教师班级、学生、出勤或随机点名内容。
 
 ## 公开接口
 
@@ -13,7 +13,7 @@
 | `AuditCapability.record(context,event)` | AuditInput，返回 Promise<void>                                                     | 必须是当前有效写事务；事件落库失败令业务回滚    |
 | `GET /api/audit/events`                 | actorId/action/targetId/from/to/sort/page/pageSize；返回 items/total/page/pageSize | 认证后具备审计查询资源；页大小默认 20、最大 100 |
 
-[公开类型](../../apps/api/src/modules/audit/public.ts)明确 actorId、actorName、action、targetType、targetId、traceId 和 changes。actorId/actorName 来自已认证操作者，traceId 来自服务器请求，targetType 为 account/role/resource；changes 由身份用例显式挑选可审计字段，不能直接复制 body 或数据库行。action 使用共享枚举；ID/时间由能力分配，调用者不注入主键或发生时间。时间过滤使用 `[from,to)`。
+[公开类型](../../apps/api/src/modules/audit/public.ts)明确 actorId、actorName、action、targetType、targetId、traceId 和 changes。actorId/actorName 来自已认证操作者，traceId 来自服务器请求，targetType 为 account/role/resource；changes 由身份用例显式挑选可审计字段，不能直接复制 body 或数据库行。action 使用共享枚举；ID/时间由能力委托的 AuditService 分配，调用者不注入主键或发生时间。时间过滤使用 `[from,to)`。
 
 ## 使用示例
 
@@ -25,7 +25,7 @@
 
 ## 真实消费者
 
-[审计模块装配](../../apps/api/src/modules/audit/module.ts)向 bootstrap 提供 capability 和 HTTP 注册；[identity 装配](../../apps/api/src/modules/identity/module.ts)通过注入获得它。三语审计页面使用相同查询契约。
+[审计模块装配](../../apps/api/src/modules/audit/module.ts)向 bootstrap 提供 capability，并委托[审计路由](../../apps/api/src/modules/audit/routes.ts)注册 HTTP；查询和记录统一通过 AuditService。[identity 装配](../../apps/api/src/modules/identity/module.ts)接收注入的审计 capability，身份服务通过它记录操作。三语审计页面使用相同查询契约。
 
 ## 验证方式
 

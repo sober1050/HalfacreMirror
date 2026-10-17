@@ -154,6 +154,47 @@ async function expectRestartAboveStage(page: Page) {
   expect(controlBounds!.y + controlBounds!.height).toBeLessThanOrEqual(sceneBounds!.y);
 }
 
+for (const width of [1440, 390]) {
+  test(`${width}px 历史搜索不改变本轮已点名单和全屏统计`, async ({ page, context }, testInfo) => {
+    const session = await mockApi(context);
+    const previous = await seedRepeatedDraws(page);
+    await page.setViewportSize({ width, height: 900 });
+    await openClass(page);
+    const table = page.locator('.data-table');
+    const search = table.getByRole('searchbox', { name: '搜索随机点名记录', exact: true });
+    await search.fill('边界乙');
+    await table.getByRole('button', { name: '查询列表', exact: true }).click();
+    await expect(records(page).locator('tbody tr[data-row-key]')).toHaveCount(1);
+    await expect(table.locator('.table-pagination')).toContainText('共 1 次 · 点到 1 人');
+
+    const roster = page.getByRole('complementary', { name: '已点名单', exact: true });
+    const people = roster.getByRole('listitem');
+    await page.getByRole('button', { name: '查看已点名单', exact: true }).click();
+    await expect(roster).toContainText('已点到 2 人 · 共 3 次');
+    await expect(people).toHaveCount(2);
+    await expect(people.nth(0)).toContainText('边界甲');
+    await expect(people.nth(0)).toContainText('2 次');
+    await expect(people.nth(1)).toContainText('边界乙');
+    await roster.getByRole('button', { name: '关闭已点名单，返回点名', exact: true }).click();
+
+    await search.fill('没有匹配的学生');
+    await table.getByRole('button', { name: '查询列表', exact: true }).click();
+    await expect(records(page).locator('tbody tr[data-row-key]')).toHaveCount(0);
+    await expect(table.locator('.table-pagination')).toContainText('共 0 次 · 点到 0 人');
+    await page.getByRole('button', { name: '全屏点名', exact: true }).click();
+    await expectNativeFullscreen(page);
+    if (width < 960) await page.getByRole('button', { name: '查看已点名单', exact: true }).click();
+    await expect(roster).toBeInViewport();
+    await expect(roster).toContainText('已点到 2 人 · 共 3 次');
+    await expect(people).toHaveCount(2);
+    await expect(people.nth(0)).toContainText('边界甲');
+    await expect(people.nth(0)).toContainText('2 次');
+    await page.screenshot({ path: testInfo.outputPath('history-filter-roster.png') });
+    expect(await storedHistory(page)).toEqual(previous);
+    expect(session.unexpectedWrites).toEqual([]);
+  });
+}
+
 test('桌面原生全屏可以切换模式、查看合并名单和取消或确认重新开始', async ({
   page,
   context,

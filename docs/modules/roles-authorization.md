@@ -32,6 +32,8 @@
 
 `Role` 包含 `id/code/name/description/builtIn/resourceIds/accountCount/manageable/assignable`。账户计数包括停用账户；code 创建后保持稳定，名称与说明可编辑。`admin` 和 `teacher` 是保留角色 code，内建角色名称与说明不可编辑且不可删除。admin 角色始终具有完整能力，resourceIds 响应为当前全部资源 ID，资源授权只读；teacher 的资源可授予与撤销。最后启用管理员保护不依赖浏览器展示。
 
+创建与更新的 name trim 后为 1–40 位，description trim 后最多 200 位、缺省为空；两者均拒绝 NUL，返回 `400 VALIDATION_FAILED` 与 `INVALID_CHARACTERS` 字段问题。非法文本在应用输入边界拒绝，不进入数据库写入。
+
 角色列表保留完整数组与分页两种端点。数组用于账户角色选择器，分页用于角色表格；二者都支持显式提交的字面搜索。分页使用 `page/pageSize/sort`，默认每页 10 条，最多 100；排序白名单为角色、说明和关联账户数，数据库对完整筛选结果排序后分页，并用 ID 打破平局。
 
 | 方法与路径                     | 输入与响应                              | 授权边界                                        |

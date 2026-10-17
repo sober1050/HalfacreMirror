@@ -15,6 +15,20 @@ API 是 Fastify、PostgreSQL 与 Redis 组成的模块化单体。[进程入口]
 
 模块实例通过参数注入。`module.ts` 是装配入口，不是其他模块调用业务的入口；公开能力不能泄漏模型、仓储、SQL、数据库连接或 ORM 事务对象。[边界检查器](../../scripts/check-boundaries.mjs)检查跨模块引用、类型闭包、依赖环和外键声明。
 
+业务模块内部按以下职责分层，简单读取和转发也保留统一应用入口：
+
+| 入口                       | 责任与依赖                                                                                                                                     |
+| -------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| `module.ts`                | 构造服务和能力、连接依赖、委托 `registerRoutes`；不编写 HTTP handler 或业务查询                                                                |
+| `routes.ts`                | 解析共享输入、提取可信身份与 context、调用本模块 service、适配状态码和 Cookie；不依赖仓储、模型、数据库 Runtime/Connection、会话存储或投影实现 |
+| `services/`                | 业务用例，包括简单查询、管理范围、结果组装和跨模块协作；解析当前事务连接并调用所属仓储，不反向依赖 HTTP handler 或 Fastify                     |
+| 公开业务 capability        | 对外保持 `public.ts` 契约，在模块内委托 service；调用方通过注入访问，不越过目标模块应用入口                                                    |
+| `repositories/`、`models/` | 所属数据的持久化、归属过滤和私有表；不承担 HTTP 适配                                                                                           |
+
+`IdentityCapability` 是统一认证与事务基础入口，保留安全锁、当前身份与管理范围重验、业务回调和提交后发布职责。身份模块的 `SessionStore`、projection/outbox 是内部会话与同步基础设施，由应用服务或该统一入口使用；普通路由不能直接调用它们。refresh/logout 的守卫已经执行认证协议，handler 只适配 Cookie 和响应。`seedIdentity` 由 identity module 显式重导出供 bootstrap 维护，不作为 HTTP 业务捷径。服务可以读取 `routeContracts` 的声明式端点元数据，但不能依赖其 HTTP 注册执行器。
+
+`pnpm boundaries:check` 使用 TypeScript 解析路径与符号，检查上述入口的静态依赖及连接、事务、HTTP 注册调用，并沿中间辅助文件追踪别名和重导出；合法 service 入口终止上层持久化依赖追踪。允许与违规案例见[边界测试](../../tests/boundaries.test.mjs)。门禁不能判断任意业务逻辑是否放在正确层，事务使用和用例归属仍须结合真实消费者评审。
+
 ## 模块与数据所有权
 
 | 模块             | 拥有的业务与数据                                               | 其他模块如何协作                                                       |
@@ -29,14 +43,16 @@ API 是 Fastify、PostgreSQL 与 Redis 组成的模块化单体。[进程入口]
 
 ## 读写调用路径
 
-路由负责描述符注册、HTTP 参数解析、身份入口和响应状态。当前简单读取或修改可以在路由中直接调用本模块仓储；需要组织多个操作、审计、快照或跨模块影响时使用 service。不要为一个转发操作机械增加层，也不要把已有业务不变量搬到页面。
+业务调用遵循 `routes → service → repository`；跨模块调用为 `service → 目标公开 capability → 目标 service`。路由负责描述符注册、HTTP 参数解析、身份入口和响应状态；应用服务拥有统一用例入口，不因当前方法只有转发就跳过该层。模块无自有数据时不建立空仓储，例如随机点名服务只组合班级公开能力。
 
-- **学生分页读取：** [班级路由](../../apps/api/src/modules/classes/routes.ts)通过注册层的资源鉴权，使用 `requestActor` 取得当前账户，解析共享查询 schema，再把 `user.id` 和父班级 ID 传给本模块仓储。仓储检查归属，对完整匹配集计数、排序并分页。
-- **学生修改：** 同一路由由注册层创建 `identity.mutate` 写事务，在 `requestMutation` 回调内使用 `transactions.connection(context)` 调仓储；回调外不能持有已认证用户快照代替锁内验证。
+- **学生分页读取：** [班级路由](../../apps/api/src/modules/classes/routes.ts)通过注册层的资源鉴权，使用 `requestActor` 取得当前账户，解析共享查询 schema，再调用 `ClassesService.listStudentsPage`。服务取得读连接并传递 owner/classId，仓储检查归属，对完整匹配集计数、排序并分页。
+- **学生修改：** 同一路由由注册层创建 `identity.mutate` 写事务，在 `requestMutation` 回调内调用 `ClassesService.updateStudent`；服务通过 `transactions.connection(context)` 使用当前事务。回调外不能持有已认证用户快照代替锁内验证。
 - **删除学生：** [ClassesService](../../apps/api/src/modules/classes/services/service.ts)先确认归属，调用删除影响端口，再删除学生。历史来源引用和当前实体共同提交或回滚。
 - **开始出勤：** [AttendanceService](../../apps/api/src/modules/attendance/services/service.ts)在当前 context 读取完整名册，创建快照并保存幂等请求映射；该调用不额外要求班级管理页面授权。
 
 [HTTP 契约能力](../backend/errors.md)负责响应校验与统一错误；handler 仍需显式执行共享 schema 的 `parse`。具体接入步骤见[接口与列表查询](../guides/api-and-list-query.md)。
+
+身份管理读取由 `IdentityService` 在一致数据库快照内重建操作者和目标范围；个人会话读取经服务委托 Redis，不为分层引入数据库访问。[审计服务](../../apps/api/src/modules/audit/services/service.ts)统一查询与当前事务写入；[随机点名服务](../../apps/api/src/modules/random-roll-call/services/service.ts)组合完整名册并投影精简响应。
 
 ## 事务、关联与资源
 

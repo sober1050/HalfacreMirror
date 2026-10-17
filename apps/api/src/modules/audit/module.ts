@@ -1,21 +1,12 @@
-import { requestActor } from '../../platform/http/authorization.js';
-import { registerRoute } from '../../platform/http/contracts.js';
 import type { FastifyInstance } from 'fastify';
-import { listAuditEventsQuerySchema } from '@halfacre/contracts';
 import type { Runtime } from '../../platform/database/runtime.js';
 import { AuditCapability } from './capabilities/AuditCapability.js';
-import { listEvents } from './repositories/repository.js';
+import { AuditService } from './services/service.js';
+import { registerRoutes } from './routes.js';
 export function createAuditModule(runtime: Runtime) {
+  const service = new AuditService(runtime);
   return {
-    capability: new AuditCapability(runtime),
-    register(app: FastifyInstance) {
-      registerRoute(app, 'get__api_audit_events', async (request) => {
-        requestActor(request);
-        return listEvents(
-          runtime.transactions.connection(),
-          listAuditEventsQuerySchema.parse(request.query),
-        );
-      });
-    },
+    capability: new AuditCapability(service),
+    register: (app: FastifyInstance) => registerRoutes(app, service),
   };
 }

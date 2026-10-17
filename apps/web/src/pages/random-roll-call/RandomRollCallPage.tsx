@@ -286,11 +286,10 @@ function RandomSession({
   const matchingHistory = state.history.filter((entry) =>
     `${entry.name} ${entry.studentNumber}`.toLocaleLowerCase().includes(submittedHistorySearch),
   );
-  const history = (
-    drawing
-      ? matchingHistory.filter((entry) => entry.drawId !== state.history.at(-1)?.drawId)
-      : [...matchingHistory]
-  ).reverse();
+  const revealedHistory = (drawing ? state.history.slice(0, -1) : [...state.history]).reverse();
+  const history = revealedHistory.filter((entry) =>
+    `${entry.name} ${entry.studentNumber}`.toLocaleLowerCase().includes(submittedHistorySearch),
+  );
   const uniqueCount = new Set(matchingHistory.map((entry) => entry.id)).size;
   const blocked = disabled || pending || Boolean(storageError);
   const isFullscreen = fullscreen || expanded;
@@ -298,7 +297,7 @@ function RandomSession({
     string,
     { student: RandomRollCallState['history'][number]; count: number }
   >();
-  for (const entry of history) {
+  for (const entry of revealedHistory) {
     const previous = calledStudents.get(entry.id);
     if (previous) previous.count += 1;
     else calledStudents.set(entry.id, { student: entry, count: 1 });
@@ -472,7 +471,7 @@ function RandomSession({
                 <p>
                   {t('random-roll-call:selectedStudentsDraws', {
                     v0: calledStudents.size,
-                    v1: history.length,
+                    v1: revealedHistory.length,
                   })}
                 </p>
               </div>

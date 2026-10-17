@@ -11,27 +11,17 @@ import {
   listStudentsPageQuerySchema,
   entityIdSchema,
 } from '@halfacre/contracts';
-import type { Runtime } from '../../platform/database/runtime.js';
 import type { ClassesService } from './services/service.js';
-import * as repository from './repositories/repository.js';
 const path = z.object({ id: entityIdSchema });
 const studentPath = path.extend({ studentId: entityIdSchema });
-export function registerRoutes(app: FastifyInstance, runtime: Runtime, service: ClassesService) {
+export function registerRoutes(app: FastifyInstance, service: ClassesService) {
   registerRoute(app, 'get__api_classes', async (request) => {
     const user = requestActor(request);
-    return repository.listClasses(
-      runtime.transactions.connection(),
-      user.id,
-      listClassesQuerySchema.parse(request.query),
-    );
+    return service.listClasses(user.id, listClassesQuerySchema.parse(request.query));
   });
   registerRoute(app, 'get__api_classes_id', async (request) => {
     const user = requestActor(request);
-    return repository.findClass(
-      runtime.transactions.connection(),
-      user.id,
-      path.parse(request.params).id,
-    );
+    return service.findClass(user.id, path.parse(request.params).id);
   });
   registerRoute(
     app,
@@ -45,8 +35,8 @@ export function registerRoutes(app: FastifyInstance, runtime: Runtime, service: 
   );
   registerRoute(app, 'patch__api_classes_id', (request) =>
     requestMutation(request, (context, user) =>
-      repository.updateClass(
-        runtime.transactions.connection(context),
+      service.updateClass(
+        context,
         user.id,
         path.parse(request.params).id,
         classSchema.parse(request.body),
@@ -61,8 +51,7 @@ export function registerRoutes(app: FastifyInstance, runtime: Runtime, service: 
   );
   registerRoute(app, 'get__api_classes_id_students', async (request) => {
     const user = requestActor(request);
-    return repository.listStudents(
-      runtime.transactions.connection(),
+    return service.listStudents(
       user.id,
       path.parse(request.params).id,
       listStudentsQuerySchema.parse(request.query),
@@ -70,8 +59,7 @@ export function registerRoutes(app: FastifyInstance, runtime: Runtime, service: 
   });
   registerRoute(app, 'get__api_classes_id_students_page', async (request) => {
     const user = requestActor(request);
-    return repository.listStudentsPage(
-      runtime.transactions.connection(),
+    return service.listStudentsPage(
       user.id,
       path.parse(request.params).id,
       listStudentsPageQuerySchema.parse(request.query),
@@ -80,7 +68,7 @@ export function registerRoutes(app: FastifyInstance, runtime: Runtime, service: 
   registerRoute(app, 'get__api_classes_id_students_studentId', async (request) => {
     const user = requestActor(request);
     const { id, studentId } = studentPath.parse(request.params);
-    return repository.findStudent(runtime.transactions.connection(), user.id, id, studentId);
+    return service.findStudent(user.id, id, studentId);
   });
   registerRoute(
     app,
@@ -116,8 +104,8 @@ export function registerRoutes(app: FastifyInstance, runtime: Runtime, service: 
   registerRoute(app, 'patch__api_classes_id_students_studentId', (request) =>
     requestMutation(request, (context, user) => {
       const { id, studentId } = studentPath.parse(request.params);
-      return repository.updateStudent(
-        runtime.transactions.connection(context),
+      return service.updateStudent(
+        context,
         user.id,
         id,
         studentId,

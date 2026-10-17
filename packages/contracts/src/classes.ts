@@ -9,11 +9,11 @@ import {
   utcInstantSchema,
 } from './common.js';
 
-export const classSchema = z.strictObject({ name: textSchema.pipe(z.string().min(1).max(60)) });
+export const classSchema = z.strictObject({ name: textSchema.min(1).max(60) });
 export const studentSchema = z.strictObject({
-  name: textSchema.pipe(z.string().min(1).max(60)),
-  studentNumber: textSchema.pipe(z.string().max(40)).default(''),
-  notes: textSchema.pipe(z.string().max(500)).default(''),
+  name: textSchema.min(1).max(60),
+  studentNumber: textSchema.max(40).default(''),
+  notes: textSchema.max(500).default(''),
 });
 export const MAX_STUDENT_IMPORT_ROWS = 1000;
 export const importStudentsSchema = z.strictObject({

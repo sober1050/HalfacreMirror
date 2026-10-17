@@ -6,6 +6,8 @@
 
 公共业务能力让调用方在不访问其他模块表的情况下完成协作。类型从各模块 `public.ts` 导入，实例由 [bootstrap](../../apps/api/src/bootstrap/application.ts)注入；调用方不能导入 capability 实现、service、repository 或模型。
 
+业务 capability 在目标模块内委托同一应用服务：班级适配进入 `ClassesService`，点名删除影响进入 `AttendanceService`，审计适配进入 `AuditService`。HTTP 路由也通过本模块服务进入这些用例；能力适配不另建事务或自行取得数据库连接。统一身份认证/事务入口的职责另见[后端架构](../architecture/backend.md)。
+
 本页说明班级名册与点名删除影响。身份入口见[认证与授权](authorization.md)，审计记录见[审计能力](audit.md)。运行时连接、Clock、发号器等平台能力由装配注入，不是跨模块业务 DTO。
 
 ## 公开接口
@@ -23,7 +25,7 @@
 
 ## 使用示例
 
-**独立名册读取。** [随机点名模块](../../apps/api/src/modules/random-roll-call/module.ts)先通过模块注册的随机点名查询端点完成身份与资源鉴权，解析 classId 和空查询，再调用 `getOwnedRoster(undefined, user.id, classId)`。HTTP 响应只投影 `id/name/studentNumber`。它不要求班级管理页面授权，也不返回备注和创建时间。
+**独立名册读取。** [随机点名路由](../../apps/api/src/modules/random-roll-call/routes.ts)通过注册守卫完成身份与资源鉴权，解析 classId 和空查询，再调用[随机点名服务](../../apps/api/src/modules/random-roll-call/services/service.ts)。服务通过 `getOwnedRoster(undefined, user.id, classId)` 取得完整名册并投影 `id/name/studentNumber`。它不要求班级管理页面授权，也不返回备注和创建时间。
 
 **写入快照。** [出勤服务](../../apps/api/src/modules/attendance/services/service.ts)由已通过开始出勤端点资源鉴权的 `mutate` 回调调用；`start(context, ownerId, input)` 把同一个 context 传给 `getOwnedRoster`，随后将班名、学生姓名/学号保存为自身快照。
 
@@ -39,12 +41,12 @@
 
 ## 真实消费者
 
-| 调用方        | 源码                                                                           | 责任                                                   |
-| ------------- | ------------------------------------------------------------------------------ | ------------------------------------------------------ |
-| 出勤创建      | [AttendanceService](../../apps/api/src/modules/attendance/services/service.ts) | 权限已由路由取得，在同一写事务内读取名册并保存快照     |
-| 随机名册      | [随机点名模块](../../apps/api/src/modules/random-roll-call/module.ts)          | 使用工具自身权限、可信 owner 和精简 HTTP 投影          |
-| 班级/学生删除 | [ClassesService](../../apps/api/src/modules/classes/services/service.ts)       | 先确认源资源，再调用影响端口，最后删本模块数据         |
-| 实例装配      | [bootstrap](../../apps/api/src/bootstrap/application.ts)                       | 连接班级端口和点名能力，注册 identity 保护的 HTTP 路由 |
+| 调用方        | 源码                                                                                     | 责任                                                   |
+| ------------- | ---------------------------------------------------------------------------------------- | ------------------------------------------------------ |
+| 出勤创建      | [AttendanceService](../../apps/api/src/modules/attendance/services/service.ts)           | 权限已由路由取得，在同一写事务内读取名册并保存快照     |
+| 随机名册      | [RandomRollCallService](../../apps/api/src/modules/random-roll-call/services/service.ts) | 使用工具自身权限、可信 owner 和精简响应投影            |
+| 班级/学生删除 | [ClassesService](../../apps/api/src/modules/classes/services/service.ts)                 | 先确认源资源，再调用影响端口，最后删本模块数据         |
+| 实例装配      | [bootstrap](../../apps/api/src/bootstrap/application.ts)                                 | 连接班级端口和点名能力，注册 identity 保护的 HTTP 路由 |
 
 ## 验证方式
 

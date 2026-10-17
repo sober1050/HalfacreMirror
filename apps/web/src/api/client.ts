@@ -39,6 +39,13 @@ export async function request<T>(path: string, options: RequestOptions = {}): Pr
         throw new RequestError({ code: 'SESSION_CHANGED' }, 409);
       return result;
     } catch (retryFailure) {
+      if (options.signal?.aborted || generation !== getSessionGeneration()) throw retryFailure;
+      if (
+        retryFailure instanceof RequestError &&
+        retryFailure.status === 403 &&
+        !path.startsWith('/auth/')
+      )
+        window.dispatchEvent(new Event('access-changed'));
       if (
         retryFailure instanceof RequestError &&
         retryFailure.code === 'SESSION_CHANGED' &&

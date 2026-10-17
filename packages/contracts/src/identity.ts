@@ -7,6 +7,7 @@ import {
   sortQuerySchema,
   utcInstantSchema,
   successSchema,
+  textSchema,
 } from './common.js';
 import { actionKeys, resourceSchema } from './access.js';
 
@@ -36,12 +37,12 @@ export const listRolesPageQuerySchema = listRolesQuerySchema.extend({
 });
 export const createAccountSchema = z.object({
   username: usernameSchema,
-  displayName: z.string().trim().min(1).max(60),
+  displayName: textSchema.min(1).max(60),
   password: passwordSchema,
   roleIds: z.array(entityIdSchema).max(30),
 });
 export const updateAccountSchema = z.strictObject({
-  displayName: z.string().trim().min(1).max(60),
+  displayName: textSchema.min(1).max(60),
 });
 export const updateAccountRolesSchema = z.strictObject({
   roleIds: z.array(entityIdSchema).max(30),
@@ -56,8 +57,8 @@ export const createRoleSchema = z.object({
     .min(2)
     .max(40)
     .regex(/^[a-z][a-z0-9_-]*$/),
-  name: z.string().trim().min(1).max(40),
-  description: z.string().trim().max(200).default(''),
+  name: textSchema.min(1).max(40),
+  description: textSchema.max(200).default(''),
 });
 export const updateRoleSchema = createRoleSchema.omit({ code: true });
 export const resetPasswordSchema = z.object({ password: passwordSchema });

@@ -6,14 +6,23 @@ import {
   accountSchema,
   apiErrorSchema,
   auditEventsResultSchema,
+  classSchema,
+  createAccountSchema,
+  createResourceSchema,
+  createRoleSchema,
   entityIdSchema,
   grantResourcesSchema,
   listAuditEventsQuerySchema,
+  listSearchSchema,
   loginSchema,
+  passwordSchema,
   sessionUserSchema,
   startAttendanceSchema,
   studentSchema,
+  updateAccountSchema,
   updateAttendanceEntrySchema,
+  updateResourceSchema,
+  updateRoleSchema,
   validationIssues,
 } from '../src/index.js';
 
@@ -64,6 +73,96 @@ test('student input retains trimming, defaults, strict fields and NUL protection
   assert.equal(invalid.success, false);
   if (!invalid.success)
     assert.equal(validationIssues(invalid.error)[0]?.code, 'INVALID_CHARACTERS');
+});
+
+test('business text preserves input JSON Schema limits and normalized runtime boundaries', () => {
+  for (const [schema, minimum, maximum] of [
+    [classSchema.shape.name, 1, 60],
+    [studentSchema.shape.name, 1, 60],
+    [studentSchema.shape.studentNumber, undefined, 40],
+    [studentSchema.shape.notes, undefined, 500],
+    [updateAttendanceEntrySchema.shape.absenceReason, undefined, 500],
+    [listSearchSchema, undefined, 200],
+  ] as const) {
+    const input = z.toJSONSchema(schema, { io: 'input' });
+    assert.equal(input.minLength, minimum);
+    assert.equal(input.maxLength, maximum);
+    const longest = 'x'.repeat(maximum);
+    assert.equal(schema.parse(` ${longest} `), longest);
+    assert.equal(schema.safeParse(`${longest}x`).success, false);
+    assert.equal(schema.safeParse('   ').success, minimum === undefined);
+    const invalid = schema.safeParse('a\0b');
+    assert.equal(invalid.success, false);
+    if (!invalid.success)
+      assert.deepEqual(validationIssues(invalid.error), [{ path: [], code: 'INVALID_CHARACTERS' }]);
+  }
+  assert.equal(listSearchSchema.parse(undefined), undefined);
+  assert.deepEqual(updateAttendanceEntrySchema.parse({ status: 'present' }), { status: 'present' });
+});
+
+test('management text rejects NUL on create and update without changing normalization or wire limits', () => {
+  const password = '  Keep spaces 123!  ';
+  const account = {
+    username: ' TEACHER ',
+    displayName: ' Teacher ',
+    password,
+    roleIds: [],
+  };
+  const role = { code: 'teacher-role', name: ' Teacher role ' };
+  const resource = { code: 'group.custom', name: ' Custom ', type: 'group' };
+  for (const [schema, input, fields] of [
+    [createAccountSchema, account, ['displayName']],
+    [updateAccountSchema, { displayName: account.displayName }, ['displayName']],
+    [createRoleSchema, role, ['name', 'description']],
+    [updateRoleSchema, { name: role.name }, ['name', 'description']],
+    [createResourceSchema, resource, ['name']],
+    [updateResourceSchema, resource, ['name']],
+  ] as const) {
+    for (const field of fields) {
+      const result = schema.safeParse({ ...input, [field]: 'A\0B' });
+      assert.equal(result.success, false, field);
+      if (!result.success)
+        assert.deepEqual(validationIssues(result.error), [
+          { path: [field], code: 'INVALID_CHARACTERS' },
+        ]);
+    }
+  }
+  assert.deepEqual(createAccountSchema.parse(account), {
+    ...account,
+    username: 'teacher',
+    displayName: 'Teacher',
+  });
+  assert.deepEqual(updateAccountSchema.parse({ displayName: ' Teacher ' }), {
+    displayName: 'Teacher',
+  });
+  assert.deepEqual(createRoleSchema.parse(role), {
+    ...role,
+    name: 'Teacher role',
+    description: '',
+  });
+  assert.deepEqual(updateRoleSchema.parse({ name: ' Role ', description: ' Notes ' }), {
+    name: 'Role',
+    description: 'Notes',
+  });
+  const parsedResource = createResourceSchema.parse(resource);
+  assert.equal(parsedResource.name, 'Custom');
+  assert.equal(parsedResource.parentId, null);
+  assert.equal(parsedResource.iconKey, null);
+  assert.equal(parsedResource.sortOrder, 0);
+  assert.deepEqual(updateResourceSchema.parse(resource), parsedResource);
+  assert.equal(passwordSchema.parse(password), password);
+  assert.equal(loginSchema.parse({ username: 'teacher', password }).password, password);
+  for (const [schema, field, minimum, maximum] of [
+    [createAccountSchema, 'displayName', 1, 60],
+    [createRoleSchema, 'name', 1, 40],
+    [createRoleSchema, 'description', undefined, 200],
+    [createResourceSchema, 'name', 1, 100],
+  ] as const) {
+    const property = z.toJSONSchema(schema, { io: 'input' }).properties?.[field];
+    assert.ok(property && typeof property === 'object');
+    assert.equal(property.minLength, minimum);
+    assert.equal(property.maxLength, maximum);
+  }
 });
 
 test('validation issues are machine data and never contain Zod messages or submitted secrets', () => {

@@ -48,7 +48,7 @@
 
 ## 验证方式
 
-`pnpm --filter @halfacre/api test:unit` 覆盖配置、诊断与契约生成；[配置测试](../../apps/api/test/config-redis.test.ts)还验证环境文件的加载优先级和缺文件行为。`pnpm test:integration` 在独立库运行真实 HTTP/数据库验证。生产制品另由发布测试验证，普通构建不证明代理和 TLS。
+`pnpm --filter @halfacre/api test:unit` 覆盖配置、诊断与契约生成；[配置测试](../../apps/api/test/config-redis.test.ts)还验证环境文件的加载优先级、缺文件行为及加载异常的稳定启动诊断。`pnpm test:integration` 在独立库运行真实 HTTP/数据库验证。生产制品另由发布测试验证，普通构建不证明代理和 TLS。
 
 ## 维护清单
 
