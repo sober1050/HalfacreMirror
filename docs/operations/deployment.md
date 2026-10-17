@@ -6,7 +6,7 @@
 
 [生产Compose](../../compose.production.yaml)提供PostgreSQL17、Redis8、API、Caddy四个服务。Caddy提供Web静态文件和 `/api` 同源反向代理，自动处理公开域名TLS；数据库、Redis与API只在Compose内部网络监听，宿主机只公开80/443。`/api/metrics`在代理侧返回404，内部采集器可直接访问API容器。
 
-[Dockerfile](../../Dockerfile)固定Node与Caddy版本，以冻结锁文件构建；API运行镜像只部署生产依赖，以非root用户运行。Web镜像包含构建后的静态目录和[Caddy配置](../../deploy/Caddyfile)。API制品含 `dist/index.js`、`dist/migrate.js`、`dist/seed.js` 及 `dist/migrations/`。
+[Dockerfile](../../Dockerfile)固定Node与Caddy版本，以冻结锁文件构建；API运行镜像只部署生产依赖，以非root用户运行。Web镜像包含构建后的静态目录和[Caddy配置](../../deploy/Caddyfile)。API制品含 `dist/index.js`、`dist/migrate.js`、`dist/seed.js`、`dist/repair-sessions.js` 及 `dist/migrations/`；会话索引维护的明确配置和停写顺序见[发布手册](release.md#会话索引维护)。
 
 API与数据库统一UTC；客户端显示时区不改变原时间点。API使用节点10，迁移和seed分别使用节点1、2；部署多个发号进程必须分配不同节点，禁止复制水位或绕过占用检查。
 

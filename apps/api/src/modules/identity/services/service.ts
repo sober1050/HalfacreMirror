@@ -2,6 +2,7 @@ import { IdentityProjection } from '../projection/index.js';
 import { SessionStore, type CookieTokens } from '../sessions/store.js';
 import { PAGE_BINDINGS, ACTION_BINDINGS, type Resource } from '@halfacre/contracts';
 import type { AuthenticatedActor } from '../public.js';
+import type { ManagementScope } from './management-scope.js';
 import {
   validateResourceGraph,
   validateResourceName,
@@ -41,14 +42,22 @@ export class IdentityService {
   ) {}
   private managementRead<T>(
     actor: AuthenticatedActor,
-    action: (connection: Connection, current: AuthenticatedActor) => Promise<T>,
+    action: (connection: Connection, current: ManagementScope) => Promise<T>,
   ) {
     return this.runtime.transactions.readSnapshot(async (context) => {
       const connection = this.runtime.transactions.connection(context);
       const current = await repository.userForAccount(connection, actor.id);
       if (!current) forbidden();
-      return action(connection, { ...current, sessionId: actor.sessionId });
+      return action(connection, current);
     });
+  }
+  private async managementScope(context: OperationContext, actor: AuthenticatedActor) {
+    const current = await repository.userForAccount(
+      this.runtime.transactions.connection(context),
+      actor.id,
+    );
+    if (!current) forbidden();
+    return current;
   }
   sessionSnapshot(tokenHash: string | undefined, expectedSession: string) {
     return this.sessions.snapshot(tokenHash, expectedSession);
@@ -62,7 +71,7 @@ export class IdentityService {
   listAccountSessions(actor: AuthenticatedActor, accountId: string) {
     return this.managementRead(actor, async (connection, current) => {
       await repository.assertManageableAccount(connection, current, accountId);
-      return this.sessions.list(accountId, current.sessionId);
+      return this.sessions.list(accountId, actor.sessionId);
     });
   }
   listAccounts(actor: AuthenticatedActor, query: ListAccountsQuery) {
@@ -149,7 +158,7 @@ export class IdentityService {
   }
   private async record(
     context: OperationContext,
-    actor: AuthenticatedActor,
+    actor: Pick<AuthenticatedActor, 'id' | 'displayName'>,
     traceId: string,
     action: AuditAction,
     targetType: 'account' | 'role' | 'resource',
@@ -175,11 +184,12 @@ export class IdentityService {
   }
   async createAccount(
     context: OperationContext,
-    actor: AuthenticatedActor,
+    requester: AuthenticatedActor,
     input: CreateAccountInput,
     passwordHash: string,
     traceId: string,
   ) {
+    const actor = await this.managementScope(context, requester);
     const connection = this.runtime.transactions.connection(context);
     await repository.assertAssignableRoles(connection, actor, input.roleIds);
     const id = await this.runtime.ids.next();
@@ -203,11 +213,12 @@ export class IdentityService {
   }
   async updateAccount(
     context: OperationContext,
-    actor: AuthenticatedActor,
+    requester: AuthenticatedActor,
     id: string,
     input: UpdateAccountInput,
     traceId: string,
   ) {
+    const actor = await this.managementScope(context, requester);
     const connection = this.runtime.transactions.connection(context);
     const before = await repository.assertManageableAccount(connection, actor, id);
     await repository.updateAccountRow(connection, id, { displayName: input.displayName });
@@ -223,11 +234,12 @@ export class IdentityService {
   }
   async updateAccountRoles(
     context: OperationContext,
-    actor: AuthenticatedActor,
+    requester: AuthenticatedActor,
     id: string,
     input: UpdateAccountRolesInput,
     traceId: string,
   ) {
+    const actor = await this.managementScope(context, requester);
     const connection = this.runtime.transactions.connection(context);
     const before = await repository.assertManageableAccount(connection, actor, id);
     await repository.assertAssignableRoles(connection, actor, input.roleIds);
@@ -245,11 +257,12 @@ export class IdentityService {
   }
   async updateAccountStatus(
     context: OperationContext,
-    actor: AuthenticatedActor,
+    requester: AuthenticatedActor,
     id: string,
     input: UpdateAccountStatusInput,
     traceId: string,
   ) {
+    const actor = await this.managementScope(context, requester);
     const connection = this.runtime.transactions.connection(context);
     const before = await repository.assertManageableAccount(connection, actor, id);
     await repository.updateAccountRow(connection, id, input);
@@ -267,11 +280,12 @@ export class IdentityService {
   }
   async resetPassword(
     context: OperationContext,
-    actor: AuthenticatedActor,
+    requester: AuthenticatedActor,
     id: string,
     passwordHash: string,
     traceId: string,
   ) {
+    const actor = await this.managementScope(context, requester);
     const connection = this.runtime.transactions.connection(context);
     await repository.assertManageableAccount(connection, actor, id);
     await repository.updateAccountRow(connection, id, { passwordHash });
@@ -280,10 +294,11 @@ export class IdentityService {
   }
   async createRole(
     context: OperationContext,
-    actor: AuthenticatedActor,
+    requester: AuthenticatedActor,
     input: CreateRoleInput,
     traceId: string,
   ) {
+    const actor = await this.managementScope(context, requester);
     if (['admin', 'teacher'].includes(input.code)) throw new ApiFailure(409, 'RESERVED_ROLE');
     const connection = this.runtime.transactions.connection(context);
     const id = await this.runtime.ids.next();
@@ -293,11 +308,12 @@ export class IdentityService {
   }
   async updateRole(
     context: OperationContext,
-    actor: AuthenticatedActor,
+    requester: AuthenticatedActor,
     id: string,
     input: UpdateRoleInput,
     traceId: string,
   ) {
+    const actor = await this.managementScope(context, requester);
     const connection = this.runtime.transactions.connection(context);
     const role = await repository.findRole(connection, id);
     if (role.builtIn) forbidden();
@@ -311,10 +327,11 @@ export class IdentityService {
   }
   async deleteRole(
     context: OperationContext,
-    actor: AuthenticatedActor,
+    requester: AuthenticatedActor,
     id: string,
     traceId: string,
   ) {
+    const actor = await this.managementScope(context, requester);
     const connection = this.runtime.transactions.connection(context);
     const role = await repository.findRole(connection, id);
     if (role.builtIn) forbidden();
@@ -326,11 +343,12 @@ export class IdentityService {
   }
   async grantResources(
     context: OperationContext,
-    actor: AuthenticatedActor,
+    requester: AuthenticatedActor,
     id: string,
     resourceIds: string[],
     traceId: string,
   ) {
+    const actor = await this.managementScope(context, requester);
     const connection = this.runtime.transactions.connection(context);
     const role = await repository.findRole(connection, id);
     repository.assertManageableRole(actor, role);
@@ -350,10 +368,11 @@ export class IdentityService {
   }
   async createResource(
     context: OperationContext,
-    actor: AuthenticatedActor,
+    requester: AuthenticatedActor,
     input: ResourceInput,
     traceId: string,
   ) {
+    const actor = await this.managementScope(context, requester);
     const connection = this.runtime.transactions.connection(context);
     const all = await repository.listResources(connection);
     const created = { ...input, id: await this.runtime.ids.next() };
@@ -368,11 +387,12 @@ export class IdentityService {
   }
   async updateResource(
     context: OperationContext,
-    actor: AuthenticatedActor,
+    requester: AuthenticatedActor,
     id: string,
     input: ResourceInput,
     traceId: string,
   ) {
+    const actor = await this.managementScope(context, requester);
     const connection = this.runtime.transactions.connection(context);
     const all = await repository.listResources(connection);
     const before = all.find((resource) => resource.id === id);
@@ -390,10 +410,11 @@ export class IdentityService {
   }
   async deleteResource(
     context: OperationContext,
-    actor: AuthenticatedActor,
+    requester: AuthenticatedActor,
     id: string,
     traceId: string,
   ) {
+    const actor = await this.managementScope(context, requester);
     const connection = this.runtime.transactions.connection(context);
     const all = await repository.listResources(connection);
     const before = all.find((resource) => resource.id === id);
@@ -404,11 +425,12 @@ export class IdentityService {
   }
   async revokeSessions(
     context: OperationContext,
-    actor: AuthenticatedActor,
+    requester: AuthenticatedActor,
     accountId: string,
     sessionId: string | undefined,
     traceId: string,
   ) {
+    const actor = await this.managementScope(context, requester);
     const connection = this.runtime.transactions.connection(context);
     await repository.assertManageableAccount(connection, actor, accountId);
     if (sessionId) await this.sessions.assertOwned(accountId, sessionId);

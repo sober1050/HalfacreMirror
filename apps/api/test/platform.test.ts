@@ -313,9 +313,7 @@ test('registered writes prepare outside the transaction and send no success befo
     username: 'tester',
     displayName: 'Tester',
     roles: [],
-    resources: [],
-    resourceIds: [],
-    actionKeys: [],
+    sessionId: '1',
     isAdmin: true,
   };
   registerAuthorization(app, {

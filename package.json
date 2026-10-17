@@ -29,7 +29,8 @@
     "test:release": "node scripts/test-release.mjs",
     "openapi:check": "pnpm --filter @halfacre/api exec tsx scripts/openapi.ts --check",
     "openapi:generate": "pnpm --filter @halfacre/api exec tsx scripts/openapi.ts --write",
-    "check:fast": "pnpm format:check && pnpm lint && pnpm boundaries:check && pnpm typecheck && pnpm test && pnpm openapi:check && pnpm docs:check && pnpm build"
+    "check:fast": "pnpm format:check && pnpm lint && pnpm boundaries:check && pnpm typecheck && pnpm test && pnpm openapi:check && pnpm docs:check && pnpm build",
+    "sessions:repair": "pnpm --filter @halfacre/api sessions:repair"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",

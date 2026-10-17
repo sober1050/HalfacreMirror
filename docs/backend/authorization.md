@@ -8,13 +8,23 @@
 
 ## 公开接口
 
-身份能力提供读请求认证和写入事务入口；参数使用会话 token 摘要与当前已注册端点，返回后端专用的 [AuthenticatedActor](../../apps/api/src/platform/http/actor.ts)，不序列化内部资源给前端。写回调接收不透明 `OperationContext` 和当前账户，在同一事务执行仓储、跨模块协作与审计。`read(tokenHash?, requirement?)` 返回当前身份；`mutate(tokenHash, requirement, action, onSync?)` 在锁内重验；可选 onSync 在数据库提交后收到 revision 与 Redis 是否已应用的状态。`PermissionRequirement` 为 `{ method, url }` 或 null，null 仅要求有效会话。
+身份能力提供读请求认证和写入事务入口；参数使用会话 token 摘要与当前已注册端点，返回只读、请求级的 [AuthenticatedActor](../../apps/api/src/platform/http/actor.ts)：`id/username/displayName/roles/isAdmin/sessionId`，不包含资源 ID、权限树或按钮空占位值。它只代表本次认证的账户，不是进程全局的 currentUser，也不能保存到下次请求代替重新认证。写回调接收不透明 `OperationContext` 和当前账户，在同一事务执行仓储、跨模块协作与审计。`read(tokenHash?, requirement?)` 返回当前身份；`mutate(tokenHash, requirement, action, onSync?)` 在锁内重验；可选 onSync 在数据库提交后收到 revision 与 Redis 是否已应用的状态。`PermissionRequirement` 为 `{ method, url }` 或 null，null 仅要求有效会话。
 
 [注册层](../../apps/api/src/platform/http/contracts.ts)与[HTTP 授权适配](../../apps/api/src/platform/http/authorization.ts)要求每条路由声明公开、登录或资源授权策略，并明确 access／refresh／logout 凭据与数据库／Redis 执行边界。refresh 和个人终端操作不进入数据库写事务，仍由统一注册入口认证。已知身份请求的 X-Expected-Session 与实际终端不一致时，在业务执行前拒绝。普通账户的资源授权按 HTTP 方法与已解析路由模板匹配由已授权菜单/按钮派生的直属 API 资源；未匹配授权默认拒绝，不能回退成登录可访问。后台输入 method/url 只定义授权目标，不创建接口，也不能改变代码中公开或登录接口的策略。
 
 同一端点可对应多个 API 叶子，任一叶子的直属菜单/按钮已获授即可执行；它们的树位置不产生不同的服务端操作。编辑、启停等需要独立权限的动作使用独立端点，不能靠隐藏按钮区分同一请求协议的能力。
 
-认证适配还提供 `refresh(refreshHash, rotationId, expectedSid)` 与 `logout({ access?, refresh? }, expectedSid)`，仅供注册层的对应凭据策略调用：前者返回双 token 和 SessionSnapshot 交 Cookie 适配写入，后者完成终端撤销并返回 void；输入凭据均已取摘要。业务模块不使用这两个入口模拟认证或替用户轮换凭据。
+认证适配还提供 `refresh(refreshHash, rotationId, expectedSid)` 与 `logout({ access?, refresh? }, expectedSid)`，供统一凭据策略及需要注销的可信服务调用：前者返回双 token 和 SessionSnapshot 交 Cookie 适配写入，后者完成终端撤销并返回 void；输入凭据均已取摘要。调用方传本次请求的凭据摘要与预期终端，不接受任意账户 ID 来跳过认证；Cookie 的读取、写入与清除仍属于 HTTP 适配。普通业务无需轮换凭据。
+
+| 会话公开能力                                           | 参数与结果                                       | 前提与失败                                                             |
+| ------------------------------------------------------ | ------------------------------------------------ | ---------------------------------------------------------------------- |
+| `snapshot(tokenHash?, expectedSid='')`                 | access 摘要；返回安全的 `SessionSnapshot`        | Redis 当前身份校验；不回源 SQL，不返回 API 或凭据                      |
+| `listOwnSessions(tokenHash?, expectedSid='')`          | access 摘要；返回本人的 `SessionDevice[]`        | 从认证结果取得账户，调用方不指定账户；列表原子复核并清理失效索引       |
+| `revokeOwnSessions(tokenHash, target, expectedSid='')` | 目标 sid 或 `all`；返回 void                     | 原子重验有效 access 和目标归属；其他账户返回 404                       |
+| `logout({access?, refresh?}, expectedSid)`             | 当前或短期退休凭据摘要；返回 void                | 无凭据/已结束幂等；证明与 sid 不符时不撤销其他终端，Redis 不可用仍失败 |
+| `refresh(refreshHash, rotationId, expectedSid)`        | refresh 摘要、UUID 操作 ID；返回 `IssuedSession` | 同次短期回执幂等，身份或代数变化不能恢复旧 token                       |
+
+后端管理范围另用私有 [ManagementScope](../../apps/api/src/modules/identity/services/management-scope.ts)，由数据库一致快照或当前持锁事务计算原始资源 ID 与有效权限。管理服务不能以请求的 Redis `isAdmin` 直接替代数据库范围；没有终端的 seed 不伪造 sessionId。公开能力只暴露与当前任务有关的操作，不暴露 Redis、存储实例或任意字段修改器。
 
 ## 使用示例
 
@@ -30,7 +40,7 @@
 
 权限变更同事务保存审计、版本和 outbox，提交后发布对应增量；失败后台重试，不设置权限更新屏障，不因积压暂停请求。保存成功与同步完成通过 X-Identity-Revision、X-Identity-Sync 区分。具体顺序、错误和初始化边界见 [Redis 权限投影](redis-projection.md)。
 
-[身份仓储](../../apps/api/src/modules/identity/repositories/repository.ts)合并账户角色的明确资源关联。后端管理范围对象的 resourceIds 保留原始 ID（含失效与历史 API ID），前端 resources/actionKeys 与接口授权仅使用仍存在的定义；历史 API 自身关联不授予调用权限，API 必须由明确获授的直属菜单/按钮派生。角色/账户管理范围使用原始 ID 与当前派生资源 ID 的并集比较，避免删除定义后把自身残留授权误判为超范围。保存角色授权只接受分组/菜单/按钮并检查父链与页面入口，不保存 API ID，同时检查选中功能的必需接口定义存在；资源定义变化不自动调整关联，也不阻止既有不完整授权继续展示定义仍存在的页面和按钮。在已授父节点下新增 API 会在 Redis 应用增量后取得派生权限，不修改关联；删除或移动 API 后按当前直属父节点重新判断，没有其他已授权匹配 API 时返回 403。
+[身份仓储](../../apps/api/src/modules/identity/repositories/repository.ts)合并账户角色的明确资源关联。私有 ManagementScope 的 resourceIds 保留原始 ID（含失效与历史 API ID），前端 resources/actionKeys 与接口授权仅使用仍存在的定义；历史 API 自身关联不授予调用权限，API 必须由明确获授的直属菜单/按钮派生。角色/账户管理范围使用原始 ID 与当前派生资源 ID 的并集比较，避免删除定义后把自身残留授权误判为超范围。保存角色授权只接受分组/菜单/按钮并检查父链与页面入口，不保存 API ID，同时检查选中功能的必需接口定义存在；资源定义变化不自动调整关联，也不阻止既有不完整授权继续展示定义仍存在的页面和按钮。在已授父节点下新增 API 会在 Redis 应用增量后取得派生权限，不修改关联；删除或移动 API 后按当前直属父节点重新判断，没有其他已授权匹配 API 时返回 403。
 
 内建管理员具有全量能力：前端资源树中的分组／菜单／按钮全部获授，actionKeys 包含代码登记的全部按钮；接口鉴权与资源范围检查保留管理员例外，使其在目录误配时仍可通过固定修复入口恢复。该例外不跳过业务 owner 检查或最后启用管理员保护。
 

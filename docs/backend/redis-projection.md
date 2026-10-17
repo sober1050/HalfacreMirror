@@ -10,13 +10,13 @@ PostgreSQL 是账户、角色、资源及授权关联的持久来源；Redis 保
 
 ## 公开接口
 
-以下是装配和身份模块内部使用的接口，不属于跨模块业务 API。
+装配使用 identity 模块返回的 `initialize()/start()/close()/checkReady()/getBacklog()`；`checkReady()` 检查元数据与关键 HASH 标记，失败抛错，其他方法委托下表对应投影操作。原始投影、会话实例和 keys 留在身份模块内部。下表是内部实现与平台连接接口，不属于跨模块业务 API。
 
 | 符号                                               | 参数和返回值                                                    | 前置条件与行为                                                           |
 | -------------------------------------------------- | --------------------------------------------------------------- | ------------------------------------------------------------------------ |
 | `createRedis(url, reportError?)`                   | URL 必填；可选安全诊断回调；返回 `Promise<RedisConnection>`     | 连接失败不缓存认证命令；启动有限重试，运行断线退避重连；不返回未连接实例 |
 | `closeRedis(client)`                               | 已创建连接；返回 `Promise<void>`                                | 就绪时等待队列关闭，断线重连中直接销毁连接；允许重复关闭                 |
-| `IdentityProjection(runtime, redis, reportError?)` | Runtime、Redis 必填；可选安全诊断回调                           | 由 bootstrap 拥有实例及生命周期；构造本身不连接或读写                    |
+| `IdentityProjection(runtime, redis, reportError?)` | Runtime、Redis 必填；可选安全诊断回调                           | 由 identity 内部创建；bootstrap 通过模块生命周期操作委托管理             |
 | `initialize()`                                     | `Promise<void>`                                                 | 首次构建完整投影并创建 epoch；API 重启复用有效 epoch，随后补发待同步增量 |
 | `enqueue(context, change)`                         | 当前事务上下文与 `ProjectionChange`；返回十进制 revision 字符串 | 事务内固化增量和提交版本，不能在业务提交后另开事务补记                   |
 | `enqueueProjection(runtime, context, change)`      | 同上，仅需 Runtime 的 transactions、ids、clock                  | seed 等没有 Redis 实例的维护入口使用；不连接 Redis                       |
@@ -45,7 +45,7 @@ PostgreSQL 是账户、角色、资源及授权关联的持久来源；Redis 保
 
 Redis 已应用而数据库确认丢失时，下一轮依据 Redis revision 补记发布时间，不重复执行注销命令。失败增加 attempts 并保存固定安全错误码；该事件之后的发布等待重试，普通请求继续使用既有投影。更新角色或资源不会清空投影。
 
-账户投影不拥有 `logoutGenerations`；新账户通过 `HSETNX` 初始化为零，后续资料同步不得覆盖。单终端命令先检查其实际账户再删除会话；全部注销推进独立注销代数。所有命令与对应 revision 一次原子应用，重复投递不能再次注销后来创建的会话。
+账户投影不拥有 `logoutGenerations`；新账户通过 `HSETNX` 初始化为零，后续资料同步不得覆盖。单终端命令复用[会话生命周期片段](../../apps/api/src/modules/identity/sessions/lifecycle.ts)，先验证实际账户、凭据索引和设备索引，再删除会话与可定位的当前凭据、移除设备成员并重算索引期限；全部注销推进独立注销代数并清空设备索引。凭据版本改变、账户停用或删除投影时同样清空失效设备索引；普通资料/角色变化保留有效终端。所有待维护 key 在首次写入前验证，错误不允许留下部分清理或提前发布的新版本。所有命令与对应 revision 一次原子应用，重复投递不能再次注销后来创建的会话。
 
 ### 初始化与恢复
 
@@ -59,7 +59,7 @@ Redis 已应用而数据库确认丢失时，下一轮依据 Redis revision 补�
 
 | 调用方   | 实际源码                                                           | 责任分工                                                              |
 | -------- | ------------------------------------------------------------------ | --------------------------------------------------------------------- |
-| API 装配 | [bootstrap](../../apps/api/src/bootstrap/application.ts)           | 创建连接、初始化、后台发布、健康检查和关闭                            |
+| API 装配 | [bootstrap](../../apps/api/src/bootstrap/application.ts)           | 拥有连接，通过 identity 生命周期接口初始化、发布、健康检查和关闭      |
 | 身份管理 | [service](../../apps/api/src/modules/identity/services/service.ts) | 当前数据库管理范围、业务和审计；同事务记录增量                        |
 | 初始化   | [seed](../../apps/api/src/bootstrap/seed.ts)                       | 只连接数据库；身份 seed 固化新增定义，不要求 Redis 在线               |
 | 配置入口 | [config](../../apps/api/src/platform/config/index.ts)              | Redis URL、隔离前缀及有效期校验；`readDatabaseUrl` 独立供维护脚本使用 |

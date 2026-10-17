@@ -1,4 +1,4 @@
-import type { AuthenticatedActor } from '../public.js';
+import type { ManagementScope } from '../services/management-scope.js';
 import type { IdGenerator } from '../../../platform/identifiers/index.js';
 import {
   and,
@@ -226,7 +226,7 @@ export async function findAccount(connection: Connection, id: string): Promise<A
 export async function userForAccount(
   connection: Connection,
   id: string,
-): Promise<AuthenticatedActor | null> {
+): Promise<ManagementScope | null> {
   const [account] = await connection
     .select({ id: accounts.id, username: accounts.username, displayName: accounts.displayName })
     .from(accounts)
@@ -273,7 +273,7 @@ export async function userForAccount(
 }
 export async function assertAssignableRoles(
   connection: Connection,
-  actor: AuthenticatedActor,
+  actor: ManagementScope,
   ids: string[],
 ): Promise<Role[]> {
   const uniqueIds = [...new Set(ids)];
@@ -282,12 +282,12 @@ export async function assertAssignableRoles(
   for (const role of selected) assertManageableRole(actor, role);
   return selected;
 }
-export function assertManageableRole(actor: AuthenticatedActor, role: Role): void {
+export function assertManageableRole(actor: ManagementScope, role: Role): void {
   if (!roleWithScope(role, actor).manageable) forbidden();
 }
 export async function assertManageableAccount(
   connection: Connection,
-  actor: AuthenticatedActor,
+  actor: ManagementScope,
   id: string,
 ): Promise<Account> {
   const target = await findAccount(connection, id);
@@ -394,18 +394,18 @@ export async function replaceRoleResources(
 export async function listResources(connection: Connection): Promise<Resource[]> {
   return connection.select().from(resources).orderBy(asc(resources.sortOrder), asc(resources.id));
 }
-export function grantedResourceIds(user: AuthenticatedActor): Set<string> {
+export function grantedResourceIds(user: ManagementScope): Set<string> {
   return new Set(user.resourceIds);
 }
 
-export function effectiveOwnedResourceIds(user: AuthenticatedActor): Set<string> {
+export function effectiveOwnedResourceIds(user: ManagementScope): Set<string> {
   return new Set(
     flattenResources(user.resources)
       .filter((resource) => resource.granted)
       .map((resource) => resource.id),
   );
 }
-export function manageableResourceIds(user: AuthenticatedActor): Set<string> {
+export function manageableResourceIds(user: ManagementScope): Set<string> {
   return new Set([...user.resourceIds, ...effectiveOwnedResourceIds(user)]);
 }
 
@@ -478,7 +478,7 @@ export async function removeResource(connection: Connection, id: string) {
   await connection.delete(resources).where(eq(resources.id, id));
 }
 
-export function roleWithScope(role: Role, actor: AuthenticatedActor): Role {
+export function roleWithScope(role: Role, actor: ManagementScope): Role {
   const scope =
     actor.isAdmin ||
     (!(role.builtIn && role.code === 'admin') &&
@@ -488,7 +488,7 @@ export function roleWithScope(role: Role, actor: AuthenticatedActor): Role {
 export async function accountsWithScope(
   connection: Connection,
   values: Account[],
-  actor: AuthenticatedActor,
+  actor: ManagementScope,
 ): Promise<Account[]> {
   const knownRoles = await listRoles(connection);
   return values.map((account) => ({
@@ -504,7 +504,7 @@ export async function accountsWithScope(
 export async function accountWithScope(
   connection: Connection,
   account: Account,
-  actor: AuthenticatedActor,
+  actor: ManagementScope,
 ): Promise<Account> {
   return (await accountsWithScope(connection, [account], actor))[0]!;
 }

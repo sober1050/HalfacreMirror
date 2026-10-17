@@ -207,6 +207,49 @@ try {
     /Path=\/api\/auth(?:;|$)/,
   );
   let cookie = cookieHeader(login);
+  // Exercise the shipped maintenance entry with only Redis configuration, while API writers stop.
+  const redis = (...args) =>
+    compose(['exec', '-T', 'redis', 'redis-cli', '--raw', ...args], { capture: true });
+  const epoch = await redis('HGET', `${project}:projection:meta`, 'epoch');
+  const index = `${project}:${epoch}:account-sessions:${JSON.parse(login.body).user.id}`;
+  await redis('PERSIST', index);
+  await redis('ZADD', index, String(Date.now() + 60_000), '999999999');
+  await compose(['stop', 'api']);
+  const repair = async (apply = false) =>
+    JSON.parse(
+      await compose(
+        [
+          'run',
+          '--rm',
+          '--no-deps',
+          '-e',
+          'DATABASE_URL=',
+          '-e',
+          'AUTH_ROTATION_RECEIPT_KEY=',
+          'api',
+          'node',
+          'dist/repair-sessions.js',
+          ...(apply ? ['--apply'] : []),
+        ],
+        { capture: true },
+      ),
+    );
+  const dry = await repair();
+  assert.equal(dry.apply, false);
+  assert.equal(dry.removed, 1);
+  assert.equal(dry.expiryChanged, 1);
+  assert.equal(await redis('ZCARD', index), '2');
+  assert.equal(await redis('PTTL', index), '-1');
+  const applied = await repair(true);
+  assert.equal(applied.skipped, 0);
+  assert.equal(applied.removed, 1);
+  assert.equal(await redis('ZCARD', index), '1');
+  assert.ok(Number(await redis('PTTL', index)) > 0);
+  const repeated = await repair(true);
+  assert.equal(repeated.removed + repeated.corrected + repeated.expiryChanged, 0);
+  await compose(['up', '--detach', '--wait', 'api']);
+  assert.equal((await http('/api/auth/me', { cookie })).status, 200);
+
   const renewed = await http('/api/auth/refresh', {
     method: 'POST',
     cookie,
@@ -403,6 +446,8 @@ try {
     tableCount: Object.keys(before).length,
     checks: [
       'fresh-install',
+      'redis-only-session-repair-dry-apply-replay',
+      'repair-preserves-live-session',
       'repeat-migration',
       'https-proxy',
       'persistent-dual-secure-cookie',

@@ -7,7 +7,7 @@ const root = fileURLToPath(new URL('../', import.meta.url));
 const portable = (path) => path.split(sep).join('/');
 const moduleOf = (path) => portable(path).match(/(?:^|\/)modules\/([^/]+)\//)?.[1];
 const forbiddenPublic =
-  /(?:^|\/)(?:services|repositories|models)(?:\/|$)|(?:^|\/)module\.[cm]?tsx?$|^(?:pg|drizzle-orm|fastify)(?:\/|$)/;
+  /(?:^|\/)(?:services|repositories|models|sessions|projection)(?:\/|$)|(?:^|\/)module\.[cm]?tsx?$|^(?:pg|drizzle-orm|fastify)(?:\/|$)/;
 const implementationPackage = /^(?:@types\/)?(?:pg|drizzle-orm|fastify|react(?:-dom)?)(?:\/|$)/;
 const implementationPath =
   /\/node_modules\/(?:@types\/)?(?:pg|drizzle-orm|fastify|react(?:-dom)?)(?:\/|$)/;
@@ -199,7 +199,54 @@ export async function checkBoundaries(projectRoot = root) {
         report(file, source, node, 'platform-direction', 'platform 不得依赖业务模块。');
       }
     };
+    const exposesIdentityStorage = (type) =>
+      [...(type.aliasSymbol?.declarations ?? []), ...(type.getSymbol()?.declarations ?? [])].some(
+        (declaration) =>
+          /\/modules\/identity\/(?:sessions|projection)\//.test(
+            portable(declaration.getSourceFile().fileName),
+          ),
+      );
     const walk = (node) => {
+      // Composition exports operations, never the raw session/projection instance.
+      if (
+        owner === 'identity' &&
+        layerOf(file) === 'module' &&
+        ts.isReturnStatement(node) &&
+        node.expression
+      ) {
+        const result = checker.getTypeAtLocation(node.expression);
+        if (
+          result
+            .getProperties()
+            .some((property) =>
+              exposesIdentityStorage(checker.getTypeOfSymbolAtLocation(property, node.expression)),
+            )
+        )
+          report(
+            file,
+            source,
+            node,
+            'identity-storage-export',
+            '身份装配仅公开能力和生命周期操作，不返回会话或投影实例。',
+          );
+      }
+      if (
+        identityCapability(file) &&
+        ((ts.isParameter(node) &&
+          ts.isConstructorDeclaration(node.parent) &&
+          node.modifiers?.length) ||
+          ts.isPropertyDeclaration(node)) &&
+        node.type &&
+        !node.modifiers?.some((modifier) => modifier.kind === ts.SyntaxKind.PrivateKeyword) &&
+        exposesIdentityStorage(checker.getTypeAtLocation(node.type))
+      )
+        report(
+          file,
+          source,
+          node,
+          'identity-storage-export',
+          '身份能力不得公开内部会话或投影实例。',
+        );
       if (ts.isImportDeclaration(node) && ts.isStringLiteral(node.moduleSpecifier)) {
         const clause = node.importClause;
         const bindings = clause?.namedBindings;

@@ -1,4 +1,4 @@
-import type { AuthenticatedActor } from '../public.js';
+import type { ManagementScope } from '../services/management-scope.js';
 import {
   ACTION_BINDINGS,
   API_NAMES,
@@ -151,7 +151,7 @@ function semanticKey(resource: Resource | ResourceInput) {
 }
 export async function assertResourceScope(
   connection: Connection,
-  actor: AuthenticatedActor,
+  actor: ManagementScope,
   all: Resource[],
   before: Resource | null,
   candidate: Resource | null,

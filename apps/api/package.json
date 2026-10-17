@@ -14,7 +14,8 @@
     "test:unit": "node --import tsx --test test/password.test.ts test/platform.test.ts test/config-redis.test.ts",
     "test:integration": "node --import tsx scripts/test-integration.ts",
     "openapi:generate": "node --import tsx scripts/openapi.ts --write",
-    "openapi:check": "node --import tsx scripts/openapi.ts --check"
+    "openapi:check": "node --import tsx scripts/openapi.ts --check",
+    "sessions:repair": "node --import tsx scripts/repair-sessions.ts"
   },
   "dependencies": {
     "@fastify/cookie": "^11.0.2",

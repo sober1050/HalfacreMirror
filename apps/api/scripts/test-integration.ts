@@ -15,6 +15,7 @@ const result = spawnSync(
     'test/list-pagination.test.ts',
     'test/identity-projection.test.ts',
     'test/sessions.test.ts',
+    'test/attendance-cleanup.test.ts',
   ],
   { stdio: 'inherit', env: process.env },
 );

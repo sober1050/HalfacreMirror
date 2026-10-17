@@ -3,7 +3,10 @@ import { test as base, expect, type Page } from '@playwright/test';
 import { randomUUID } from 'node:crypto';
 import { createRequire } from 'node:module';
 import { resolve } from 'node:path';
+import { cleanupAttendanceFixture } from './attendance-cleanup';
 import type { AttendanceDetail, Classroom } from '../../packages/contracts/src/index';
+
+const knownSessions = new WeakMap<Page, string[]>();
 
 const writeHeaders = {
   Origin: process.env.APP_ORIGIN ?? 'http://localhost:5173',
@@ -35,49 +38,69 @@ async function login(page: Page) {
 }
 
 const test = base.extend<{ classroom: Classroom }>({
-  classroom: async ({ page }, use) => {
-    if (!process.env.DATABASE_URL) {
-      throw new Error('请配置 DATABASE_URL，以便精确清理本测试创建的点名记录。');
-    }
-    await login(page);
-    const name = `点名验收${randomUUID()}`;
-    const created = await page.request.post('/api/classes', {
-      headers: writeHeaders,
-      data: { name },
-    });
-    expect(created.status()).toBe(201);
-    const classroom = (await created.json()) as Classroom;
-    try {
-      for (const [index, studentName] of ['学生甲', '学生乙', '学生丙'].entries()) {
-        const added = await page.request.post(`/api/classes/${classroom.id}/students`, {
-          headers: writeHeaders,
-          data: { name: studentName, studentNumber: String(index + 1).padStart(3, '0') },
-        });
-        expect(added.status()).toBe(201);
-      }
-      await use({ ...classroom, studentCount: 3 });
-    } finally {
-      await page.unrouteAll({ behavior: 'wait' });
-      // Attendance deliberately survives classroom deletion. Only remove sessions owned by
-      // this fixture's exact class UUID and random name, including a lost start response.
-      const require = createRequire(resolve('apps/api/package.json'));
-      const { Pool } = require('pg');
-      const pool = new Pool({ connectionString: process.env.DATABASE_URL, max: 1 });
+  classroom: [
+    async ({ page }, use) => {
+      let testDatabase = false;
       try {
-        await pool.query(
-          'DELETE FROM attendance_sessions WHERE class_id = $1 AND class_name = $2',
-          [classroom.id, name],
-        );
-      } finally {
-        await pool.end();
+        testDatabase = new URL(process.env.DATABASE_URL ?? '').pathname.endsWith('_test');
+      } catch {
+        /* Report only the fixed diagnostic, never the connection string. */
       }
-      const removed = await page.request.delete(`/api/classes/${classroom.id}`, {
+      if (!testDatabase) throw new Error('出勤验收需要独立的 _test 数据库，请使用隔离测试入口。');
+      await login(page);
+      const me = await page.request.get('/api/auth/me');
+      expect(me.ok()).toBe(true);
+      const ownerId: string = (await me.json()).user.id;
+      const name = `点名验收${randomUUID()}`;
+      const created = await page.request.post('/api/classes', {
         headers: writeHeaders,
+        data: { name },
       });
-      expect(removed.ok()).toBe(true);
-      await page.request.post('/api/auth/logout', { headers: writeHeaders });
-    }
-  },
+      expect(created.status()).toBe(201);
+      const classroom = (await created.json()) as Classroom;
+      const sessionIds: string[] = [];
+      knownSessions.set(page, sessionIds);
+      try {
+        for (const [index, studentName] of ['学生甲', '学生乙', '学生丙'].entries()) {
+          const added = await page.request.post(`/api/classes/${classroom.id}/students`, {
+            headers: writeHeaders,
+            data: { name: studentName, studentNumber: String(index + 1).padStart(3, '0') },
+          });
+          expect(added.status()).toBe(201);
+        }
+        await use({ ...classroom, studentCount: 3 });
+      } finally {
+        knownSessions.delete(page);
+        try {
+          await page.unrouteAll({ behavior: 'wait' });
+        } finally {
+          const require = createRequire(resolve('apps/api/package.json'));
+          const { Pool } = require('pg');
+          const pool = new Pool({ connectionString: process.env.DATABASE_URL, max: 1 });
+          try {
+            const client = await pool.connect();
+            try {
+              await cleanupAttendanceFixture(client, {
+                ownerId,
+                classId: classroom.id,
+                className: name,
+                sessionIds,
+              });
+            } finally {
+              client.release();
+            }
+          } finally {
+            try {
+              await pool.end();
+            } finally {
+              await page.request.post('/api/auth/logout', { headers: writeHeaders });
+            }
+          }
+        }
+      }
+    },
+    { timeout: 60_000 },
+  ],
 });
 test.use({ locale: 'zh-CN' });
 
@@ -96,6 +119,7 @@ async function startAttendance(page: Page, classroom: Classroom) {
   const response = await started;
   expect(response.status()).toBe(201);
   const record = (await response.json()) as AttendanceDetail;
+  knownSessions.get(page)?.push(record.id);
   expect(record).toMatchObject({
     classId: classroom.id,
     className: classroom.name,
@@ -349,6 +373,7 @@ test('切换点名记录后，迟到的详情响应不会覆盖当前记录', as
   });
   expect(started.status()).toBe(201);
   const second = (await started.json()) as AttendanceDetail;
+  knownSessions.get(page)?.push(second.id);
   expect(second.id).not.toBe(first.id);
   await page.goto(`/attendance?class=${classroom.id}`);
 

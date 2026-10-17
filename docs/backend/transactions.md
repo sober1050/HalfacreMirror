@@ -30,6 +30,8 @@
 
 没有数据库外键时，[班级服务](../../apps/api/src/modules/classes/services/service.ts)通过本模块定义的删除影响 port 通知出勤能力。bootstrap 连接 port 与实例，班级不导入出勤模型或实现，出勤原有名册依赖不形成反向源码依赖环。历史引用清理和实体删除共同回滚。端口签名、调用前提和实例连线见[模块公共能力](module-capabilities.md)及[跨模块指南](../guides/cross-module-change.md)。
 
+管理写入由 `IdentityService.managementScope(context, actor)` 在当前连接重建私有范围，管理读取由 `managementRead` 使用一致快照。`IdentityCapability.mutate` 的回调始终取得相同结构的请求身份，不按端点路径填入额外资源字段。
+
 ## 真实消费者
 
 [身份能力](../../apps/api/src/modules/identity/capabilities/IdentityCapability.ts)、[出勤服务](../../apps/api/src/modules/attendance/services/service.ts)和[审计服务](../../apps/api/src/modules/audit/services/service.ts)使用同一事务管理器；出勤和审计的公开业务能力委托各自服务复用当前 context。实例由[bootstrap](../../apps/api/src/bootstrap/application.ts)注入。

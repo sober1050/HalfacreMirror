@@ -18,6 +18,8 @@
 
 [环境入口](../../apps/api/src/platform/config/environment.ts)只在 API、迁移和 seed 可执行文件调用。配置和底层模块导入不加载环境文件。现有本地 `.env` 不会被重写；新基线请指向单独的新库。
 
+身份装配通过模块的 `initialize/start/close/checkReady/getBacklog` 管理生命周期，不读取私有 keys。`getBacklog` 是查询数据库的监控接口，不用于普通认证。Redis-only [索引维护 CLI](../../apps/api/scripts/repair-sessions.ts)仅接受显式 `REDIS_URL/REDIS_KEY_PREFIX`，不调用 loadEnvironment、不要求数据库或回执密钥，也不启动 HTTP、发号、迁移或 seed。
+
 ## 使用示例
 
 配置由可执行入口调用 `loadEnvironment()` 后交给 `readConfig()`；模块不自行加载 `.env`。应用装配创建的 [Runtime](../../apps/api/src/platform/database/runtime.ts)含 `config/clock/ids/transactions`，只注入需要的模块，不在模块 import 时创建资源。

@@ -20,9 +20,13 @@ export function createIdentityModule(
   const service = new IdentityService(runtime, audit, projection, sessions);
   return {
     capability,
-    projection,
-    sessions,
+    initialize: () => projection.initialize(),
+    start: () => projection.start(),
+    close: () => projection.close(),
+    checkReady: () => projection.checkReady(),
+    getBacklog: () => projection.getBacklog(),
     register: (app: FastifyInstance) => registerRoutes(app, runtime.config.production, service),
   };
 }
 export { seedIdentity } from './repositories/seed.js';
+export { repairSessionIndexes } from './sessions/maintenance.js';

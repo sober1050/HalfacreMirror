@@ -32,6 +32,8 @@
 
 生命周期的失败路径由[工具测试](../../tests/test-environment.test.mjs)验证；真实集成入口见[API集成测试](../../apps/api/test/integration.test.ts)。数据库不设外键，删除及关联一致性由业务事务负责，集成测试必须同时检查 `pg_constraint` 无外键和真实删除规则。
 
+出勤 fixture 额外要求数据库 URL 的库名以 `_test` 结尾；名称校验不能证明 API 与数据库属于同一测试作业，仍以隔离入口为验收依据。它通过[测试清理能力](../../tests/browser/attendance-cleanup.ts)，按可信 owner、准确班级 ID、随机班名和已记录的点名 ID 限定所有权。在同一个 client/事务中取得业务安全锁，依次删除开始映射、条目、点名记录，再删除本 fixture 学生与班级，提交前断言零残留；迟到写入需等该锁并重新验证班级。连接和注销在 finally 释放，不清理无法证明归属的历史孤儿。[直接数据库回归](../../apps/api/test/attendance-cleanup.test.ts)覆盖响应丢失、缺失主记录、重复执行、错误回滚、无关数据及并发锁，断言发生在临时库删除之前。
+
 ## 浏览器验收
 
 先安装浏览器，再使用隔离入口：
@@ -71,6 +73,6 @@ Vite 使用独立的 `node_modules/.cache/vite-browser-isolated` 优化缓存，
 
 会话验收覆盖独立终端、双 token 轮换、同次回执恢复、单端与全部注销、密码/停用代数、Redis 不可用、API 重启和 Redis 重建。普通鉴权、`/me`、refresh 需要证明无 PostgreSQL 查询。权限变更测试区分数据库已提交与 Redis 已应用，验证迟到/重复发布不会倒退版本；不再以“数据库提交立即影响所有请求”为前提。
 
-浏览器验收覆盖桌面与移动设备、两标签页同时续期、拿锁后复核、旧 401 和旧 refresh 不误退出、新账户不执行旧写入、网络结果不明不重发业务写入，以及登录终端管理三语界面。`pnpm test:release` 使用生产 HTTPS 制品检查两份持久 Secure Cookie、刷新轮换、API 重启保留登录、Redis 重建拒绝旧双 token、数据库恢复后的新登录与业务隔离。
+浏览器验收覆盖桌面与移动设备、两标签页同时续期、拿锁后复核、旧 401 和旧 refresh 不误退出、新账户不执行旧写入、网络结果不明不重发业务写入，以及登录终端管理三语界面。`pnpm test:release` 使用生产 HTTPS 制品检查 Redis-only 索引命令的干跑/应用/重跑及有效会话保留、两份持久 Secure Cookie、刷新轮换、API 重启保留登录、Redis 重建拒绝旧双 token、数据库恢复后的新登录与业务隔离。
 
 [真实会话浏览器测试](../../tests/browser/sessions-live.spec.ts)使用隔离服务验证持久浏览器关闭重开、双标签页轮换和终端注销；其中删除 access Cookie 模拟其失效后的浏览器状态，不等待完整有效期。[会话交互测试](../../tests/browser/sessions.spec.ts)用模拟响应控制并发、异常和三语界面，不替代服务端鉴权验收。上述测试不覆盖生产规模负载、Redis 主从切换或全部浏览器内核。

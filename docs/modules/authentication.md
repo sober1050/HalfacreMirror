@@ -10,17 +10,17 @@
 
 ## 代码入口
 
-| 入口                                                                                                                                                                    | 职责                                                      |
-| ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------- |
-| [身份路由](../../apps/api/src/modules/identity/routes.ts)                                                                                                               | 认证及终端端点、输入校验与 Cookie 适配                    |
-| [身份用例](../../apps/api/src/modules/identity/services/service.ts)                                                                                                     | 密码登录、个人终端、管理读取快照、账户写入、审计与 outbox |
-| [SessionStore](../../apps/api/src/modules/identity/sessions/store.ts)                                                                                                   | 终端创建、读取、轮换、展示投影和回执加解密                |
-| [会话 Lua](../../apps/api/src/modules/identity/sessions/scripts.ts)                                                                                                     | Redis 原子鉴权、凭据轮换与注销代数                        |
-| [权限投影](../backend/redis-projection.md)                                                                                                                              | 持久变更的增量发布、去重与恢复                            |
-| [Cookie](../../apps/api/src/platform/http/session.ts)、[密码](../../apps/api/src/platform/security/password.ts)                                                         | Cookie 路径/期限，scrypt 和 token 摘要                    |
-| [身份能力](../../apps/api/src/modules/identity/capabilities/IdentityCapability.ts)                                                                                      | 统一鉴权与写锁后复核                                      |
-| [登录页](../../apps/web/src/pages/login/LoginPage.tsx)、[改密](../../apps/web/src/pages/login/ChangePassword.tsx)、[登录样式](../../apps/web/src/pages/login/login.css) | 共享表单校验、三语、草稿和提交锁                          |
-| [会话协调](../frontend/session-http.md)、[登录设备](../frontend/session-devices.md)                                                                                     | 浏览器同源锁、续期、错误恢复和终端界面                    |
+| 入口                                                                                                                                                                    | 职责                                                           |
+| ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------- |
+| [身份路由](../../apps/api/src/modules/identity/routes.ts)                                                                                                               | 认证及终端端点、输入校验与 Cookie 适配                         |
+| [身份用例](../../apps/api/src/modules/identity/services/service.ts)                                                                                                     | 密码登录、个人终端、管理读取快照、账户写入、审计与 outbox      |
+| [SessionStore](../../apps/api/src/modules/identity/sessions/store.ts)                                                                                                   | 唯一内部会话服务：创建、读取、轮换、撤销、索引期限、展示和回执 |
+| [会话 Lua](../../apps/api/src/modules/identity/sessions/scripts.ts)                                                                                                     | Redis 原子鉴权、凭据轮换与注销代数                             |
+| [权限投影](../backend/redis-projection.md)                                                                                                                              | 持久变更的增量发布、去重与恢复                                 |
+| [Cookie](../../apps/api/src/platform/http/session.ts)、[密码](../../apps/api/src/platform/security/password.ts)                                                         | Cookie 路径/期限，scrypt 和 token 摘要                         |
+| [身份能力](../../apps/api/src/modules/identity/capabilities/IdentityCapability.ts)                                                                                      | 统一鉴权与写锁后复核                                           |
+| [登录页](../../apps/web/src/pages/login/LoginPage.tsx)、[改密](../../apps/web/src/pages/login/ChangePassword.tsx)、[登录样式](../../apps/web/src/pages/login/login.css) | 共享表单校验、三语、草稿和提交锁                               |
+| [会话协调](../frontend/session-http.md)、[登录设备](../frontend/session-devices.md)                                                                                     | 浏览器同源锁、续期、错误恢复和终端界面                         |
 
 ## 业务规则与流程
 
@@ -31,6 +31,22 @@
 密码使用 scrypt、独立随机 salt 和恒定时间比较。登录沿现有安全锁校验数据库账户和密码，失败统一 INVALID_CREDENTIALS；普通接口不重复查询数据库密码或重新聚合 SQL 权限。
 
 访问接口时从 Redis 当前角色关系与接口映射检查精确端点。菜单/按钮只授予直属 API，不递归授予所有子菜单/按钮。权限变更提交后增量发布到 Redis，不遍历用户或会话，不设置更新屏障；发布前的请求可按旧关系执行，发布后使用新关系。审计与 outbox 同事务持久化，失败重试不等于已完成撤权。
+
+### 会话状态归属与回收
+
+当前账户属于请求上下文；业务通过[身份公开能力](../backend/authorization.md#公开接口)取得可信身份、本人快照/设备及退出能力。SessionStore 拥有会话状态与联合清理，Cookie 由 HTTP 适配负责。管理员撤销经管理服务检查资源、数据库范围与审计，使用 outbox 的同一次原子应用组合[会话规则](../../apps/api/src/modules/identity/sessions/lifecycle.ts)，不先发布版本再单独撤销。
+
+| 状态                                          | 期限及回收责任                                                                                      |
+| --------------------------------------------- | --------------------------------------------------------------------------------------------------- |
+| `session:<sid>`、当前 access/refresh 摘要索引 | 分别按 refresh/access/refresh 截止时间到期；单端退出、替换或单端撤销删除可定位的当前记录            |
+| `account-sessions:<accountId>`                | ZSET 分数为 refresh 截止时间；创建、续期、单端退出同步维护，整个 key 按最晚剩余分数到期；空集合消失 |
+| 全部注销或凭据/状态失效                       | 同一次原子操作清空设备索引；旧会话和 token 可留到原定期限，但代数/状态校验立即拒绝它们              |
+| 退休 refresh 与加密轮换回执                   | 最多保留配置的回执期限，并受新 refresh 截止时间限制；单端失效后不能用于恢复登录                     |
+| `refresh-limit:<sid>`                         | 首次计数后 60 秒到期；可定位的单端退出同时删除                                                      |
+| 前端展示 `view:<accountId>:<revision>`        | 写入后 60 秒到期；读取前总是重新鉴权，不是认证依据                                                  |
+| 账户、角色、资源、端点投影及独立注销代数      | 身份共享状态，不随单端退出删除；按投影与恢复规则管理                                                |
+
+设备列表和[存量维护](../../apps/api/src/modules/identity/sessions/maintenance.ts)在 Lua 内重新读取账户、代数和会话后再清理索引，避免旧快照误删并发续期的有效成员。无后续操作的账户依靠索引 TTL 最终回收；从旧版本遗留的无 TTL 索引按[发布流程](../operations/release.md#会话索引维护)执行一次性检查/修复。
 
 ### 期限与 Cookie
 
@@ -48,7 +64,7 @@ refresh 使用真实 refresh Cookie 和 UUID rotationId，原子检查终端及�
 
 ### 注销与改密
 
-指定终端撤销只影响该 sid；全部注销推进账户 logoutGeneration，不依赖逐条删除完成。当前终端退出与续期交错时，可用短期退休 refresh 索引及对应回执证明原 sid；即使续期先完成，退出仍撤销该终端的最新凭据。过期或错误的退休证明不能撤销终端，预期 sid 不同也不会操作新登录。终端列表过滤过期、撤销及代数不匹配会话。lastSeenAt 仅展示且节流更新，不滑动延长期限。
+指定终端撤销只影响该 sid；全部注销推进账户 logoutGeneration 并清空账户设备索引，不依赖逐条删除会话完成。当前终端退出与续期交错时，可用短期退休 refresh 索引及对应回执证明原 sid；即使续期先完成，退出仍撤销该终端的最新凭据。过期或错误的退休证明不能撤销终端，预期 sid 不同也不会操作新登录。终端列表过滤过期、撤销及代数不匹配会话。lastSeenAt 仅展示且节流更新，不滑动延长期限。
 
 改密、管理员重置密码和停用在 PostgreSQL 事务中推进 credentialRevision 并记录 outbox；Redis 应用事件后，旧终端及其期间续期出的 token 都失效。重新启用不回退版本。本人改密成功后，浏览器在同一锁内继续注销当前终端；退出未确认时显示“密码已修改，退出未完成”，只重试退出。密码错误返回 WRONG_PASSWORD，事务回滚。
 
@@ -79,6 +95,8 @@ Redis 重启或状态丢失后，认证请求和 readiness 保持 503；需按�
 
 机器错误按[跨端错误协议](../contracts/error-protocol.md)区分凭据失效、角色权限、身份切换、暂不可用与限流。普通失败响应不清 Cookie；显式注销才清理准确路径。网络断开和前端取消不能证明服务端没有轮换或写入。
 
+单端结束后已删除的 access/refresh 摘要索引返回 ACCESS_TOKEN_INVALID/REFRESH_TOKEN_INVALID；仍在短期保留范围内的退休索引可定位到已撤销终端并返回 SESSION_REVOKED。全部注销或凭据代数不符仍返回 SESSION_REVOKED，账户停用返回 ACCOUNT_DISABLED；客户端都按既有认证失效协议处理，不能用错误码猜测终端仍可使用。
+
 管理操作的 X-Identity-Revision/X-Identity-Sync 表示数据库提交版本是否已应用到 Redis；pending 表示已保存、同步中，不代表保存失败。资源更新期间服务继续按当前 Redis 关系鉴权。
 
 ## 使用与扩展
@@ -89,7 +107,7 @@ Redis 重启或状态丢失后，认证请求和 readiness 保持 503；需按�
 
 ## 验证方式
 
-[终端会话测试](../../apps/api/test/sessions.test.ts)覆盖真实 Redis 并发轮换、回执恢复、注销交错、终端限流、期限及零 SQL 热路径。[密码测试](../../apps/api/test/password.test.ts)、[API 集成测试](../../apps/api/test/integration.test.ts)及[会话契约测试](../../packages/contracts/test/session.test.ts)分别检查密码、真实 HTTP/Redis 生命周期与响应白名单。[协调器单测](../../apps/web/test/session-coordinator.test.ts)验证重发和竞态；[会话浏览器测试](../../tests/browser/sessions.spec.ts)验证真实浏览器同源锁及模拟终端 UI，[工作流](../../tests/browser/workspace.spec.ts)连接真实服务。
+[终端会话测试](../../apps/api/test/sessions.test.ts)覆盖真实 Redis 并发轮换、回执恢复、注销交错、终端限流、期限及零 SQL 热路径；另直接检查索引成员、真实 Redis 到期、跨账户替换、错误 key 类型无部分写入、维护干跑/重跑和 epoch 变化。[密码测试](../../apps/api/test/password.test.ts)、[API 集成测试](../../apps/api/test/integration.test.ts)及[会话契约测试](../../packages/contracts/test/session.test.ts)分别检查密码、真实 HTTP/Redis 生命周期与响应白名单。[协调器单测](../../apps/web/test/session-coordinator.test.ts)验证重发和竞态；[会话浏览器测试](../../tests/browser/sessions.spec.ts)验证真实浏览器同源锁及模拟终端 UI，[工作流](../../tests/browser/workspace.spec.ts)连接真实服务。
 
 运行 `pnpm check`、`pnpm test:integration`、`pnpm test:browser:isolated` 和 `pnpm test:release`。隔离入口必须同时准备自有 PostgreSQL 与 Redis。源码和测试覆盖说明不表示这些入口本轮已经执行通过；最终结果在实施记录与交付中分别报告。
 

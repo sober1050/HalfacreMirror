@@ -20,6 +20,7 @@ import {
   type ProjectionAccount,
   type ProjectionRole,
 } from '../projection/index.js';
+import { INSPECT_SESSION_INDEX } from './maintenance.js';
 import { CREATE_SESSION, LOGOUT, READ_SESSION, REVOKE_OWN, ROTATE_SESSION } from './scripts.js';
 
 export interface SessionRecord {
@@ -43,6 +44,7 @@ interface TokenIndex {
 }
 interface SessionIdentity {
   actor: AuthenticatedActor;
+  resourceIds: string[];
   session: SessionRecord;
   revision: string;
   epoch: string;
@@ -136,15 +138,13 @@ export class SessionStore {
         epoch,
         session,
         revision: result[3]!,
+        resourceIds: [...new Set(roles.flatMap((role) => role.resourceIds))],
         actor: {
           id: account.id,
           username: account.username,
           displayName: account.displayName,
           roles: roles.map(({ id, code, name, builtIn }) => ({ id, code, name, builtIn })),
           isAdmin,
-          resourceIds: [...new Set(roles.flatMap((role) => role.resourceIds))],
-          resources: [],
-          actionKeys: isAdmin ? [...actionKeys] : [],
           sessionId: session.id,
         },
       };
@@ -170,7 +170,7 @@ export class SessionStore {
         .map(([, value]) => JSON.parse(value) as Resource)
         .filter((resource) => resource.type !== 'api')
         .sort((a, b) => a.sortOrder - b.sortOrder || a.id.localeCompare(b.id));
-      const owned = new Set(identity.actor.resourceIds);
+      const owned = new Set(identity.resourceIds);
       const build = (parentId: string | null, ancestors: Set<string>): FrontendResourceNode[] =>
         all
           .filter((resource) => resource.parentId === parentId && !ancestors.has(resource.id))
@@ -186,7 +186,7 @@ export class SessionStore {
         id,
         username,
         displayName,
-        roles,
+        roles: roles.map((role) => ({ ...role })),
         isAdmin,
         resources: build(null, new Set()),
         actionKeys: isAdmin
@@ -293,6 +293,7 @@ export class SessionStore {
             JSON.stringify(session),
             previous.access ?? '',
             previous.refresh ?? '',
+            this.runtime.config.redisKeyPrefix,
           ],
         }),
       );
@@ -427,6 +428,7 @@ export class SessionStore {
             tokens.refresh ?? '',
             expected,
             this.runtime.config.redisKeyPrefix,
+            String(this.runtime.clock.now().getTime()),
           ],
         }),
       );
@@ -450,6 +452,7 @@ export class SessionStore {
             String(this.runtime.clock.now().getTime()),
             expected,
             target,
+            this.runtime.config.redisKeyPrefix,
           ],
         }),
       );
@@ -471,44 +474,38 @@ export class SessionStore {
       const epoch = await this.epoch();
       const key = this.key(epoch, `account-sessions:${accountId}`);
       const now = this.runtime.clock.now().getTime();
-      await this.redis.zRemRangeByScore(key, '-inf', now);
-      const ids = await this.redis.zRange(key, 0, -1);
-      if (!ids.length) return [];
-      const [raw, generation, records] = await Promise.all([
-        this.redis.hGet(this.projection.keys.accounts, accountId),
-        this.redis.hGet(this.projection.keys.logoutGenerations, accountId),
-        this.redis.mGet(ids.map((id) => this.key(epoch, `session:${id}`))),
-      ]);
-      if (!raw || generation === null) throw new ApiFailure(503, 'SERVICE_UNAVAILABLE');
-      const account = JSON.parse(raw) as ProjectionAccount;
-      const stale: string[] = [];
-      const result = records.flatMap((value, i): SessionDevice[] => {
-        const s = value ? (JSON.parse(value) as SessionRecord) : null;
-        if (
-          !s ||
-          account.status !== 'active' ||
-          s.accountId !== accountId ||
-          s.logoutGeneration !== generation ||
-          s.credentialRevision !== account.credentialRevision ||
-          s.refreshExpiresAt <= now ||
-          s.absoluteExpiresAt <= now
-        ) {
-          stale.push(ids[i]!);
-          return [];
-        }
-        return [
-          {
-            id: s.id,
-            current: s.id === currentSessionId,
-            createdAt: iso(s.createdAt),
-            lastSeenAt: iso(s.lastSeenAt),
-            expiresAt: iso(s.refreshExpiresAt),
-            absoluteExpiresAt: iso(s.absoluteExpiresAt),
-            userAgent: s.userAgent,
-          },
-        ];
+      const inspected = this.result(
+        await this.redis.eval(INSPECT_SESSION_INDEX, {
+          keys: [
+            this.projection.keys.meta,
+            this.projection.keys.accounts,
+            this.projection.keys.logoutGenerations,
+            key,
+          ],
+          arguments: [
+            epoch,
+            epoch,
+            this.runtime.config.redisKeyPrefix,
+            accountId,
+            String(now),
+            '1',
+            '1',
+          ],
+        }),
+      );
+      if (inspected[0] !== 'ok') throw new ApiFailure(503, 'SERVICE_UNAVAILABLE');
+      const result: SessionDevice[] = inspected.slice(5).map((value) => {
+        const s = JSON.parse(value) as SessionRecord;
+        return {
+          id: s.id,
+          current: s.id === currentSessionId,
+          createdAt: iso(s.createdAt),
+          lastSeenAt: iso(s.lastSeenAt),
+          expiresAt: iso(s.refreshExpiresAt),
+          absoluteExpiresAt: iso(s.absoluteExpiresAt),
+          userAgent: s.userAgent,
+        };
       });
-      if (stale.length) await this.redis.zRem(key, stale);
       return result.sort(
         (a, b) => Number(b.current) - Number(a.current) || b.createdAt.localeCompare(a.createdAt),
       );

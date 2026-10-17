@@ -435,3 +435,31 @@ for (const [label, source, extra = {}] of [
       ),
     );
   });
+
+test('identity composition and public capabilities cannot expose raw session or projection objects', async () => {
+  for (const exported of [
+    {
+      'apps/api/src/modules/identity/module.ts':
+        "import { Store } from './sessions/store.js'; export const create = () => { const storage = new Store(); return { storage }; };",
+    },
+    {
+      'apps/api/src/modules/identity/capabilities/IdentityCapability.ts':
+        "import { Store } from '../sessions/store.js'; export class IdentityCapability { constructor(readonly storage: Store) {} }",
+    },
+  ]) {
+    const errors = await fixture({
+      ...layeredFiles,
+      'apps/api/src/modules/identity/sessions/store.ts': 'export class Store { value = 1; }',
+      ...exported,
+    });
+    assert.ok(errors.some((error) => error.code === 'identity-storage-export'));
+  }
+  const errors = await fixture({
+    ...layeredFiles,
+    'apps/api/src/modules/identity/sessions/store.ts':
+      'export interface PrivateSession { value: string }',
+    'apps/api/src/modules/identity/public.ts':
+      "export type { PrivateSession } from './sessions/store.js';",
+  });
+  assert.ok(errors.length > 0);
+});

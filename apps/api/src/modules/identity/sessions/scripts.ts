@@ -1,5 +1,9 @@
-// Keys are explicitly supplied by the caller; preliminary lookup never establishes identity.
-const COMMON = `
+import { SESSION_LIFECYCLE } from './lifecycle.js';
+
+// Preliminary lookup never establishes identity; cleanup keys are derived only after proof.
+const COMMON =
+  SESSION_LIFECYCLE +
+  `
 local function failure(status, code) return {'error', tostring(status), code} end
 local function object(key)
   local raw = redis.call('GET', key)
@@ -76,15 +80,24 @@ if a.status ~= 'active' or a.credentialRevision ~= s.credentialRevision then ret
 local generation = redis.call('HGET', KEYS[6], s.accountId)
 if not generation then return failure(503, 'SERVICE_UNAVAILABLE') end
 if redis.call('EXISTS', KEYS[7], KEYS[8], KEYS[9]) > 0 then return failure(503, 'SERVICE_UNAVAILABLE') end
-if redis.call('TYPE', KEYS[10]).ok ~= 'zset' and redis.call('TYPE', KEYS[10]).ok ~= 'none' then return failure(503, 'SERVICE_UNAVAILABLE') end
-local old = object(KEYS[11])
-if old and (old.accessHash == ARGV[3] or old.refreshHash == ARGV[4]) then redis.call('DEL', KEYS[11]) end
+if not validIndex(KEYS[10]) then return failure(503, 'SERVICE_UNAVAILABLE') end
+local base = ARGV[5] .. ':' .. ARGV[1] .. ':'
+local old, valid = sessionRecord(KEYS[11])
+if not valid then return failure(503, 'SERVICE_UNAVAILABLE') end
+local removal
+if old and (old.accessHash == ARGV[3] or old.refreshHash == ARGV[4]) then
+  if KEYS[11] ~= base .. 'session:' .. old.id then return failure(503, 'SERVICE_UNAVAILABLE') end
+  removal = prepareRemoval(base, old.id, old.accountId)
+  if not removal then return failure(503, 'SERVICE_UNAVAILABLE') end
+end
+if removal then removeSession(removal, s.createdAt) end
 s.logoutGeneration = generation
 redis.call('SET', KEYS[7], cjson.encode(s), 'PXAT', s.refreshExpiresAt)
 local index = cjson.encode({sid=s.id,accountId=s.accountId})
 redis.call('SET', KEYS[8], index, 'PXAT', s.accessExpiresAt)
 redis.call('SET', KEYS[9], index, 'PXAT', s.refreshExpiresAt)
 redis.call('ZADD', KEYS[10], s.refreshExpiresAt, s.id)
+expireIndex(KEYS[10], s.createdAt)
 return {'ok', cjson.encode(s)}
 `;
 
@@ -115,7 +128,7 @@ if next.tokenRevision ~= s.tokenRevision + 1 or receipt.oldHash ~= hash or recei
   or receipt.newHash ~= next.refreshHash or next.accessExpiresAt <= now or next.refreshExpiresAt <= now
   or next.refreshExpiresAt > s.absoluteExpiresAt then return failure(409, 'REFRESH_STALE') end
 if redis.call('EXISTS', KEYS[11], KEYS[12]) > 0 then return failure(503, 'SERVICE_UNAVAILABLE') end
-if redis.call('TYPE', KEYS[15]).ok ~= 'zset' and redis.call('TYPE', KEYS[15]).ok ~= 'none' then return failure(503, 'SERVICE_UNAVAILABLE') end
+if not validIndex(KEYS[15]) then return failure(503, 'SERVICE_UNAVAILABLE') end
 local limitType = redis.call('TYPE', KEYS[17]).ok
 if limitType ~= 'none' and limitType ~= 'string' then return failure(503, 'SERVICE_UNAVAILABLE') end
 local limitRaw = redis.call('GET', KEYS[17])
@@ -136,12 +149,15 @@ redis.call('SET', KEYS[11], nextIndex, 'PXAT', s.accessExpiresAt)
 redis.call('SET', KEYS[12], nextIndex, 'PXAT', s.refreshExpiresAt)
 redis.call('SET', KEYS[9], ARGV[7], 'PXAT', math.min(tonumber(ARGV[8]), s.refreshExpiresAt))
 redis.call('ZADD', KEYS[15], s.refreshExpiresAt, s.id)
+expireIndex(KEYS[15], now)
 return {'ok', cjson.encode(s)}
 `;
 
 // A short-lived retired refresh proves the same terminal even if rotation wins the race.
-// This standalone Redis script derives only that terminal's receipt key after the atomic lookup.
-export const LOGOUT = `
+// Keys for removal and short-lived proof are derived only after the atomic credential check.
+export const LOGOUT =
+  SESSION_LIFECYCLE +
+  `
 if redis.call('HGET', KEYS[1], 'initialized') ~= '1' or redis.call('HGET', KEYS[1], 'epoch') ~= ARGV[1] then return {'error','503','SERVICE_UNAVAILABLE'} end
 local raw = redis.call('GET', KEYS[2])
 if not raw then return {'ok'} end
@@ -166,7 +182,11 @@ if not proven and ARGV[3] ~= '' then
   end
 end
 if not proven then return {'error','401','REFRESH_TOKEN_INVALID'} end
-redis.call('DEL', KEYS[2])
+local base = ARGV[5] .. ':' .. ARGV[1] .. ':'
+if KEYS[2] ~= base .. 'session:' .. s.id then return {'error','503','SERVICE_UNAVAILABLE'} end
+local removal = prepareRemoval(base, s.id, s.accountId)
+if not removal then return {'error','503','SERVICE_UNAVAILABLE'} end
+removeSession(removal, tonumber(ARGV[6]))
 return {'ok'}
 `;
 
@@ -182,13 +202,18 @@ if ARGV[4] ~= '' and ARGV[4] ~= s.id then return failure(409,'SESSION_CHANGED') 
 if s.accessExpiresAt <= tonumber(ARGV[3]) then return failure(401,'ACCESS_TOKEN_EXPIRED') end
 local a, reason, status = account(s, tonumber(ARGV[3]))
 if not a then return failure(status, reason) end
-if redis.call('TYPE', KEYS[10]).ok ~= 'zset' and redis.call('TYPE', KEYS[10]).ok ~= 'none' then return failure(503, 'SERVICE_UNAVAILABLE') end
-if ARGV[5] == 'all' then redis.call('HINCRBY', KEYS[6], s.accountId, 1)
+local base = ARGV[6] .. ':' .. ARGV[1] .. ':'
+if KEYS[10] ~= base .. 'account-sessions:' .. s.accountId or not validIndex(KEYS[10]) then return failure(503, 'SERVICE_UNAVAILABLE') end
+if ARGV[5] == 'all' then
+  redis.call('HINCRBY', KEYS[6], s.accountId, 1)
+  clearSessions(base, s.accountId)
 else
-  local target = object(KEYS[9])
+  local target, valid = sessionRecord(KEYS[9])
+  if not valid then return failure(503, 'SERVICE_UNAVAILABLE') end
   if target and target.accountId ~= s.accountId then return failure(404,'NOT_FOUND') end
-  redis.call('DEL', KEYS[9])
-  redis.call('ZREM', KEYS[10], ARGV[5])
+  local removal = prepareRemoval(base, ARGV[5], s.accountId)
+  if not removal then return failure(503, 'SERVICE_UNAVAILABLE') end
+  removeSession(removal, tonumber(ARGV[3]))
 end
 return {'ok'}
 `;

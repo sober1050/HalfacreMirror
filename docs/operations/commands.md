@@ -51,9 +51,15 @@ node scripts/test-isolated.mjs browser tests/browser/classes.spec.ts
 | 命令                                | 内容                                                             |
 | ----------------------------------- | ---------------------------------------------------------------- |
 | `pnpm dev`                          | 启动API和Web；`Ctrl+C`统一停止，启动失败清理同批子进程           |
-| `pnpm build`                        | 构建Web以及API、迁移和seed制品                                   |
+| `pnpm build`                        | 构建Web以及API、迁移、seed和会话索引维护制品                     |
 | `pnpm --filter @halfacre/api start` | 启动构建后的API；不自动迁移或seed                                |
 | `pnpm db:migrate`                   | 对明确配置的新基线数据库执行迁移；不识别的旧库应拒绝，不自动清理 |
 | `pnpm db:seed`                      | 初始化角色和首个管理员；已有密码不重置                           |
 
 当前迁移基线不升级旧UUID库。数据库操作前核对环境；不得为了让测试通过清空原开发库。开发端口、环境加载和新建库步骤见[启动指南](../guides/getting-started.md)。生产迁移命令使用构建后的 `dist/migrate.js` / `dist/seed.js`，见[发布手册](release.md)。
+
+## 会话索引维护
+
+`pnpm sessions:repair` 默认仅检查；`pnpm sessions:repair --apply` 应用修复。API 工作区脚本为 `pnpm --filter @halfacre/api sessions:repair`，生产入口为 `node dist/repair-sessions.js [--apply]`，由 [tsup](../../apps/api/tsup.config.ts) 打包进入 API 镜像。
+
+命令只使用显式进程环境（或 Node `--env-file`）的 `REDIS_URL` 与 `REDIS_KEY_PREFIX`，两者均必填，不自动寻找 `.env`，无需数据库、origin、发号节点或回执密钥。返回脱敏 JSON 计数；退出码 0 为完成，2 为存在跳过的异常需处理，1 为失败。干跑计数表示拟修复项，应用计数表示当次原子复核后的处理项。完整范围、停写顺序、重跑及回退见[发布流程](release.md#会话索引维护)。

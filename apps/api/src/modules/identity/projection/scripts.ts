@@ -1,3 +1,4 @@
+import { SESSION_LIFECYCLE } from '../sessions/lifecycle.js';
 import type { ProjectionDelta } from './payload.js';
 
 /** Preserve nested empty arrays; Lua cjson otherwise serializes them back as objects. */
@@ -19,7 +20,9 @@ export function serializeProjectionDelta(delta: ProjectionDelta): string {
 }
 
 /** Validate every input/key before the first write: Redis scripts are atomic, not rollback transactions. */
-export const APPLY_PROJECTION = `
+export const APPLY_PROJECTION =
+  SESSION_LIFECYCLE +
+  `
 local function fail() return redis.error_reply('IDENTITY_PROJECTION_INVALID') end
 local function validRevision(value)
   return type(value) == 'string' and (value == '0' or string.match(value, '^[1-9]%d*$'))
@@ -76,25 +79,35 @@ for i, name in ipairs(names) do
   end
 end
 if type(delta.revocations) ~= 'table' then return fail() end
-local logoutUpdates, sessionDeletes = {}, {}
+local logoutUpdates, sessionDeletes, clearIndexes = {}, {}, {}
+local base = ARGV[5] .. ':' .. epoch .. ':'
+local time = redis.call('TIME')
+local now = tonumber(time[1]) * 1000 + math.floor(tonumber(time[2]) / 1000)
+-- Profile-only changes preserve devices. Credentials/status invalidate the whole old generation.
+for _, entry in ipairs(writes[1]) do
+  local previous = redis.call('HGET', KEYS[2], entry[1])
+  local next = entry[2] and cjson.decode(entry[2]) or nil
+  local old = previous and cjson.decode(previous) or nil
+  if not next or next.status ~= 'active' or (old and old.credentialRevision ~= next.credentialRevision) then
+    clearIndexes[entry[1]] = true
+  end
+end
 for _, command in ipairs(delta.revocations) do
   if type(command.accountId) ~= 'string' then return fail() end
   if command.sessionId then
     if type(command.sessionId) ~= 'string' then return fail() end
-    local key = ARGV[5] .. ':' .. epoch .. ':session:' .. command.sessionId
-    local kind = redis.call('TYPE', key).ok
-    if kind ~= 'none' and kind ~= 'string' then return fail() end
-    local raw = redis.call('GET', key)
-    if raw then
-      local parsed, session = pcall(cjson.decode, raw)
-      if not parsed or type(session) ~= 'table' then return fail() end
-      if session.accountId == command.accountId then table.insert(sessionDeletes, key) end
-    end
+    local removal = prepareRemoval(base, command.sessionId, command.accountId)
+    if not removal then return fail() end
+    table.insert(sessionDeletes, removal)
   else
     local generation = redis.call('HGET', KEYS[6], command.accountId)
     if not generation or not validRevision(generation) then return fail() end
     logoutUpdates[command.accountId] = increment(generation)
+    clearIndexes[command.accountId] = true
   end
+end
+for accountId, _ in pairs(clearIndexes) do
+  if not identifier(accountId) or not validIndex(base .. 'account-sessions:' .. accountId) then return fail() end
 end
 if initializing then
   for _, key in ipairs(KEYS) do redis.call('DEL', key) end
@@ -111,7 +124,8 @@ for i, entries in ipairs(writes) do
   end
 end
 for accountId, generation in pairs(logoutUpdates) do redis.call('HSET', KEYS[6], accountId, generation) end
-for _, key in ipairs(sessionDeletes) do redis.call('DEL', key) end
+for _, removal in ipairs(sessionDeletes) do removeSession(removal, now) end
+for accountId, _ in pairs(clearIndexes) do clearSessions(base, accountId) end
 redis.call('HSET', KEYS[1], 'epoch', epoch, 'revision', revision, 'initialized', '1', 'protocol', '1')
 return 'applied'
 `;

@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { setTimeout as delay } from 'node:timers/promises';
 import { randomBytes, randomUUID } from 'node:crypto';
 import { after, afterEach, before, beforeEach, describe, it } from 'node:test';
 import { eq, sql } from 'drizzle-orm';
@@ -21,7 +22,16 @@ import {
   roleResources,
 } from '../src/modules/identity/models/schema.js';
 import { IdentityProjection } from '../src/modules/identity/projection/index.js';
+import { IdentityCapability } from '../src/modules/identity/capabilities/IdentityCapability.js';
 import { SessionStore, type SessionRecord } from '../src/modules/identity/sessions/store.js';
+import {
+  repairSessionIndexes,
+  INSPECT_SESSION_INDEX,
+} from '../src/modules/identity/sessions/maintenance.js';
+import {
+  APPLY_PROJECTION,
+  serializeProjectionDelta,
+} from '../src/modules/identity/projection/scripts.js';
 import { LOGOUT, ROTATE_SESSION } from '../src/modules/identity/sessions/scripts.js';
 
 const databaseUrl = process.env.TEST_DATABASE_URL;
@@ -114,6 +124,290 @@ describe(
       await database.pool.end();
     });
 
+    it('logout removes the terminal index without first listing devices', async () => {
+      const survivor = await create();
+      const terminal = await create();
+      await store.logout({ access: access(terminal), refresh: refresh(terminal) });
+      assert.deepEqual(await redis.zRange(key(`account-sessions:${accountId}`), 0, -1), [
+        sid(survivor),
+      ]);
+      assert.ok((await redis.pTTL(key(`account-sessions:${accountId}`))) > 0);
+      assert.equal(
+        await redis.exists([
+          key(`access:${access(terminal)}`),
+          key(`refresh:${refresh(terminal)}`),
+        ]),
+        0,
+      );
+    });
+
+    it('index expiry follows the longest live terminal, refresh extends it, and active lifecycles trim expired members', async () => {
+      const long = await create();
+      const index = key(`account-sessions:${accountId}`);
+      const longUntil = (await record(sid(long))).refreshExpiresAt;
+      runtime.config.refreshTokenTtlSeconds = 3600;
+      const short = await create();
+      assert.equal(await redis.pExpireTime(index), longUntil);
+      await redis.zAdd(index, { score: now - 1, value: nextId() });
+      now += 10000;
+      const refreshed = await store.refresh(refresh(short), randomUUID());
+      assert.equal(await redis.zCard(index), 2);
+      assert.equal(
+        await redis.zScore(index, sid(short)),
+        (await record(sid(short))).refreshExpiresAt,
+      );
+      assert.equal(await redis.pExpireTime(index), longUntil);
+      await store.logout({ refresh: refresh(long) });
+      assert.equal(await redis.pExpireTime(index), (await record(sid(short))).refreshExpiresAt);
+      await store.logout({ refresh: refresh(refreshed) });
+      assert.equal(await redis.exists(index), 0);
+    });
+
+    it('an inactive account index expires in real Redis time without listing or sweeping', async () => {
+      now = Date.now();
+      runtime.config.accessTokenTtlSeconds = 1;
+      runtime.config.refreshTokenTtlSeconds = 2;
+      runtime.config.sessionAbsoluteTtlSeconds = 3;
+      const session = await create();
+      const index = key(`account-sessions:${accountId}`);
+      assert.ok((await redis.pTTL(index)) > 0);
+      await delay(Math.max(0, (await record(sid(session))).refreshExpiresAt - Date.now()) + 50);
+      assert.equal(await redis.exists(index), 0);
+      assert.equal(await redis.exists(key(`session:${sid(session)}`)), 0);
+    });
+
+    it('switching accounts removes only the proven terminal from its old account index', async () => {
+      const old = await create(),
+        survivor = await create();
+      const otherId = nextId();
+      await runtime.transactions.run(async (context) => {
+        const tx = runtime.transactions.connection(context);
+        await lockSecurity(tx);
+        await tx
+          .insert(accounts)
+          .values({ id: otherId, username: 'other', displayName: 'Other', passwordHash: 'unused' });
+        await projection.enqueue(context, { accountIds: [otherId] });
+      });
+      await projection.publishPending();
+      const current = await store.create(
+        otherId,
+        0,
+        nextId(),
+        { refresh: refresh(old) },
+        'Other account',
+      );
+      assert.deepEqual(await redis.zRange(key(`account-sessions:${accountId}`), 0, -1), [
+        sid(survivor),
+      ]);
+      assert.deepEqual(await redis.zRange(key(`account-sessions:${otherId}`), 0, -1), [
+        sid(current),
+      ]);
+      assert.ok((await redis.pTTL(key(`account-sessions:${otherId}`))) > 0);
+      const actor = (await store.read(access(current))).actor;
+      assert.deepEqual(
+        Object.keys(actor).sort(),
+        ['id', 'username', 'displayName', 'roles', 'isAdmin', 'sessionId'].sort(),
+      );
+      await store.read(access(survivor));
+    });
+
+    it('managed revocation validates cleanup keys before changing projection and duplicate events preserve new terminals', async () => {
+      const target = await create(),
+        survivor = await create();
+      const before = await projection.getStatus();
+      let revision = '';
+      await runtime.transactions.run(async (context) => {
+        await lockSecurity(runtime.transactions.connection(context));
+        revision = await projection.enqueue(context, {
+          revocations: [{ accountId, sessionId: sid(target) }],
+        });
+      });
+      const tokenKey = key(`access:${access(target)}`);
+      const token = await redis.get(tokenKey);
+      await redis.del(tokenKey);
+      await redis.hSet(tokenKey, 'wrong', 'type');
+      await assert.rejects(projection.publishPending(), /IDENTITY_PROJECTION_INVALID/);
+      assert.equal((await projection.getStatus()).revision, before.revision);
+      assert.equal(await redis.zCard(key(`account-sessions:${accountId}`)), 2);
+      assert.ok(await redis.get(key(`session:${sid(target)}`)));
+      await redis.del(tokenKey);
+      await redis.set(tokenKey, token!, { PXAT: (await record(sid(target))).accessExpiresAt });
+      await projection.publishPending();
+      assert.deepEqual(await redis.zRange(key(`account-sessions:${accountId}`), 0, -1), [
+        sid(survivor),
+      ]);
+      assert.equal(await redis.exists(tokenKey), 0);
+      const current = await create();
+      assert.equal(
+        await redis.eval(APPLY_PROJECTION, {
+          keys: Object.values(projection.keys),
+          arguments: [
+            'delta',
+            epoch,
+            revision,
+            serializeProjectionDelta({
+              accounts: {},
+              roles: {},
+              resources: {},
+              endpoints: {},
+              revocations: [{ accountId }],
+            }),
+            runtime.config.redisKeyPrefix,
+          ],
+        }),
+        'duplicate',
+      );
+      await store.read(access(current));
+      assert.equal(await redis.zCard(key(`account-sessions:${accountId}`)), 2);
+      await runtime.transactions.run(async (context) => {
+        await lockSecurity(runtime.transactions.connection(context));
+        await projection.enqueue(context, { revocations: [{ accountId }] });
+      });
+      await projection.publishPending();
+      assert.equal(await redis.exists(key(`account-sessions:${accountId}`)), 0);
+      await assert.rejects(store.read(access(current)), failure('SESSION_REVOKED'));
+    });
+
+    it('repair dry run, application and replay preserve valid sessions and skip malformed or foreign keys', async () => {
+      const session = await create();
+      const index = key(`account-sessions:${accountId}`);
+      const expiry = (await record(sid(session))).refreshExpiresAt;
+      const stale = nextId();
+      await redis.zAdd(index, [
+        { score: now - 1, value: stale },
+        { score: now - 1, value: sid(session) },
+      ]);
+      await redis.persist(index);
+      const old = `${runtime.config.redisKeyPrefix}:${randomUUID()}:account-sessions:${accountId}`;
+      await redis.zAdd(old, { score: expiry, value: stale });
+      const wrong = key(`account-sessions:${nextId()}`);
+      await redis.set(wrong, 'wrong-type');
+      const unknown = `${runtime.config.redisKeyPrefix}:unknown:account-sessions:${accountId}`;
+      await redis.set(unknown, 'unowned');
+      const invalidId = `${runtime.config.redisKeyPrefix}:${randomUUID()}:account-sessions:9223372036854775808`;
+      await redis.zAdd(invalidId, { score: expiry, value: stale });
+      const foreign = `${runtime.config.redisKeyPrefix}:other:${epoch}:account-sessions:${accountId}`;
+      await redis.zAdd(foreign, { score: expiry, value: stale });
+      const dry = await repairSessionIndexes(redis, runtime.config.redisKeyPrefix);
+      assert.equal(dry.apply, false);
+      assert.equal(dry.removed, 2);
+      assert.equal(dry.corrected, 1);
+      assert.equal(dry.expiryChanged, 1);
+      assert.equal(dry.oldEpochs, 1);
+      assert.equal(dry.skipped, 4);
+      assert.equal(await redis.pTTL(index), -1);
+      assert.equal(await redis.zCard(index), 2);
+      await repairSessionIndexes(redis, runtime.config.redisKeyPrefix, true);
+      assert.deepEqual(await redis.zRange(index, 0, -1), [sid(session)]);
+      assert.equal(await redis.pExpireTime(index), expiry);
+      assert.equal(await redis.exists(old), 0);
+      assert.equal(await redis.get(wrong), 'wrong-type');
+      assert.equal(await redis.get(unknown), 'unowned');
+      assert.equal(await redis.zCard(invalidId), 1);
+      assert.equal(await redis.zCard(foreign), 1);
+      const again = await repairSessionIndexes(redis, runtime.config.redisKeyPrefix, true);
+      assert.equal(again.removed + again.corrected + again.expiryChanged + again.oldEpochs, 0);
+      await store.read(access(session));
+    });
+
+    it('interrupted repair is resumable and malformed records remain untouched', async () => {
+      const session = await create();
+      const index = key(`account-sessions:${accountId}`);
+      const old = `${runtime.config.redisKeyPrefix}:${randomUUID()}:account-sessions:${accountId}`;
+      await redis.zAdd(index, { score: now + 10000, value: nextId() });
+      await redis.persist(index);
+      await redis.zAdd(old, { score: now + 10000, value: nextId() });
+      let inspected = 0;
+      const interrupted = new Proxy(redis, {
+        get(target, property) {
+          if (property === 'eval')
+            return async (...args: Parameters<RedisConnection['eval']>) => {
+              if (args[0] === INSPECT_SESSION_INDEX && ++inspected === 2)
+                throw new Error('INJECTED_INTERRUPTION');
+              return target.eval(...args);
+            };
+          const value = Reflect.get(target, property);
+          return typeof value === 'function' ? value.bind(target) : value;
+        },
+      });
+      await assert.rejects(
+        repairSessionIndexes(interrupted, runtime.config.redisKeyPrefix, true),
+        /INJECTED_INTERRUPTION/,
+      );
+      const resumed = await repairSessionIndexes(redis, runtime.config.redisKeyPrefix, true);
+      assert.equal(resumed.removed, 1);
+      assert.equal(await redis.exists(old), 0);
+      assert.deepEqual(await redis.zRange(index, 0, -1), [sid(session)]);
+      const malformed = nextId();
+      await redis.zAdd(index, { score: now + 10000, value: malformed });
+      await redis.set(key(`session:${malformed}`), '{}');
+      const skipped = await repairSessionIndexes(redis, runtime.config.redisKeyPrefix, true);
+      assert.equal(skipped.anomalies.record, 1);
+      assert.equal(await redis.zCard(index), 2);
+      assert.equal(await redis.get(key(`session:${malformed}`)), '{}');
+      await store.read(access(session));
+    });
+
+    it('listing and repair reread after concurrent rotation; epoch changes abort without touching scanned indexes', async () => {
+      const session = await create();
+      const index = key(`account-sessions:${accountId}`);
+      await redis.zAdd(index, { score: now - 1, value: sid(session) });
+      let entered!: () => void, release!: () => void;
+      const arrival = new Promise<void>((resolve) => {
+        entered = resolve;
+      });
+      const gate = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      const paused = new Proxy(redis, {
+        get(target, property) {
+          if (property === 'eval')
+            return async (...args: Parameters<RedisConnection['eval']>) => {
+              if (args[0] === INSPECT_SESSION_INDEX) {
+                entered();
+                await gate;
+              }
+              return target.eval(...args);
+            };
+          const value = Reflect.get(target, property);
+          return typeof value === 'function' ? value.bind(target) : value;
+        },
+      });
+      const listing = new SessionStore(runtime, paused, projection).list(accountId);
+      await arrival;
+      now += 1000;
+      const rotated = await store.refresh(refresh(session), randomUUID());
+      release();
+      assert.deepEqual(
+        (await listing).map((item) => item.id),
+        [sid(session)],
+      );
+      assert.equal(
+        await redis.zScore(index, sid(session)),
+        (await record(sid(session))).refreshExpiresAt,
+      );
+      // Change epoch after the maintenance scan has located its candidates, before the atomic edit.
+      const switched = new Proxy(redis, {
+        get(target, property) {
+          if (property === 'eval')
+            return async (...args: Parameters<RedisConnection['eval']>) => {
+              if (args[0] === INSPECT_SESSION_INDEX)
+                await redis.hSet(projection.keys.meta, 'epoch', randomUUID());
+              return target.eval(...args);
+            };
+          const value = Reflect.get(target, property);
+          return typeof value === 'function' ? value.bind(target) : value;
+        },
+      });
+      await assert.rejects(
+        repairSessionIndexes(switched, runtime.config.redisKeyPrefix, true),
+        /IDENTITY_EPOCH_CHANGED/,
+      );
+      assert.equal(await redis.zCard(index), 1);
+      await redis.hSet(projection.keys.meta, 'epoch', epoch);
+      await store.read(access(rotated!));
+    });
+
     it('independent terminals use different opaque token pairs and snapshots contain no API facts', async () => {
       const first = await create(undefined, 'Chrome');
       const second = await create(undefined, 'Edge');
@@ -143,8 +437,11 @@ describe(
       const first = await create();
       const other = await create();
       const replacement = await create(first);
-      await assert.rejects(store.read(access(first)), failure('SESSION_REVOKED'));
-      await assert.rejects(store.refresh(refresh(first), randomUUID()), failure('SESSION_REVOKED'));
+      await assert.rejects(store.read(access(first)), failure('ACCESS_TOKEN_INVALID'));
+      await assert.rejects(
+        store.refresh(refresh(first), randomUUID()),
+        failure('REFRESH_TOKEN_INVALID'),
+      );
       await store.read(access(other));
       await store.read(access(replacement));
       assert.deepEqual(
@@ -223,12 +520,15 @@ describe(
       const rotationId = randomUUID();
       const rotated = await store.refresh(refresh(original), rotationId);
       await store.revokeOwn(access(other), sid(original), sid(other));
-      await assert.rejects(store.read(access(rotated)), failure('SESSION_REVOKED'));
+      await assert.rejects(store.read(access(rotated)), failure('ACCESS_TOKEN_INVALID'));
       await assert.rejects(
         store.refresh(refresh(original), rotationId),
         failure('SESSION_REVOKED'),
       );
-      await assert.rejects(store.refresh(refresh(rotated), rotationId), failure('SESSION_REVOKED'));
+      await assert.rejects(
+        store.refresh(refresh(rotated), rotationId),
+        failure('REFRESH_TOKEN_INVALID'),
+      );
       await store.read(access(other));
       const third = await create();
       await store.revokeOwn(access(other), 'all', sid(other));
@@ -239,6 +539,7 @@ describe(
           failure('SESSION_REVOKED'),
         );
       }
+      assert.equal(await redis.exists(key(`account-sessions:${accountId}`)), 0);
       assert.deepEqual(await store.list(accountId), []);
       await store.read(access(await create()));
     });
@@ -249,10 +550,10 @@ describe(
       const first = await store.refresh(refresh(original), randomUUID());
       const current = await store.refresh(refresh(first), randomUUID());
       await store.logout({ access: access(original), refresh: refresh(original) }, sid(original));
-      await assert.rejects(store.read(access(current)), failure('SESSION_REVOKED'));
+      await assert.rejects(store.read(access(current)), failure('ACCESS_TOKEN_INVALID'));
       await assert.rejects(
         store.refresh(refresh(current), randomUUID()),
-        failure('SESSION_REVOKED'),
+        failure('REFRESH_TOKEN_INVALID'),
       );
       await store.read(access(unrelated));
     });
@@ -294,7 +595,7 @@ describe(
         release();
       }
       await logout;
-      await assert.rejects(store.read(access(current!)), failure('SESSION_REVOKED'));
+      await assert.rejects(store.read(access(current!)), failure('ACCESS_TOKEN_INVALID'));
     });
 
     it('expired or forged retired proofs cannot revoke a live or unrelated terminal', async () => {
@@ -412,6 +713,7 @@ describe(
         store.refresh(refresh(rotated), randomUUID()),
         failure('SESSION_REVOKED'),
       );
+      assert.equal(await redis.exists(key(`account-sessions:${accountId}`)), 0);
       assert.deepEqual(await store.list(accountId), []);
       const current = await store.create(accountId, 1, nextId(), {}, 'Reauthenticated');
       await store.read(access(current));
@@ -565,6 +867,11 @@ describe(
         failure('SERVICE_UNAVAILABLE', 503),
       );
       assert.equal(await redis.get(key(`session:${sid(other)}`)), otherRecord);
+      await assert.rejects(
+        store.logout({ refresh: refresh(original) }),
+        failure('SERVICE_UNAVAILABLE', 503),
+      );
+      assert.equal(await redis.get(key(`session:${sid(original)}`)), originalRecord);
       await store.read(access(original));
       await store.read(access(other));
     });
@@ -584,10 +891,18 @@ describe(
       test.mock.method(runtime.transactions, 'readSnapshot', forbidden);
       test.mock.method(runtime.ids, 'next', forbidden);
       try {
-        await store.read(access(original), { method: 'GET', url: '/api/classes' });
-        await store.snapshot(access(original));
-        const rotated = await store.refresh(refresh(original), randomUUID());
-        await store.snapshot(access(rotated));
+        const capability = new IdentityCapability(runtime, store, projection);
+        await capability.read(access(original), { method: 'GET', url: '/api/classes' });
+        await capability.snapshot(access(original));
+        const rotated = await capability.refresh(refresh(original), randomUUID(), sid(original));
+        await capability.snapshot(access(rotated));
+        assert.deepEqual(
+          (await capability.listOwnSessions(access(rotated))).map((item) => item.id),
+          [sid(rotated)],
+        );
+        await capability.revokeOwnSessions(access(rotated), sid(rotated), sid(rotated));
+        await capability.logout({ refresh: refresh(rotated) }, sid(rotated));
+        assert.equal(await redis.exists(key(`account-sessions:${accountId}`)), 0);
         assert.equal(forbiddenCalls, 0);
       } finally {
         test.mock.restoreAll();

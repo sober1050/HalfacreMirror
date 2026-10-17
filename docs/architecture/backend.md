@@ -25,15 +25,17 @@ API 是 Fastify、PostgreSQL 与 Redis 组成的模块化单体。[进程入口]
 | 公开业务 capability        | 对外保持 `public.ts` 契约，在模块内委托 service；调用方通过注入访问，不越过目标模块应用入口                                                    |
 | `repositories/`、`models/` | 所属数据的持久化、归属过滤和私有表；不承担 HTTP 适配                                                                                           |
 
-`IdentityCapability` 是统一认证与事务基础入口，保留安全锁、当前身份与管理范围重验、业务回调和提交后发布职责。身份模块的 `SessionStore`、projection/outbox 是内部会话与同步基础设施，由应用服务或该统一入口使用；普通路由不能直接调用它们。refresh/logout 的守卫已经执行认证协议，handler 只适配 Cookie 和响应。`seedIdentity` 由 identity module 显式重导出供 bootstrap 维护，不作为 HTTP 业务捷径。服务可以读取 `routeContracts` 的声明式端点元数据，但不能依赖其 HTTP 注册执行器。
+`IdentityCapability` 是统一认证与事务基础入口，保留安全锁、当前身份重验、业务回调和提交后发布职责。身份模块的 `SessionStore` 是唯一的内部会话生命周期服务，拥有终端、凭据及索引；projection/outbox 拥有持久权限同步，并在应用版本时组合会话私有 Lua 规则。它们只由身份应用服务和统一身份入口使用，模块不返回原始实例；普通路由不能直接调用它们。管理范围在 IdentityService 的管理入口重建，不由鉴权入口根据 URL 暗中改变身份类型。refresh/logout 的守卫已经执行认证协议，handler 只适配 Cookie 和响应。`seedIdentity` 由 identity module 显式重导出供 bootstrap 维护，不作为 HTTP 业务捷径。服务可以读取 `routeContracts` 的声明式端点元数据，但不能依赖其 HTTP 注册执行器。
 
 `pnpm boundaries:check` 使用 TypeScript 解析路径与符号，检查上述入口的静态依赖及连接、事务、HTTP 注册调用，并沿中间辅助文件追踪别名和重导出；合法 service 入口终止上层持久化依赖追踪。允许与违规案例见[边界测试](../../tests/boundaries.test.mjs)。门禁不能判断任意业务逻辑是否放在正确层，事务使用和用例归属仍须结合真实消费者评审。
+
+装配通过 identity 的 `initialize/start/close/checkReady/getBacklog` 管理启动、后台发布、健康和监控，Redis 连接仍由 bootstrap 创建/关闭；装配不读取身份 key。其他模块使用公开 `read/mutate/snapshot/listOwnSessions/revokeOwnSessions/logout` 等能力；具体凭据前提见[认证与授权](../backend/authorization.md)。
 
 ## 模块与数据所有权
 
 | 模块             | 拥有的业务与数据                                               | 其他模块如何协作                                                       |
 | ---------------- | -------------------------------------------------------------- | ---------------------------------------------------------------------- |
-| identity         | 账户、角色、资源树、关联、Redis 会话、权限投影与最后管理员约束 | 提供 `IdentityCapability.read/mutate`；注入审计记录能力                |
+| identity         | 账户、角色、资源树、关联、Redis 会话、权限投影与最后管理员约束 | 提供经过凭据校验的 `IdentityCapability`；注入审计记录能力              |
 | classes          | 班级、学生、完整名册与批量导入                                 | 提供 `ClassesCapability`；声明 `ClassDeletionEffects` 接收删除影响实现 |
 | attendance       | 点名记录、条目快照、开始请求映射、完成规则                     | 注入班级能力读取完整名册；提供历史来源引用清理能力                     |
 | random-roll-call | 使用自身权限读取班级和精简完整名册                             | 只组合班级能力，无服务端随机历史表                                     |

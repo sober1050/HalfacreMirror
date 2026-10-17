@@ -23,7 +23,7 @@ pnpm test:release
 2. 核对独立生产配置、域名、HTTPS、数据库、Redis命名空间、回执密钥、发号节点和持久卷。首次安装只针对空库；旧UUID库误用应直接停止。
 3. 已存在新基线数据时进入维护窗口，停止API写入，按[备份手册](backup-restore.md)创建并实际恢复验证备份。
 4. 保持数据库运行，以新制品执行 `node dist/migrate.js`；首次安装才需要明确管理员凭据并执行 `node dist/seed.js`。迁移失败不启动新API，不修改历史SQL或checksum。
-5. 启动API/Web并等待就绪，验证公开域名证书、静态路由刷新、登录Cookie、跨账户隔离及关键写操作。记录版本、迁移版本、节点、时间与验证结果。
+5. 从存在无期限设备索引的版本升级时，先按下节执行会话索引检查/修复；首次空 Redis 安装跳过这项，身份投影由 API 首次启动初始化。启动API/Web并等待就绪，验证公开域名证书、静态路由刷新、登录Cookie、跨账户隔离及关键写操作。记录版本、迁移版本、节点、时间与验证结果。
 6. 观察请求错误、就绪状态、发号故障和审计，确认正常后结束维护窗口。
 
 具体Compose命令见[部署手册](deployment.md)。API启动不自动执行迁移，Caddy依赖API就绪后启动。切换或恢复期间以服务停止控制写入，迁移锁不等于HTTP写入锁。
@@ -43,3 +43,18 @@ pnpm test:release
 空库初始化包含终端管理的默认按钮和 API 资源。已有资源树及角色关联不会被迁移或重复 seed 自动补齐；内建管理员及个人登录设备入口可以直接使用。若需向普通维护者委派他人的终端管理，管理员在资源管理中绑定 `accounts.sessions`、`accounts.revoke-sessions` 及注册目录中的对应直属 API，再显式保存角色授权，保留原有“新增资源不自动分配”的规则。
 
 角色和资源保存与 outbox 同事务提交；Redis 增量最终一致，数据库保存不代表撤权已生效。同步失败保留已提交数据并重试，不回滚已经提交的业务，也不阻断其他请求。发布观察须包含积压及 applied revision，不能仅凭保存接口 200 宣称全体会话已应用新权限。
+
+## 会话索引维护
+
+[维护入口](../../apps/api/scripts/repair-sessions.ts)与[私有回收能力](../../apps/api/src/modules/identity/sessions/maintenance.ts)修复旧版本遗漏清理或没有 TTL 的 `account-sessions` 索引；不需要 SQL 迁移，也不改变会话 key/记录协议。健康的当前终端保留，目标不要求全员重新登录。它不修复缺失的权限投影，也不恢复已撤销或不存在的会话。
+
+1. 停止全部旧 API 写入，固定包含新生命周期规则及维护 CLI 的 API 镜像；保持现有专用 Redis 和有效投影运行。
+2. 使用明确的生产 `REDIS_URL/REDIS_KEY_PREFIX`，运行无 `--apply` 的命令检查脱敏计数。源码环境使用 `pnpm sessions:repair`，镜像使用 `node dist/repair-sessions.js`。命令不自动加载邻近 `.env`；Compose 注入环境或 Node 显式 `--env-file` 均可。
+3. 核对命名空间后加 `--apply`。Compose 调用形式为 `docker compose --env-file .env.production -f compose.production.yaml run --rm --no-deps api node dist/repair-sessions.js --apply`；使用与实际部署相同的项目与镜像配置。不要临时切换前缀或重建 Redis 来掩盖异常。
+4. 再次干跑确认没有待修复项，启动新版 API 并验证 readiness、已有有效会话、登录/退出与设备列表。空 Redis 必须先由 API 初始化，维护命令不会代替初始化。
+
+命令以 SCAN 分批定位严格匹配的本应用账户索引；当前 epoch 在原子操作内重读真实会话、归属、期限及代数，移除失效成员、纠正分数并补索引到期时间；确认属于旧 epoch 的索引可删除。未知 key、错误类型、坏记录等只报告异常类别并跳过，不猜测归属，不清其他前缀，不使用 KEYS/FLUSH。只修复已有索引，不扫描会话重建缺失成员。大型单账户索引的原子复核与设备列表一样遍历该账户的全部成员，维护应安排停写窗口；不承诺无界索引下的在线延迟。
+
+输出仅包含 `apply/indexes/removed/corrected/expiryChanged/oldEpochs/skipped/anomalies`；不打印账户、token、摘要或连接串。退出码 2 表示部分异常已跳过，需要排查后重跑；epoch 中途变化或连接失败退出 1，可能已有前面批次完成，恢复环境后可幂等重跑。干跑不会写 Redis；原子复核使正常并发续期不会被旧扫描结果删除，但部署仍须停旧写入，避免旧版本再次产生无 TTL 索引。
+
+回退旧代码不会恢复已经删除的失效索引，会重新引入漏清理；只在兼容性明确时回退，禁止恢复旧 Redis 认证快照或已撤销 token。生产维护是明确的部署步骤，不由应用启动自动运行。[发布演练](../../scripts/test-release.mjs)在自有环境用生产镜像验证命令干跑、应用、重跑及有效会话保留。

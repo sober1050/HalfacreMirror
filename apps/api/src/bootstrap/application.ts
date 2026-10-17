@@ -134,8 +134,8 @@ export async function buildApp(config: AppConfig, options: { logger?: boolean } 
     const identity = createIdentityModule(runtime, audit.capability, cache, (diagnostics) =>
       app.log.error(diagnostics, 'identity_projection_failed'),
     );
-    closeIdentity = () => identity.projection.close();
-    await identity.projection.initialize();
+    closeIdentity = () => identity.close();
+    await identity.initialize();
     registerAuthorization(app, identity.capability);
     let attendanceCapability: AttendanceCapability;
     const classes = createClassesModule(runtime, {
@@ -152,13 +152,7 @@ export async function buildApp(config: AppConfig, options: { logger?: boolean } 
           await pool.query('SELECT 1');
           await generator.check();
           await cache.ping();
-          if (!(await identity.projection.getStatus()).initialized)
-            throw new Error('IDENTITY_PROJECTION_UNINITIALIZED');
-          for (const key of Object.values(identity.projection.keys).filter(
-            (key) => key !== identity.projection.keys.meta,
-          ))
-            if ((await cache.hGet(key, '_initialized')) !== '1')
-              throw new Error('IDENTITY_PROJECTION_INVALID');
+          await identity.checkReady();
         } catch {
           throw new ApiFailure(503, 'SERVICE_UNAVAILABLE');
         }
@@ -167,7 +161,7 @@ export async function buildApp(config: AppConfig, options: { logger?: boolean } 
       registerRoute(app, 'get__api_health_ready', ready);
       registerRoute(app, 'get__api_health', ready);
       app.get('/api/metrics', async (_request, reply) => {
-        const backlog = await identity.projection.getBacklog();
+        const backlog = await identity.getBacklog();
         return reply
           .type('text/plain; version=0.0.4')
           .send(
@@ -181,7 +175,7 @@ export async function buildApp(config: AppConfig, options: { logger?: boolean } 
       audit.register(app);
     });
     await app.ready();
-    identity.projection.start();
+    identity.start();
     return app;
   } catch (error) {
     await closeIdentity?.();

@@ -12,16 +12,16 @@
 
 登录错误 INVALID_CREDENTIALS 不触发自动续期。普通认证失败只有在注册鉴权层确认业务尚未执行时，客户端才可进入一次恢复并最多重发一次原请求；结果不明的写入不自动重发。
 
-| HTTP / code                                                                            | 语义与客户端处理                                                                           |
-| -------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
-| 401 ACCESS_TOKEN_MISSING / ACCESS_TOKEN_INVALID / ACCESS_TOKEN_EXPIRED                 | 锁内复核当前 Cookie，必要时尝试 refresh；索引已清除时不强行区分过期与未知                  |
-| 401 SESSION_REVOKED / ACCOUNT_DISABLED / REFRESH_TOKEN_EXPIRED / REFRESH_TOKEN_INVALID | 锁内确认没有更新的有效会话后清本地身份                                                     |
-| 409 REFRESH_STALE                                                                      | 旧 refresh 已消费；复核当前 Cookie 或同次回执，不直接注销新终端                            |
-| 409 SESSION_CHANGED                                                                    | X-Expected-Session 与真实会话不符；业务未执行，取消旧意图，不以新身份重放                  |
-| 403 FORBIDDEN                                                                          | 无当前 API 能力、管理范围不足或来源检查失败；不自动续期或重发，业务 403 可合并刷新前端权限 |
-| 503 SERVICE_UNAVAILABLE                                                                | Redis 不可用、初始化缺失或认证协调不可用；保留本地身份和草稿，不回退到旧缓存               |
-| 429 RATE_LIMITED                                                                       | 稍后重试，不当作注销                                                                       |
-| NETWORK_ERROR                                                                          | 网络结果不明，保留身份，不自动重复业务写入                                                 |
+| HTTP / code                                                                            | 语义与客户端处理                                                                                                                   |
+| -------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| 401 ACCESS_TOKEN_MISSING / ACCESS_TOKEN_INVALID / ACCESS_TOKEN_EXPIRED                 | 锁内复核当前 Cookie，必要时尝试 refresh；索引已清除时不强行区分过期与未知                                                          |
+| 401 SESSION_REVOKED / ACCOUNT_DISABLED / REFRESH_TOKEN_EXPIRED / REFRESH_TOKEN_INVALID | 锁内确认没有更新的有效会话后清本地身份                                                                                             |
+| 409 REFRESH_STALE                                                                      | 旧 refresh 已消费；复核当前 Cookie 或同次回执，不直接注销新终端                                                                    |
+| 409 SESSION_CHANGED                                                                    | X-Expected-Session 与真实会话不符；业务未执行，取消旧意图，不以新身份重放                                                          |
+| 403 FORBIDDEN                                                                          | 无当前 API 能力、管理范围不足或来源检查失败；不直接轮换或重发；业务 403 可合并复核前端权限，复核中 access 失效仍按正常恢复流程处理 |
+| 503 SERVICE_UNAVAILABLE                                                                | Redis 不可用、初始化缺失或认证协调不可用；保留本地身份和草稿，不回退到旧缓存                                                       |
+| 429 RATE_LIMITED                                                                       | 稍后重试，不当作注销                                                                                                               |
+| NETWORK_ERROR                                                                          | 网络结果不明，保留身份，不自动重复业务写入                                                                                         |
 
 普通 401、403、409 与 refresh 失败不发送清 Cookie 响应。只有显式注销清准确 name/path/domain；避免旧失败响应删除另一个标签页刚换好的 Cookie。Web Locks 串行认证 Cookie 操作，广播只发送非敏感元数据，具体边界见[HTTP 与会话](../frontend/session-http.md)。
 

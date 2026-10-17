@@ -12,7 +12,7 @@
 
 ## 角色集合与依赖
 
-普通角色新保存的 `Role.resourceIds` 只包含明确授予的分组、菜单和按钮 ID，多个角色在账户会话中合并。内建 admin 角色不可修改授权，其响应中的 resourceIds 始终投影为当前全部资源 ID，不代表原始关联表。历史 API ID 关联可以保留，但不产生独立调用权限，新授权请求不得提交 API ID。普通账户的原始 ID 并集仅属于服务端可信身份，包含失效 ID 的原始集合不进入浏览器会话。`SessionSnapshot.user` 包含账户展示信息、角色摘要、前端 resources/actionKeys/isAdmin；resources 只允许 group/menu/button，按白名单剔除 method/url、grantable/manageable；API 定义仅通过独立资源管理接口返回。内建管理员同样不返回 API 或原始 resourceIds，其前端树包含全部有效前端资源、按钮能力包含代码登记的全部 action。服务端允许管理员执行已注册接口，即使 API 定义缺失也可使用固定修复入口恢复目录；业务 owner 校验与最后启用管理员保护保持。
+普通角色新保存的 `Role.resourceIds` 只包含明确授予的分组、菜单和按钮 ID，多个角色在账户会话中合并。内建 admin 角色不可修改授权，其响应中的 resourceIds 始终投影为当前全部资源 ID，不代表原始关联表。历史 API ID 关联可以保留，但不产生独立调用权限，新授权请求不得提交 API ID。普通账户的原始 ID 并集仅属于身份模块内部聚合与数据库管理范围，包含失效 ID 的原始集合不进入浏览器会话。`SessionSnapshot.user` 包含账户展示信息、角色摘要、前端 resources/actionKeys/isAdmin；resources 只允许 group/menu/button，按白名单剔除 method/url、grantable/manageable；API 定义仅通过独立资源管理接口返回。内建管理员同样不返回 API 或原始 resourceIds，其前端树包含全部有效前端资源、按钮能力包含代码登记的全部 action。服务端允许管理员执行已注册接口，即使 API 定义缺失也可使用固定修复入口恢复目录；业务 owner 校验与最后启用管理员保护保持。
 
 直属 API 随已授菜单/按钮在服务端派生；子菜单和按钮仍需明确授予，不能因为祖先获授就取得全部后代能力。
 
@@ -22,11 +22,11 @@
 
 ## 会话契约与生效时刻
 
-[identity.ts](../../packages/contracts/src/identity.ts)将浏览器 SessionSnapshot 与后端 AuthenticatedActor 分开。SessionSnapshot 额外返回数字字符串 authorizationRevision，以及 session.id/tokenRevision/accessExpiresAt/refreshExpiresAt/absoluteExpiresAt；不携带 token。该结构由 login、me、refresh 共同使用，嵌套 API 节点不满足前端 schema。资源树和角色管理仍使用自己的完整 ResourceNode、Role 契约。
+[identity.ts](../../packages/contracts/src/identity.ts)定义浏览器 SessionSnapshot；后端请求身份定义在 [actor.ts](../../apps/api/src/platform/http/actor.ts)，管理范围另用身份模块的私有类型。SessionSnapshot 额外返回数字字符串 authorizationRevision，以及 session.id/tokenRevision/accessExpiresAt/refreshExpiresAt/absoluteExpiresAt；不携带 token。该结构由 login、me、refresh 共同使用，嵌套 API 节点不满足前端 schema。资源树和角色管理仍使用自己的完整 ResourceNode、Role 契约。
 
 角色、账户角色、资源定义变化以不可变增量发布到 Redis 共享关系，不批量更新用户会话。单次相关增量原子应用并按版本去重；数据库提交到 Redis 应用之间允许旧关系继续执行，不设置权限更新状态或全局阻断。X-Identity-Revision 与 X-Identity-Sync 明确反馈本次提交版本及 applied/pending；pending 仍是业务已保存，不能自动重做写入。正常鉴权、me 和 refresh 不查 PostgreSQL；管理范围在其业务数据库快照或持锁事务中重新计算。
 
-前端按钮只反映明确资源关联，不根据 API 依赖是否齐全隐藏。客户端发现 403 可合并刷新前端快照，不自动续期或重发写入；access 失效的双 token 恢复见[认证模块](../modules/authentication.md)。
+前端按钮只反映明确资源关联，不根据 API 依赖是否齐全隐藏。客户端发现 403 可合并复核前端快照，403 本身不触发凭据轮换或原请求重发；复核时若发现 access 失效，仍进入正常双 token 恢复。完整规则见[认证模块](../modules/authentication.md)。
 
 ## 身份、委派与数据归属
 

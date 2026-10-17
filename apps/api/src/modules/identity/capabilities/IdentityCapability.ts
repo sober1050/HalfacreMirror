@@ -5,12 +5,11 @@ import type { AuthenticatedActor } from '../public.js';
 import type { IdentitySync } from '../../../platform/http/actor.js';
 import { IdentityProjection } from '../projection/index.js';
 import { SessionStore, type CookieTokens } from '../sessions/store.js';
-import { lockSecurity, userForAccount } from '../repositories/repository.js';
-import { forbidden } from '../../../platform/http/errors.js';
+import { lockSecurity } from '../repositories/repository.js';
 export class IdentityCapability implements Contract {
   constructor(
     private readonly runtime: Runtime,
-    readonly sessions: SessionStore,
+    private readonly sessions: SessionStore,
     private readonly projection: IdentityProjection,
   ) {}
   async read(tokenHash?: string, requirement: PermissionRequirement = null) {
@@ -21,6 +20,16 @@ export class IdentityCapability implements Contract {
   }
   logout(tokens: CookieTokens, expected: string) {
     return this.sessions.logout(tokens, expected);
+  }
+  snapshot(tokenHash?: string, expected = '') {
+    return this.sessions.snapshot(tokenHash, expected);
+  }
+  async listOwnSessions(tokenHash?: string, expected = '') {
+    const { actor } = await this.sessions.read(tokenHash, null, expected);
+    return this.sessions.list(actor.id, actor.sessionId);
+  }
+  revokeOwnSessions(tokenHash: string | undefined, target: string, expected = '') {
+    return this.sessions.revokeOwn(tokenHash, target, expected);
   }
   async mutate<T>(
     tokenHash: string | undefined,
@@ -33,13 +42,7 @@ export class IdentityCapability implements Contract {
       const connection = this.runtime.transactions.connection(context);
       await lockSecurity(connection);
       const identity = await this.sessions.read(tokenHash, requirement);
-      let actor = identity.actor;
-      if (requirement && /^\/api\/(accounts|roles|resources)(?:\/|$)/.test(requirement.url)) {
-        const current = await userForAccount(connection, actor.id);
-        if (!current) forbidden();
-        actor = { ...current, sessionId: identity.session.id };
-      }
-      const value = await action(context, actor);
+      const value = await action(context, identity.actor);
       revision = this.projection.enqueuedRevision(context);
       return value;
     });

@@ -26,16 +26,16 @@
 
 认证配置由 [配置入口](../../apps/api/src/platform/config/index.ts)统一校验：
 
-| 配置                                | 默认值与要求                                                   |
-| ----------------------------------- | -------------------------------------------------------------- |
-| `REDIS_URL`                         | 必填，专用 Redis 的 `redis://` 或 `rediss://` 连接串           |
-| `REDIS_KEY_PREFIX`                  | 默认 `halfacre`；部署和测试使用不同命名空间                    |
-| `AUTH_ACCESS_TOKEN_TTL_SECONDS`     | 默认 900；access 有效秒数                                      |
-| `AUTH_REFRESH_TOKEN_TTL_SECONDS`    | 默认 604800；每次 refresh 签发有效秒数                         |
-| `AUTH_SESSION_ABSOLUTE_TTL_SECONDS` | 默认 2592000；单次终端登录的绝对期限                           |
-| `AUTH_ROTATION_RECEIPT_TTL_SECONDS` | 默认 30；同次轮换的短期恢复窗口                                |
-| `AUTH_ROTATION_RECEIPT_KEY`         | 必填，32 字节随机密钥的规范 base64 编码；所有 API 实例一致     |
-| `REDIS_PORT`                        | 开发 Compose 默认 56379，仅绑定回环地址；生产不映射 Redis 端口 |
+| 配置                                | 默认值与要求                                                          |
+| ----------------------------------- | --------------------------------------------------------------------- |
+| `REDIS_URL`                         | 必填，专用 Redis 的 `redis://` 或 `rediss://` 连接串                  |
+| `REDIS_KEY_PREFIX`                  | API 默认 `halfacre`；索引维护必须显式指定，部署和测试使用不同命名空间 |
+| `AUTH_ACCESS_TOKEN_TTL_SECONDS`     | 默认 900；access 有效秒数                                             |
+| `AUTH_REFRESH_TOKEN_TTL_SECONDS`    | 默认 604800；每次 refresh 签发有效秒数                                |
+| `AUTH_SESSION_ABSOLUTE_TTL_SECONDS` | 默认 2592000；单次终端登录的绝对期限                                  |
+| `AUTH_ROTATION_RECEIPT_TTL_SECONDS` | 默认 30；同次轮换的短期恢复窗口                                       |
+| `AUTH_ROTATION_RECEIPT_KEY`         | 必填，32 字节随机密钥的规范 base64 编码；所有 API 实例一致            |
+| `REDIS_PORT`                        | 开发 Compose 默认 56379，仅绑定回环地址；生产不映射 Redis 端口        |
 
 密钥可用 `openssl rand -base64 32` 生成，仅写入未跟踪配置。期限必须为不超过 315360000 的正整数秒数，且满足回执窗口 < access < refresh ≤ 终端绝对期限。运行配置在进程启动时加载。调整期限影响后续签发，不追溯修改已有 token deadline，不延长已有终端的绝对到期时间；紧急失效使用注销、停用或改密。
 
@@ -46,6 +46,8 @@
 端口映射可通过 `HTTP_PORT` / `HTTPS_PORT` 调整，`HTTP_BIND` / `HTTPS_BIND` 默认0.0.0.0。验收脚本使用随机回环端口和唯一镜像名，避免与开发或生产服务冲突。
 
 默认 `trustProxy=false`，Caddy后的登录请求按代理源IP共享限流额度。需要逐客户端IP限流时，先配置明确的私有代理地址/网段，再将其加入 `TRUSTED_PROXY_CIDRS`；不能用信任全部来源替代代理边界配置。公开端口仍只保留Caddy。
+
+索引维护只要求显式 `REDIS_URL/REDIS_KEY_PREFIX`，不读取邻近 `.env` 或建立 SQL 连接，不要求回执密钥。它只处理已初始化身份投影下的会话索引；首次安装/状态丢失按投影恢复流程处理，命令与退出码见[命令目录](commands.md#会话索引维护)。
 
 ## 测试环境
 

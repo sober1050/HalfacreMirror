@@ -75,6 +75,13 @@ export class IdentityProjection {
     };
   }
 
+  async checkReady(): Promise<void> {
+    if (!(await this.getStatus()).initialized) throw new Error('IDENTITY_PROJECTION_UNINITIALIZED');
+    for (const key of this.keyList().slice(1))
+      if ((await this.redis.hGet(key, '_initialized')) !== '1')
+        throw new Error('IDENTITY_PROJECTION_INVALID');
+  }
+
   /** Monitoring only; the request authentication path never calls this database query. */
   async getBacklog(): Promise<{ pending: number; oldestAgeMs: number; retryAttempts: number }> {
     const [row] = await this.runtime.transactions
