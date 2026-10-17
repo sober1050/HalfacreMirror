@@ -8,14 +8,15 @@
 
 ## 公开接口
 
-| 符号                                              | 参数/返回值                             | 生命周期                                  |
-| ------------------------------------------------- | --------------------------------------- | ----------------------------------------- |
-| `createDatabase(databaseUrl, reportIdleError?)`   | 返回 db 和 pool；可选回调只接收安全诊断 | 始终监听池 error，调用者最终 `pool.end()` |
-| `migrateDatabase(databaseUrl, directory?)`        | Promise<void>，默认源码迁移目录         | 拥有迁移锁、连接与迁移发号节点            |
-| `assertCurrentDatabase(client)`                   | 接受可 query 的连接/池                  | 核对基线固定 SHA、必需迁移记录和零外键    |
-| `seedDatabase(databaseUrl, username?, password?)` | 默认用户名 admin；返回 created/existing | 自有连接、节点 2、持锁事务；拒绝不兼容库  |
+| 符号                                                  | 参数/返回值                                                                                               | 生命周期                                   |
+| ----------------------------------------------------- | --------------------------------------------------------------------------------------------------------- | ------------------------------------------ |
+| `createDatabase(databaseUrl, reportIdleError?)`       | 返回 db 和 pool；可选回调只接收安全诊断                                                                   | 始终监听池 error，调用者最终 `pool.end()`  |
+| `migrateDatabase(databaseUrl, directory?)`            | Promise<void>，默认源码迁移目录                                                                           | 拥有迁移锁、连接与迁移发号节点             |
+| `assertCurrentDatabase(client)`                       | 接受可 query 的连接/池                                                                                    | 核对基线固定 SHA、必需迁移记录和零外键     |
+| `seedDatabase(databaseUrl, username?, password?)`     | 默认用户名 admin；返回 created/existing                                                                   | 自有连接、节点 2、持锁事务；拒绝不兼容库   |
+| `insertInBatches(connection, table, rows, batchSize)` | 所有参数必填；`Connection`、`PgTable`、只读 `InferInsertModel<Table>[]`、正安全整数；返回 `Promise<void>` | 业务指定批大小；顺序写入，事务由调用方拥有 |
 
-这些接口由 bootstrap、迁移/seed CLI 或测试环境拥有，业务模块通过注入 Runtime 工作，不为一个请求另建连接池。`assertCurrentDatabase` 验证当前必需基线，逐文件 checksum 检查由迁移器负责，不能把启动检查当成迁移执行。
+连接、基线与初始化接口由 bootstrap、迁移/seed CLI 或测试环境拥有，业务模块通过注入 Runtime 工作，不为一个请求另建连接池。分批插入由本模块仓储使用当前连接调用。`assertCurrentDatabase` 验证当前必需基线，逐文件 checksum 检查由迁移器负责，不能把启动检查当成迁移执行。
 
 `Connection`、`Transaction` 为平台/仓储内部类型，不能进入业务模块 public.ts。跨模块使用[不透明上下文](transactions.md)。[entityId 列适配](../../apps/api/src/platform/database/columns.ts)令 BIGINT 全程作为十进制字符串，禁止 Number 转换。
 
@@ -23,7 +24,17 @@
 
 [迁移 CLI](../../apps/api/scripts/migrate.ts)先加载显式环境再迁移，[seed CLI](../../apps/api/scripts/seed.ts)只在兼容新库上初始化；生产构建提供 `dist/migrate.js`、`dist/seed.js` 和 `dist/migrations/`。运行进程、迁移及 seed 重新取得发号节点时，都会按[发号水位](identifiers.md#状态与副作用)等待墙钟越过旧预留范围；每次定时器唤醒重算剩余等待，提前唤醒不当作回拨，原有 2000ms 差距/单调预算及墙钟倒退保护保持。命令本身会改配置指向的新库，不能用运行库替代测试库。本页不声称命令示例已独立执行。
 
+[学生导入仓储](../../apps/api/src/modules/classes/repositories/repository.ts)在服务已验证整批人数和班级容量后，传入当前事务连接、students 表、已分配 ID 的行数组和批大小 500。[点名仓储](../../apps/api/src/modules/attendance/repositories/repository.ts)传入 attendanceEntries 表、全部快照行和批大小 500；点名主记录及幂等映射沿用同一事务。两者都是实际调用路径，不是独立执行的文档片段。
+
 ## 状态与副作用
+
+### 分批插入
+
+[insertInBatches](../../apps/api/src/platform/database/batch-insert.ts)只负责普通行的分批 INSERT。批大小没有默认值，由调用业务显式决定，与每次 HTTP 导入数量、班级容量等业务限制分别维护。输入行按原顺序切片，每批完成后执行下一批；空数组在参数校验通过后直接完成，不执行 SQL，也不修改输入数组。
+
+`batchSize` 为非正数、小数、非安全整数时抛出 `RangeError('INVALID_BATCH_SIZE')`。方法按目标表全部列数，以每列至多一个绑定参数保守计算 `floor(65535 / 列数)`；超过该批大小时在任何 INSERT 之前抛出 `RangeError('BATCH_INSERT_PARAMETER_LIMIT_EXCEEDED')`。不自动改小调用方给出的批大小。适用数据为 `InferInsertModel<Table>` 普通值；带额外绑定参数的 SQL 表达式、自定义 SQL 默认表达式、冲突处理和 returning 不属于此封装的接口。
+
+方法不创建连接或事务、不提交、不重试，当前批次失败时立即向调用方抛出错误并停止后续批次。只有传入同一事务连接并让异常传出事务回调，才能保证前面批次和其他业务写入一起回滚；传入普通连接不保证跨批次原子性。业务写入仍须先通过 `mutate` 的鉴权、安全锁及用例校验；批量方法不承担人数、归属或权限检查。
 
 ### 新基线
 
@@ -55,14 +66,19 @@
 
 [应用装配](../../apps/api/src/bootstrap/application.ts)管理运行池；各模块仓储只访问自己的模型。[Runtime](../../apps/api/src/platform/database/runtime.ts)组合配置、Clock、发号器和事务管理器；不包含其他业务模块。
 
+分批插入目前由学生导入和点名快照两个仓储消费；表仍属于各自模块，helper 不拥有业务表，也不跨模块获取私有模型。调用点与输入说明见本页使用示例。
+
 ## 验证方式
 
 验证入口：[平台测试](../../apps/api/test/platform.test.ts)、[PostgreSQL 集成测试](../../apps/api/test/integration.test.ts)、[Redis 投影集成测试](../../apps/api/test/identity-projection.test.ts)。
 
 `pnpm test:integration` 新建唯一 `_test` 库，验证空库安装、重复迁移、全部主键 BIGINT、零外键、错误基线拒绝、引导故障回滚、事务清理和历史快照。测试清理显式列出所有业务表，不使用 CASCADE；测试套件串行执行。恢复制品演练由独立发布测试负责。
 
+平台单测通过模拟查询执行验证调用方批大小、顺序、空数组、非法批大小、参数预算和失败停止；它不证明数据库事务行为。集成测试验证 1000 人导入与点名完整性、10923 人历史名册快照跨越原参数上限，以及学生导入和点名快照的第二批失败时前面批次与主记录全部回滚。
+
 ## 维护清单
 
 - 基线发布后的变更新增顺序迁移，保留已应用文件内容与 SHA。
 - 新表需要雪花主键、明确模块所有者、存在性/删除用例和并发测试，禁止数据库外键。
 - 发号状态不随逐例业务表清理重置；备份恢复需同时保留元数据水位。
+- 批量接口变化同步学生导入和点名仓储；新增消费者明确批大小、事务归属、参数预算及失败恢复，不能把 SQL 分批当作业务容量校验。

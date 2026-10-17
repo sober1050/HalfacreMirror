@@ -10,6 +10,7 @@ import {
   type PageResult,
 } from '@halfacre/contracts';
 import type { Connection } from '../../../platform/database/client.js';
+import { insertInBatches } from '../../../platform/database/batch-insert.js';
 import {
   attendanceEntries,
   attendanceSessions,
@@ -229,7 +230,7 @@ export async function insertSnapshot(
   entries: (typeof attendanceEntries.$inferInsert)[],
 ) {
   await connection.insert(attendanceSessions).values(session);
-  await connection.insert(attendanceEntries).values(entries);
+  await insertInBatches(connection, attendanceEntries, entries, 500);
 }
 export async function saveStartRequest(
   connection: Connection,

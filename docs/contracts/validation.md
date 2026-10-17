@@ -20,6 +20,7 @@
 ## 缺省、空值和未知字段
 
 - `studentSchema` 的姓名必填；学号和备注缺省为空串，允许用户清空。学生 PATCH 仍使用完整学生输入，省略学号/备注意味着默认清空，不是自动保留原值。
+- 学生单次导入上限 `MAX_STUDENT_IMPORT_ROWS` 与班级容量 `MAX_CLASS_STUDENTS` 均为 1000。schema 只检查本次输入数量，剩余容量由服务在持锁事务中读取实际人数后检查；整批超过容量返回 `409 CLASS_STUDENT_LIMIT_EXCEEDED`，不是字段校验错误。SQL 分批不改变这些业务限制，详见[学生名册](../modules/classes-students.md#学生前端流程与导入出口)。
 - 账户资料 PATCH 只接受必填的 `displayName`；角色和状态分别由独立 PUT 接口提交完整 `roleIds` 数组和 `status`，三个更新 schema 都拒绝未知字段。出勤条目更新有自己的可选字段与状态规则。HTTP 方法名不能决定字段是否可选。
 - 班级、学生、导入和列表查询使用严格对象，未知键被拒绝。现有账户、角色、认证等部分 body 使用 `z.object`，未知键从解析结果剔除。扩展时遵循实际 schema，不把二者写成同一种行为。
 - `textSchema` 做 trim 和 NUL 检查，具体长度在业务 schema 上直接接 `.min()` / `.max()`，使输入 JSON Schema 和 OpenAPI 保留可表达的长度约束。不要把长度限制放进 `.pipe(z.string()...)` 后段，input 视角不会导出后段限制。密码不复用会 trim 的文本规则；数据库 ID 不接受数字型 JSON、前导零、空白或超范围字符串。

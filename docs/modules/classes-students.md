@@ -37,6 +37,10 @@
 
 ### 学生前端流程与导入出口
 
+每班容量由共享 `MAX_CLASS_STUDENTS` 限制为 1000 人，单次导入 `MAX_STUDENT_IMPORT_ROWS` 同为 1000 人。单个新增和整批导入都由 `ClassesService` 在当前写事务取得安全锁之后，确认归属并查询全班实际人数，再检查“当前人数 + 本次全部新增人数”是否超限；通过后才分配学生 ID 和写入。计数不使用前端缓存、搜索结果或当前页。并发请求取得同一安全锁后按最新数据检查，超限返回 `409 CLASS_STUDENT_LIMIT_EXCEEDED` 与 `{ max: 1000 }`，整批不写入，也不自动截取剩余名额。
+
+人数限制适用于后续新增，不删除历史数据；已有超过 1000 人的班级仍可读取、编辑、删除和点名，新增前必须有足够容量。满员班级允许编辑学生，删除后释放容量。此规则由应用事务维护，不需要数据库结构迁移或清理旧名册。
+
 `ClassStudents` 使用 [usePagedList](../../apps/web/src/hooks/usePagedList.ts) 保存已提交查询、多条件排序和服务端页码，每页展示 10 条；请求取消和迟到响应保护由该 Hook 负责。班级与学生表单使用 Ant `Form` / `Form.Item`，通过[契约规则适配](../frontend/form-validation.md)逐字段校验，显式关闭浏览器校验气泡；字段错误随当前语言显示。提交前再次解析完整 `classSchema` / `studentSchema`，保存 trim 后的数据，用户内容不做翻译。保存或删除成功后重查当前学生查询，并通知父页重查班级人数；失败保留草稿和错误。
 
 导入成功会清空学生搜索、返回第一页并重新查询学生；完整名册导出仍单独请求不带 search 的完整学生列表，不只导出当前页或筛选结果。Excel 解析、预览、取消、Worker 和文件格式边界见 [学生文件处理](student-transfer.md)，此处只维护服务端落库契约。
@@ -91,9 +95,9 @@
 
 `ownedClass` 将班级查询限定到 owner；`studentScope` 同时约束学生 ID、请求的班级 ID，以及该班级属于当前 owner 的子查询。不能只查学生 ID，或只在列表隐藏别人的数据。其他账户资源与不存在资源均返回 `404 NOT_FOUND`。
 
-批量导入路由允许最高 2 MiB body（普通接口为 16 KiB），逐行用相同学生 schema 校验；错误消息尽可能带第几条学生信息。整批校验通过后才单次插入，失败不保留部分学生。
+批量导入路由允许最高 2 MiB body（普通接口为 16 KiB），逐行用相同学生 schema 校验；错误消息尽可能带第几条学生信息。整批字段、数量和班级容量校验通过后，仓储调用[公共分批插入](../backend/database.md#分批插入)，显式传入每批 500 条。所有批次沿用同一事务，失败不保留部分学生；客户端仍只提交一次完整导入请求。
 
-常见错误为 `400 VALIDATION_FAILED`、`404 NOT_FOUND`、`413 INVALID_REQUEST`（body 超限）、`403 FORBIDDEN`。未登录或会话失效使用 `401 ACCESS_TOKEN_*`、`SESSION_REVOKED` 等认证错误，具体恢复边界见[错误协议](../contracts/error-protocol.md)；数据库错误处理见 [后端运行时](../backend/runtime.md#错误与响应)。
+常见错误为 `400 VALIDATION_FAILED`、`409 CLASS_STUDENT_LIMIT_EXCEEDED`（整批新增将超出班级容量）、`404 NOT_FOUND`、`413 INVALID_REQUEST`（body 超限）、`403 FORBIDDEN`。未登录或会话失效使用 `401 ACCESS_TOKEN_*`、`SESSION_REVOKED` 等认证错误，具体恢复边界见[错误协议](../contracts/error-protocol.md)；数据库错误处理见 [后端运行时](../backend/runtime.md#错误与响应)。
 
 ## 使用与扩展
 
@@ -118,7 +122,7 @@
 
 ## 验证方式
 
-[integration.test.ts](../../apps/api/test/integration.test.ts) 检查所有班级/学生操作的账户隔离（含管理员）、CRUD、计数、可选字段、字面搜索、显式关联清理、伪造输入、Redis 投影应用后的撤权与 seed 保留撤销，以及批量原子性/顺序/大小限制。[classes.spec.ts](../../tests/browser/classes.spec.ts) 检查浏览器 CRUD、刷新、切班迟到响应、失败重试和文件流程。这里描述已读用例，运行及环境边界见 [测试指南](../standards/testing.md)。
+[integration.test.ts](../../apps/api/test/integration.test.ts) 检查所有班级/学生操作的账户隔离（含管理员）、CRUD、计数、可选字段、字面搜索、显式关联清理、伪造输入、Redis 投影应用后的撤权与 seed 保留撤销，以及批量原子性/顺序/大小限制。容量用例覆盖整批超限零写入、单个新增与导入并发、两次批量导入并发、满员后编辑/删除和容量恢复；另验证后续批次失败时前面批次回滚，以及历史超限名册保持可读且可生成完整快照。[classes.spec.ts](../../tests/browser/classes.spec.ts) 检查浏览器 CRUD、刷新、切班迟到响应、失败重试和文件流程，以及桌面/移动端数量与容量错误、草稿保留。运行及环境边界见 [测试指南](../standards/testing.md)。
 
 [分页契约测试](../../packages/contracts/test/pagination.test.ts) 检查分页输入边界、排序字段白名单和响应结构；[真实数据库分页测试](../../apps/api/test/list-pagination.test.ts) 检查学生多条件排序、总数、页码收敛、账户隔离，以及完整名册接口不被默认页大小截断。两者分别证明协议和数据库行为，不能用仅运行契约测试替代数据库验收。
 

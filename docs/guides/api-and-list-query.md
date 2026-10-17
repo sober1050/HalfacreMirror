@@ -12,6 +12,8 @@
 
 在对应 contracts 文件中维护输入 schema、响应 schema、推导类型并导出。复用 entityId、文本、时间和分页能力；明确缺省、空串、未知键和 PATCH 语义。前端与后端都使用解析结果，规则见[输入校验](../contracts/validation.md)。
 
+批量写入需分别定义本次输入数量、目标累计容量和仓储批大小，按[批量插入指南](batch-insert.md)完成整批校验、锁内容量检查及同事务分批写入。新增自定义校验规则时，按[错误规则接入](../contracts/error-protocol.md#自定义规则接入)同步白名单、三语反馈和实际转换断言；排序的 `INVALID_SORT` 是现有参考。
+
 服务器表格扩展已有严格查询 schema，加入 `paginationQueryShape` 与端点专用 `sortQuerySchema`，响应使用 `pageResultSchema(itemSchema)`。只有后端能够定义全量排序语义的列才开放排序；不得把操作列或临时 UI 标签加入白名单。完整数组接口继续维持原契约。
 
 当前学生例子：`listStudentsPageQuerySchema` 接收 search/page/pageSize/sort，允许 studentNumber/name/notes 排序；`studentsPageSchema` 返回学生当页、匹配总数及实际页码。详细默认值和限制见[分页契约](../contracts/pagination.md)。

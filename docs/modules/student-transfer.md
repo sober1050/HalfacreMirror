@@ -43,7 +43,7 @@
 
 ### 公开接口与数据
 
-字段和限额以[共享契约](../../packages/contracts/src/index.ts)为准。`StudentInput` 包含 `name`、`studentNumber`、`notes`；`studentSchema` 去除首尾空白，拒绝 NUL 字符，姓名为 1–60 字符，学号最多 40 字符，备注最多 500 字符。学号与备注省略时补为空字符串。`MAX_STUDENT_IMPORT_ROWS` 为 1000；`importStudentsSchema` 要求 `students` 数组为 1–1000 项，拒绝额外字段。`ImportStudentsResult` 为 `{ importedCount: number }`。
+字段和限额以[共享契约](../../packages/contracts/src/index.ts)为准。`StudentInput` 包含 `name`、`studentNumber`、`notes`；`studentSchema` 去除首尾空白，拒绝 NUL 字符，姓名为 1–60 字符，学号最多 40 字符，备注最多 500 字符。学号与备注省略时补为空字符串。`MAX_STUDENT_IMPORT_ROWS` 与 `MAX_CLASS_STUDENTS` 均为 1000；`importStudentsSchema` 要求 `students` 数组为 1–1000 项，拒绝额外字段。单次输入合法后仍需服务端检查[班级剩余容量](classes-students.md#学生前端流程与导入出口)。`ImportStudentsResult` 为 `{ importedCount: number }`。
 
 #### 预览与命名
 
@@ -67,7 +67,7 @@
 | `readStudentWorkbook(data: ArrayBuffer): ImportPreview`                                | 读取第一个工作表；根据表头提取学号、姓名、备注；返回预览及 `sheetName`                   | 无网络或磁盘写入。文件结构、表头、公式、错误单元格或规模不合格时抛包含机器错误对象的 `ApplicationError`；学生字段不合格则进入 `preview.errors` |
 | `writeStudentWorkbook(students: StudentInput[], locale?: WorkbookLocale): ArrayBuffer` | 按任务捕获的语言写入工作表名和表头，默认 zh-CN；列顺序为学号、姓名、备注；空数组生成模板 | 不再次校验学生字段，不限制导出人数；调用者传入可信的已校验学生数据。返回字节，不触发下载                                                       |
 
-导出单元格按文本写入，学号前导零、超长数字文本和换行备注保持原值。以 `=`、`+` 等开头的输入仍为文本，不生成公式。文件设置列宽和自动筛选。导出可以超过 1000 人，但此类文件不能整份重新导入，需先分批。
+导出单元格按文本写入，学号前导零、超长数字文本和换行备注保持原值。以 `=`、`+` 等开头的输入仍为文本，不生成公式。文件设置列宽和自动筛选。导出保留完整名册，包括历史超过 1000 人的班级；此类文件不能整份重新导入。拆成多次请求也必须分别满足目标班级的剩余容量，不能用拆分请求突破每班 1000 人上限。
 
 #### Worker 与下载
 
@@ -109,7 +109,9 @@
 
 ### 服务端事务与重试边界
 
-路由在 `mutate` 事务内校验整批输入，再调用班级用例 `importStudents(context, ownerId, classId, students)`，用例向所属仓储注入当前连接和发号器。该存储函数先检查班级归属，再一次插入全部学生；它本身不创建事务、不重新解析输入，内部调用者应复用路由级校验和事务边界。字段错误返回 400，整批不写入；同名、同学号保留，不覆盖或自动合并原学生。
+路由在 `mutate` 持锁事务内校验整批输入，再调用班级用例 `importStudents(context, ownerId, classId, students)`。用例确认归属、读取数据库中的全班人数，在分配 ID 和写入之前检查“当前人数 + 整批人数”不超过 1000；超限返回 `409 CLASS_STUDENT_LIMIT_EXCEEDED` 与 `{ max: 1000 }`，不截取部分学生。随后仓储调用[公共分批插入](../backend/database.md#分批插入)，由本业务指定每批 500 条；一次 1000 人的导入是同一 HTTP 请求、同一事务中的两批 SQL，任一批失败全部回滚。公共方法不自行创建事务或重试；内部调用者须保留完整输入校验、归属、容量和事务边界。
+
+字段或单次人数错误返回 400，整批不写入；同名、同学号继续追加，全部计入容量。前端显示服务端的机器错误并保留草稿，不能凭缓存的 `classroom.studentCount` 代替锁内检查。并发新增/导入等待安全锁，再按最新人数决定整批是否允许。
 
 导入接口没有幂等键：再次发起一批相同数据会追加新学生。前端禁用按钮只防止该弹窗的重复点击；客户端取消 HTTP 请求也不能保证撤销已经提交的数据库事务。响应丢失时应先刷新名册确认结果，再决定是否重新导入。
 
@@ -191,7 +193,7 @@ if (result.kind === 'preview') {
 | 验证入口                                                                                                     | 已编写的行为断言                                                                                                           | 边界                                                          |
 | ------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------- |
 | [student-transfer.test.ts](../../apps/web/test/student-transfer.test.ts)，`pnpm --filter @halfacre/web test` | 姓名换行与重复项、真实行号、两种 Excel 格式、前导零、表头顺序、忽略列、公式和错误值、坏文件及大小/行列限制、导出往返和模板 | 运行同步转换，不验证浏览器 Worker 生命周期                    |
-| [integration.test.ts](../../apps/api/test/integration.test.ts)，`pnpm test:integration`                      | 原子追加、顺序、归属/权限/会话、伪造字段拒绝、1000 人边界、空批次和请求体上限                                              | 隔离入口创建临时库；直接运行可选测试的跳过不算验收通过        |
+| [integration.test.ts](../../apps/api/test/integration.test.ts)，`pnpm test:integration`                      | 原子追加、顺序、归属/权限/会话、伪造字段拒绝、1000 人边界、空批次、请求体上限、整批容量检查、并发与后续批次失败回滚        | 隔离入口创建临时库；直接运行可选测试的跳过不算验收通过        |
 | [classes.spec.ts](../../tests/browser/classes.spec.ts)，`pnpm test:browser:isolated`                         | 姓名预览确认、重复项与完整名册导出、Excel 模板、文件错误、预览导入及手机布局                                               | 隔离入口创建服务和凭据；不等于覆盖 Worker 的每条取消/超时分支 |
 | [docs-check.test.mjs](../../tests/docs-check.test.mjs)，`pnpm test:docs`                                     | 从本文提取并执行两个纯函数示例，同时验证文档检查器行为                                                                     | 浏览器示例仍只是接入说明                                      |
 

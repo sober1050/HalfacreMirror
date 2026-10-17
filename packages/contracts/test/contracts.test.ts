@@ -3,6 +3,8 @@ import test from 'node:test';
 import { z } from 'zod';
 import {
   MAX_ENTITY_ID,
+  MAX_CLASS_STUDENTS,
+  MAX_STUDENT_IMPORT_ROWS,
   accountSchema,
   apiErrorSchema,
   auditEventsResultSchema,
@@ -13,6 +15,7 @@ import {
   entityIdSchema,
   grantResourcesSchema,
   instantSchema,
+  importStudentsSchema,
   listAuditEventsQuerySchema,
   listSearchSchema,
   loginSchema,
@@ -75,6 +78,22 @@ test('student input retains trimming, defaults, strict fields and NUL protection
   assert.equal(invalid.success, false);
   if (!invalid.success)
     assert.equal(validationIssues(invalid.error)[0]?.code, 'INVALID_CHARACTERS');
+});
+
+test('student imports and class capacity share a 1000-student limit', () => {
+  assert.equal(MAX_CLASS_STUDENTS, 1000);
+  assert.equal(MAX_STUDENT_IMPORT_ROWS, MAX_CLASS_STUDENTS);
+  const students = Array.from({ length: 1000 }, () => ({ name: ' 学生 ' }));
+  const parsed = importStudentsSchema.parse({ students });
+  assert.equal(parsed.students.length, 1000);
+  assert.deepEqual(parsed.students[0], { name: '学生', studentNumber: '', notes: '' });
+  assert.equal(importStudentsSchema.safeParse({ students: [] }).success, false);
+  const excessive = importStudentsSchema.safeParse({ students: [...students, { name: '超限' }] });
+  assert.equal(excessive.success, false);
+  if (!excessive.success)
+    assert.deepEqual(validationIssues(excessive.error), [
+      { path: ['students'], code: 'ARRAY_TOO_LONG', params: { max: 1000 } },
+    ]);
 });
 
 test('business text preserves input JSON Schema limits and normalized runtime boundaries', () => {
@@ -187,6 +206,13 @@ test('validation issues are machine data and never contain Zod messages or submi
   }
   const empty = updateAttendanceEntrySchema.safeParse({});
   if (!empty.success) assert.equal(validationIssues(empty.error)[0]?.code, 'EMPTY_UPDATE');
+  const unknown = z
+    .string()
+    .refine(() => false, { params: { rule: 'UNREGISTERED_RULE' } })
+    .safeParse('never-leak');
+  assert.equal(unknown.success, false);
+  if (!unknown.success)
+    assert.deepEqual(validationIssues(unknown.error), [{ path: [], code: 'INVALID_VALUE' }]);
 });
 
 test('resource grants use explicit entity IDs and reject duplicate or legacy menu grants', () => {

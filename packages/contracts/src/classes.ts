@@ -15,7 +15,8 @@ export const studentSchema = z.strictObject({
   studentNumber: textSchema.max(40).default(''),
   notes: textSchema.max(500).default(''),
 });
-export const MAX_STUDENT_IMPORT_ROWS = 1000;
+export const MAX_CLASS_STUDENTS = 1000;
+export const MAX_STUDENT_IMPORT_ROWS = MAX_CLASS_STUDENTS;
 export const importStudentsSchema = z.strictObject({
   students: z.array(studentSchema).min(1).max(MAX_STUDENT_IMPORT_ROWS),
 });

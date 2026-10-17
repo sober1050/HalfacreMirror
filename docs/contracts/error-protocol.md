@@ -44,6 +44,8 @@
 
 前端字段校验和服务端输入错误都使用同一转换器，必须共同维护白名单与三语反馈。
 
+排序校验的 `INVALID_SORT` 已按此流程接入；[分页契约测试](../../packages/contracts/test/pagination.test.ts)检查真实 schema 经转换后的规则码与路径，[分页集成测试](../../apps/api/test/list-pagination.test.ts)检查六类分页端点的 HTTP 错误，[Web 测试](../../apps/web/test/modernization.test.ts)检查三语展示。非法类型和字符串长度仍使用各自规则，具体边界见[查询契约](pagination.md)。
+
 ## 扩展与验证
 
 新增业务错误同时修改产生端、本地化资源和失败恢复流程；客户端不得依赖翻译后的字符串判断业务。服务端 traceId 与点名 requestId 各自承担诊断和重试职责，不互相替代。

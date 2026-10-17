@@ -19,6 +19,7 @@
 | 页面入口、菜单或权限       | [页面与权限](docs/guides/page-and-permissions.md)、[权限与事务](docs/backend/authorization.md)                                   |
 | 请求、会话、列表与迟到响应 | [HTTP 与会话](docs/frontend/session-http.md)、[远程列表](docs/frontend/remote-list.md)                                           |
 | API、输入响应、筛选或分页  | [接口与列表查询](docs/guides/api-and-list-query.md)、[共享契约](docs/contracts/README.md)、[运行时](docs/backend/runtime.md)     |
+| 批量导入或数据库分批插入   | [批量插入](docs/guides/batch-insert.md)、[数据库](docs/backend/database.md)、[权限与事务](docs/backend/authorization.md)         |
 | 跨模块调用、数据或删除规则 | [后端架构](docs/architecture/backend.md)、[跨模块变更](docs/guides/cross-module-change.md)、[数据库](docs/backend/database.md)   |
 | 公共组件、Hook 或服务变更  | [公共能力变更](docs/guides/shared-capability-change.md)、对应[前端](docs/frontend/README.md)或[后端能力](docs/backend/README.md) |
 | 测试、部署或文档           | [测试](docs/standards/testing.md)、[运维](docs/operations/README.md)、[文档规范](docs/standards/documentation.md)中的对应部分    |

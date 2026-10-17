@@ -1,4 +1,7 @@
 import { and, eq } from 'drizzle-orm';
+import { drizzle } from 'drizzle-orm/node-postgres';
+import { insertSnapshot } from '../src/modules/attendance/repositories/repository.js';
+import { importStudents as insertStudents } from '../src/modules/classes/repositories/repository.js';
 import {
   roleResources,
   resources as resourceTable,
@@ -2294,6 +2297,14 @@ describe(
         roster.json<Student[]>().map((student) => student.name),
         students.map((student) => student.name),
       );
+      const requestId = randomUUID();
+      const attendance = await startAttendance(adminCookie, classroom.id, requestId);
+      assert.equal(attendance.entries.length, 1000);
+      assert.deepEqual(
+        attendance.entries.map((entry) => entry.name),
+        students.map((student) => student.name),
+      );
+      assert.equal((await startAttendance(adminCookie, classroom.id, requestId)).id, attendance.id);
       const tooLarge = await app.inject({
         method: 'POST',
         url,
@@ -2301,6 +2312,188 @@ describe(
         payload: { students: [{ name: '张三', notes: 'a'.repeat(2 * 1024 * 1024) }] },
       });
       assert.equal(tooLarge.statusCode, 413);
+    });
+
+    it('checks whole-import capacity under the write lock and serializes competing additions', async () => {
+      const classroom = await makeClass(adminCookie);
+      const headers = { ...writeHeaders, cookie: adminCookie };
+      const url = `/api/classes/${classroom.id}/students`;
+      const batch = (length: number) =>
+        Array.from({ length }, (_, index) => ({ name: `学生${index}` }));
+      const imported = await app.inject({
+        method: 'POST',
+        url: `${url}/import`,
+        headers,
+        payload: { students: batch(600) },
+      });
+      assert.equal(imported.statusCode, 201, imported.body);
+      const overflow = await app.inject({
+        method: 'POST',
+        url: `${url}/import`,
+        headers,
+        payload: { students: batch(500) },
+      });
+      assert.equal(overflow.statusCode, 409, overflow.body);
+      assert.equal(overflow.json<ApiError>().code, 'CLASS_STUDENT_LIMIT_EXCEEDED');
+      assert.deepEqual(overflow.json<ApiError>().params, { max: 1000 });
+      assert.equal((await app.inject({ url, headers })).json<Student[]>().length, 600);
+      const filled = await app.inject({
+        method: 'POST',
+        url: `${url}/import`,
+        headers,
+        payload: { students: batch(399) },
+      });
+      assert.equal(filled.statusCode, 201, filled.body);
+      const competing = await Promise.all([
+        app.inject({ method: 'POST', url, headers, payload: { name: '单个新增' } }),
+        app.inject({
+          method: 'POST',
+          url: `${url}/import`,
+          headers,
+          payload: { students: [{ name: '并发导入' }] },
+        }),
+      ]);
+      assert.deepEqual(competing.map((response) => response.statusCode).sort(), [201, 409]);
+      const full = (await app.inject({ url, headers })).json<Student[]>();
+      assert.equal(full.length, 1000);
+      const rejected = await app.inject({
+        method: 'POST',
+        url,
+        headers,
+        payload: { name: '超额新增' },
+      });
+      assert.equal(rejected.statusCode, 409, rejected.body);
+      assert.equal(rejected.json<ApiError>().code, 'CLASS_STUDENT_LIMIT_EXCEEDED');
+      const edited = await app.inject({
+        method: 'PATCH',
+        url: `${url}/${full[0]!.id}`,
+        headers,
+        payload: { name: '满员仍可编辑' },
+      });
+      assert.equal(edited.statusCode, 200, edited.body);
+      const deleted = await app.inject({ method: 'DELETE', url: `${url}/${full[0]!.id}`, headers });
+      assert.equal(deleted.statusCode, 200, deleted.body);
+      assert.equal(
+        (await app.inject({ method: 'POST', url, headers, payload: { name: '空位恢复' } }))
+          .statusCode,
+        201,
+      );
+      assert.equal((await app.inject({ url, headers })).json<Student[]>().length, 1000);
+
+      const other = await makeClass(adminCookie, '并发批量导入');
+      const otherUrl = `/api/classes/${other.id}/students`;
+      assert.equal(
+        (
+          await app.inject({
+            method: 'POST',
+            url: `${otherUrl}/import`,
+            headers,
+            payload: { students: batch(900) },
+          })
+        ).statusCode,
+        201,
+      );
+      const imports = await Promise.all(
+        [1, 2].map(() =>
+          app.inject({
+            method: 'POST',
+            url: `${otherUrl}/import`,
+            headers,
+            payload: { students: batch(100) },
+          }),
+        ),
+      );
+      assert.deepEqual(imports.map((response) => response.statusCode).sort(), [201, 409]);
+      assert.equal((await app.inject({ url: otherUrl, headers })).json<Student[]>().length, 1000);
+    });
+
+    it('preserves oversized legacy rosters and creates complete snapshots across the old bind limit', async () => {
+      const classroom = await makeClass(adminCookie);
+      const headers = { ...writeHeaders, cookie: adminCookie };
+      const url = `/api/classes/${classroom.id}/students`;
+      // A legacy-data fixture only; current HTTP creation must enforce the new capacity limit.
+      await pool.query(
+        "INSERT INTO students (id, class_id, name, student_number) SELECT 7000000+i, $1, '历史学生'||i, i::text FROM generate_series(1,10923) i ORDER BY i",
+        [classroom.id],
+      );
+      const original = (await app.inject({ url, headers })).json<Student[]>();
+      assert.equal(original.length, 10923);
+      for (const [path, payload] of [
+        [url, { name: '超限新增' }],
+        [`${url}/import`, { students: [{ name: '超限导入' }] }],
+      ] as const) {
+        const rejected = await app.inject({ method: 'POST', url: path, headers, payload });
+        assert.equal(rejected.statusCode, 409, rejected.body);
+        assert.equal(rejected.json<ApiError>().code, 'CLASS_STUDENT_LIMIT_EXCEEDED');
+      }
+      const record = await startAttendance(adminCookie, classroom.id);
+      assert.equal(record.entries.length, original.length);
+      assert.deepEqual(
+        record.entries.map((entry) => entry.studentId),
+        original.map((student) => student.id),
+      );
+      assert.deepEqual(
+        record.entries.map((entry) => entry.name),
+        original.map((student) => student.name),
+      );
+      assert.equal((await app.inject({ url, headers })).json<Student[]>().length, 10923);
+    });
+
+    it('rolls back earlier student and snapshot batches when a later insert fails', async () => {
+      const classroom = await makeClass(adminCookie);
+      const db = drizzle(pool);
+      const duplicate = (error: unknown) =>
+        (error as { cause?: { code?: string } }).cause?.code === '23505';
+      let index = 0;
+      await assert.rejects(
+        db.transaction((tx) =>
+          insertStudents(
+            tx,
+            classroom.id,
+            Array.from({ length: 501 }, () => ({ name: '回滚学生', studentNumber: '', notes: '' })),
+            { next: async () => String(8000000 + (index++ % 500)) },
+          ),
+        ),
+        duplicate,
+      );
+      assert.equal(
+        (await pool.query('SELECT id FROM students WHERE class_id=$1', [classroom.id])).rowCount,
+        0,
+      );
+
+      const sessionId = '8100000';
+      const entries = Array.from({ length: 501 }, (_, position) => ({
+        id: String(8200000 + (position % 500)),
+        sessionId,
+        studentId: null,
+        name: '回滚快照',
+        studentNumber: String(position),
+        sortOrder: position,
+      }));
+      await assert.rejects(
+        db.transaction((tx) =>
+          insertSnapshot(
+            tx,
+            {
+              id: sessionId,
+              ownerId: adminAccount.id,
+              classId: classroom.id,
+              className: classroom.name,
+            },
+            entries,
+          ),
+        ),
+        duplicate,
+      );
+      assert.equal(
+        (await pool.query('SELECT id FROM attendance_sessions WHERE id=$1', [sessionId])).rowCount,
+        0,
+      );
+      assert.equal(
+        (await pool.query('SELECT id FROM attendance_entries WHERE session_id=$1', [sessionId]))
+          .rowCount,
+        0,
+      );
     });
 
     it('keeps a repeatable all-snowflake baseline without database foreign keys', async () => {

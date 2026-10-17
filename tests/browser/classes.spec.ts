@@ -29,6 +29,10 @@ async function login(page: Page) {
   const response = await authenticated;
   if (!response.ok()) await page.getByLabel('密码', { exact: true }).fill('');
   expect(response.status(), '管理员凭据须与当前数据库匹配').toBe(200);
+  await expect(page).not.toHaveURL(/\/login(?:\?|$)/);
+  await expect(page.getByRole('banner')).toBeVisible();
+  const navigationToggle = page.getByRole('button', { name: '打开导航菜单', exact: true });
+  if (await navigationToggle.isVisible()) await navigationToggle.click();
   await page
     .getByRole('navigation', { name: '主导航' })
     .getByRole('link', { name: '班级管理', exact: true })
@@ -375,3 +379,96 @@ test('Excel 模板下载、文件校验、预览导入与手机端可用', async
     importedStudents,
   );
 });
+
+for (const width of [1440, 390]) {
+  test(`${width}px 班级容量与整批导入校验保留草稿`, async ({ page }, testInfo) => {
+    await page.setViewportSize({ width, height: 1000 });
+    await login(page);
+    const name = `容量验收${width}-${Date.now()}`;
+    testInfo.annotations.push({ type: 'temporary-classes', description: name });
+    const created = await page.request.post('/api/classes', {
+      headers: writeHeaders,
+      data: { name },
+    });
+    expect(created.status()).toBe(201);
+    const classroom = (await created.json()) as Classroom;
+    const path = `/api/classes/${classroom.id}/students`;
+    const existing = await page.request.post(`${path}/import`, {
+      headers: writeHeaders,
+      data: { students: Array.from({ length: 600 }, (_, index) => ({ name: `原有学生${index}` })) },
+    });
+    expect(existing.status()).toBe(201);
+    await page.goto(`/classes?class=${classroom.id}`);
+    await page.getByRole('button', { name: '导入学生', exact: true }).click();
+    await dialog(page).getByRole('button', { name: '姓名换行', exact: true }).click();
+    const names = dialog(page).getByLabel('每行一个姓名', { exact: true });
+    await names.fill(Array(1001).fill('超额学生').join('\n'));
+    await expect(dialog(page).getByRole('alert')).toContainText('每次最多导入 1000 名学生');
+    await expect(dialog(page).getByRole('button', { name: /确认导入/ })).toBeDisabled();
+    const fullDraft = Array.from({ length: 1000 }, (_, index) => `候选学生${index}`).join('\n');
+    await names.fill(fullDraft);
+    await expect(dialog(page).getByRole('status', { name: '导入预览统计' })).toContainText(
+      '共 1000 名学生',
+    );
+    await expect(
+      dialog(page).getByRole('button', { name: '确认导入 1000 人', exact: true }),
+    ).toBeEnabled();
+    const draft = Array.from({ length: 500 }, (_, index) => `候选学生${index}`).join('\n');
+    await names.fill(draft);
+    const rejected = page.waitForResponse(
+      (response) =>
+        response.url().endsWith(`${path}/import`) && response.request().method() === 'POST',
+    );
+    await dialog(page).getByRole('button', { name: '确认导入 500 人', exact: true }).click();
+    expect((await rejected).status()).toBe(409);
+    await expect(dialog(page).getByRole('alert')).toContainText('每个班级最多 1000 名学生。');
+    await expect(names).toHaveValue(draft);
+    expect(((await (await page.request.get(path)).json()) as Student[]).length).toBe(600);
+    await page.screenshot({ path: testInfo.outputPath(`import-capacity-${width}.png`) });
+
+    const remaining = Array.from({ length: 400 }, (_, index) => `补充学生${index}`).join('\n');
+    await names.fill(remaining);
+    const accepted = page.waitForResponse(
+      (response) =>
+        response.url().endsWith(`${path}/import`) && response.request().method() === 'POST',
+    );
+    await dialog(page).getByRole('button', { name: '确认导入 400 人', exact: true }).click();
+    expect((await accepted).status()).toBe(201);
+    await expect(dialog(page)).not.toBeVisible();
+    await expect(
+      classList(page).getByRole('button', { name: `${name} 1000 人`, exact: true }),
+    ).toBeVisible();
+    await page.getByRole('button', { name: '添加学生', exact: true }).click();
+    await dialog(page).getByLabel('姓名', { exact: true }).fill('满员后新增');
+    const addRejected = page.waitForResponse(
+      (response) => response.url().endsWith(path) && response.request().method() === 'POST',
+    );
+    await dialog(page).getByRole('button', { name: '添加学生', exact: true }).click();
+    expect((await addRejected).status()).toBe(409);
+    await expect(dialog(page).getByRole('alert')).toContainText('每个班级最多 1000 名学生。');
+    await expect(dialog(page).getByLabel('姓名', { exact: true })).toHaveValue('满员后新增');
+    await page.screenshot({ path: testInfo.outputPath(`student-capacity-${width}.png`) });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
+      true,
+    );
+    await dialog(page).getByRole('button', { name: '取消', exact: true }).click();
+    await page.route(`**/api/classes/${classroom.id}/students/page?**`, async (route) => {
+      const url = new URL(route.request().url());
+      url.searchParams.set('sort', 'name:up');
+      const response = await route.fetch({ url: url.toString() });
+      expect(response.status()).toBe(400);
+      await route.fulfill({ response });
+    });
+    await page.reload();
+    await expect(page.getByRole('alert')).toContainText('排序条件无效');
+    for (const [language, message] of [
+      ['English', 'Invalid sort conditions'],
+      ['日本語', '並べ替え条件が無効'],
+    ] as const) {
+      await page.locator('.topbar .language-selector').getByRole('combobox').click();
+      await page.getByRole('option', { name: language, exact: true }).click();
+      await expect(page.getByRole('alert')).toContainText(message);
+    }
+    await page.screenshot({ path: testInfo.outputPath(`invalid-sort-${width}.png`) });
+  });
+}

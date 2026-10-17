@@ -23,6 +23,7 @@ const customRules = new Set([
   'INVALID_CHARACTERS',
   'EMPTY_UPDATE',
   'INVALID_TIME_RANGE',
+  'INVALID_SORT',
 ]);
 /** Keep Zod messages and input values out of HTTP and presentation state. */
 export function validationIssues(error: z.ZodError): ValidationIssue[] {

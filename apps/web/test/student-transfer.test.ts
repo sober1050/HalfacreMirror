@@ -121,6 +121,15 @@ test('missing/duplicate headers and formulas fail instead of silently losing or 
 });
 
 test('workbook limits and invalid files fail without silently truncating the roster', () => {
+  const students = Array.from({ length: 1000 }, (_, index) => ({
+    name: `学生${index}`,
+    studentNumber: String(index),
+    notes: '',
+  }));
+  assert.deepEqual(readStudentWorkbook(writeStudentWorkbook(students)).students, students);
+  const preview = previewNames(students.map((student) => student.name).join('\n'));
+  assert.equal(preview.students.length, 1000);
+  assert.deepEqual(preview.errors, []);
   assert.throws(
     () =>
       readStudentWorkbook(excel([['姓名'], ...Array(MAX_STUDENT_IMPORT_ROWS + 1).fill(['张三'])])),

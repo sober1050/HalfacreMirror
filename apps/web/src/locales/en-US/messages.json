@@ -431,6 +431,7 @@
     "INVALID_ROLES": "The selected roles are invalid or outside your authorization scope.",
     "LAST_ADMIN": "At least one active system administrator must remain.",
     "EMPTY_CLASS": "This class has no students. Add students first.",
+    "CLASS_STUDENT_LIMIT_EXCEEDED": "A class can have at most {{max}} students.",
     "ATTENDANCE_INCOMPLETE": "Some students are still pending. Record everyone first.",
     "ATTENDANCE_REQUEST_CONFLICT": "The attendance request conflicts with an earlier request. Refresh and retry.",
     "INVALID_ABSENCE_REASON": "An absence reason cannot be set for a present student.",
@@ -474,7 +475,8 @@
       "INVALID_ENTITY_ID": "Invalid identifier.",
       "INVALID_CHARACTERS": "Contains unsupported characters.",
       "EMPTY_UPDATE": "Provide at least one change.",
-      "INVALID_TIME_RANGE": "The end time must follow the start time."
+      "INVALID_TIME_RANGE": "The end time must follow the start time.",
+      "INVALID_SORT": "Invalid sort conditions. Check the fields, directions, or duplicates."
     },
     "fields": {
       "name": "Name",

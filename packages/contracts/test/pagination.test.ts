@@ -12,6 +12,7 @@ import {
   sortQuerySchema,
   parseSort,
   pageResultSchema,
+  validationIssues,
 } from '../src/index.js';
 
 const queries = [
@@ -52,6 +53,19 @@ for (const [name, schema, first, second, defaultSize] of queries) {
     }
     assert.equal(schema.parse({ page: '1000000', pageSize: '1' }).page, 1_000_000);
     assert.equal(schema.parse({ sort: '' }).sort, '');
+    for (const sort of [
+      'unknown:asc',
+      `${first}:up`,
+      `${first}:asc,${first}:desc`,
+      `${first}:asc,`,
+    ]) {
+      const result = schema.safeParse({ sort });
+      assert.equal(result.success, false);
+      if (!result.success)
+        assert.deepEqual(validationIssues(result.error), [
+          { path: ['sort'], code: 'INVALID_SORT' },
+        ]);
+    }
   });
 }
 
@@ -65,7 +79,10 @@ test('sort parsing preserves priority and the shared schema limits unique condit
     { field: 'a', direction: 'asc' },
   ]);
   assert.equal(schema.parse('a:asc,b:desc,c:asc,d:desc,e:asc'), 'a:asc,b:desc,c:asc,d:desc,e:asc');
-  assert.equal(schema.safeParse('a:asc,b:desc,c:asc,d:desc,e:asc,f:desc').success, false);
+  const excessive = schema.safeParse('a:asc,b:desc,c:asc,d:desc,e:asc,f:desc');
+  assert.equal(excessive.success, false);
+  if (!excessive.success)
+    assert.deepEqual(validationIssues(excessive.error), [{ path: [], code: 'INVALID_SORT' }]);
   assert.deepEqual(z.strictObject(paginationQueryShape).parse({}), { page: 1, pageSize: 10 });
 });
 

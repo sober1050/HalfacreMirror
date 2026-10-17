@@ -594,6 +594,7 @@ describe(
         const invalidQueries: Record<string, string>[] = [
           { sort: 'unknown:asc' },
           { sort: `${field}:asc,${field}:desc` },
+          { sort: `${field}:up` },
           { page: '0' },
           { page: '1000001' },
           { pageSize: '101' },
@@ -605,6 +606,10 @@ describe(
           });
           assert.equal(response.statusCode, 400, `${path}: ${response.body}`);
           assert.equal(response.json<{ code: string }>().code, 'VALIDATION_FAILED');
+          if (query.sort)
+            assert.deepEqual(response.json<ApiError>().issues, [
+              { path: ['sort'], code: 'INVALID_SORT' },
+            ]);
         }
         const repeated = await app.inject({
           url: `${path}?sort=${field}:asc&sort=${field}:desc`,

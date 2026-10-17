@@ -9,7 +9,58 @@ import { openApiDocument, routeContracts } from '../src/platform/http/contracts.
 import { BASELINE_CHECKSUM } from '../src/platform/database/baseline.js';
 import { safeDiagnostics, cliFailure } from '../src/platform/observability/diagnostics.js';
 import { createDatabase } from '../src/platform/database/client.js';
+import { insertInBatches } from '../src/platform/database/batch-insert.js';
+import { integer, pgTable, text } from 'drizzle-orm/pg-core';
 import type { Clock } from '../src/platform/clock/index.js';
+
+test('batch inserts honor caller sizes and order, validate limits, and stop on failure', async (context) => {
+  const table = pgTable('batch_fixture', { id: integer('id'), label: text('label') });
+  const { db, pool } = createDatabase('postgresql://test@127.0.0.1:1/unused_test');
+  const batches: number[][] = [];
+  let pending = false;
+  let failAt = 0;
+  const failure = new Error('BATCH_FIXTURE_FAILURE');
+  context.mock.method(pool, 'query', async (_query: unknown, values: unknown[]) => {
+    assert.equal(pending, false, 'batches must not overlap');
+    pending = true;
+    batches.push(values.filter((value): value is number => typeof value === 'number'));
+    await new Promise<void>((resolve) => setImmediate(resolve));
+    pending = false;
+    if (batches.length === failAt) throw failure;
+    return { rows: [] };
+  });
+  const rows = Array.from({ length: 5 }, (_, index) => ({ id: index + 1, label: 'fixture' }));
+  try {
+    for (const size of [0, -1, 1.5, NaN, Infinity, Number.MAX_SAFE_INTEGER + 1])
+      await assert.rejects(insertInBatches(db, table, rows, size), /INVALID_BATCH_SIZE/);
+    await assert.rejects(
+      insertInBatches(db, table, rows, 32768),
+      /BATCH_INSERT_PARAMETER_LIMIT_EXCEEDED/,
+    );
+    await insertInBatches(db, table, [], 2);
+    assert.deepEqual(batches, []);
+    await insertInBatches(db, table, rows, 2);
+    assert.deepEqual(batches, [[1, 2], [3, 4], [5]]);
+    batches.length = 0;
+    await insertInBatches(db, table, rows, 3);
+    assert.deepEqual(batches, [
+      [1, 2, 3],
+      [4, 5],
+    ]);
+    batches.length = 0;
+    failAt = 2;
+    await assert.rejects(
+      insertInBatches(db, table, rows, 2),
+      (error: unknown) => (error as { cause?: unknown }).cause === failure,
+    );
+    assert.deepEqual(batches, [
+      [1, 2],
+      [3, 4],
+    ]);
+  } finally {
+    await pool.end();
+  }
+});
 function fixture() {
   let time = Date.parse('2026-10-14T00:00:00Z');
   const waits: number[] = [];

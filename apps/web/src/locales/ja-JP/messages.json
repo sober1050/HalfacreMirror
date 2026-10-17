@@ -431,6 +431,7 @@
     "INVALID_ROLES": "選択したロールが無効か、権限範囲外です。",
     "LAST_ADMIN": "有効なシステム管理者を少なくとも1人残してください。",
     "EMPTY_CLASS": "生徒がいません。先に生徒を登録してください。",
+    "CLASS_STUDENT_LIMIT_EXCEEDED": "1クラスに登録できる生徒は{{max}}人までです。",
     "ATTENDANCE_INCOMPLETE": "未確認の生徒がいます。全員の出欠を記録してください。",
     "ATTENDANCE_REQUEST_CONFLICT": "以前の出欠確認リクエストと競合しました。更新して再試行してください。",
     "INVALID_ABSENCE_REASON": "出席した生徒に欠席理由は設定できません。",
@@ -474,7 +475,8 @@
       "INVALID_ENTITY_ID": "識別子の形式が無効です。",
       "INVALID_CHARACTERS": "未対応の文字が含まれています。",
       "EMPTY_UPDATE": "変更する項目を指定してください。",
-      "INVALID_TIME_RANGE": "終了日時は開始日時より後にしてください。"
+      "INVALID_TIME_RANGE": "終了日時は開始日時より後にしてください。",
+      "INVALID_SORT": "並べ替え条件が無効です。項目、方向、重複を確認してください。"
     },
     "fields": {
       "name": "氏名",

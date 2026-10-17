@@ -431,6 +431,7 @@
     "INVALID_ROLES": "所选角色无效或超出你的授权范围。",
     "LAST_ADMIN": "必须保留至少一个可用的系统管理员。",
     "EMPTY_CLASS": "班级中还没有学生，请先添加学生。",
+    "CLASS_STUDENT_LIMIT_EXCEEDED": "每个班级最多 {{max}} 名学生。",
     "ATTENDANCE_INCOMPLETE": "仍有学生未点名，请先完成全部学生的记录。",
     "ATTENDANCE_REQUEST_CONFLICT": "点名请求与先前请求冲突，请刷新后重试。",
     "INVALID_ABSENCE_REASON": "出席学生不能填写缺勤原因。",
@@ -474,7 +475,8 @@
       "INVALID_ENTITY_ID": "标识格式不正确。",
       "INVALID_CHARACTERS": "包含不支持的字符。",
       "EMPTY_UPDATE": "请至少提供一个修改项。",
-      "INVALID_TIME_RANGE": "结束时间必须晚于开始时间。"
+      "INVALID_TIME_RANGE": "结束时间必须晚于开始时间。",
+      "INVALID_SORT": "排序条件无效，请检查字段、方向或重复项。"
     },
     "fields": {
       "name": "姓名",

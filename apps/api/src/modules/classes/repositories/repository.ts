@@ -13,6 +13,7 @@ import {
   type ImportStudentsResult,
 } from '@halfacre/contracts';
 import type { Connection } from '../../../platform/database/client.js';
+import { insertInBatches } from '../../../platform/database/batch-insert.js';
 import { classes, students } from '../models/schema.js';
 import { notFound } from '../../../platform/http/errors.js';
 
@@ -199,12 +200,10 @@ export async function findStudent(
 
 export async function createStudent(
   connection: Connection,
-  ownerId: string,
   classId: string,
   input: StudentInput,
   ids: IdGenerator,
 ) {
-  await findClass(connection, ownerId, classId);
   const [row] = await connection
     .insert(students)
     .values({ ...input, id: await ids.next(), classId })
@@ -214,19 +213,18 @@ export async function createStudent(
 
 export async function importStudents(
   connection: Connection,
-  ownerId: string,
   classId: string,
   input: StudentInput[],
   ids: IdGenerator,
 ): Promise<ImportStudentsResult> {
-  await findClass(connection, ownerId, classId);
-  await connection
-    .insert(students)
-    .values(
-      await Promise.all(
-        input.map(async (student) => ({ ...student, id: await ids.next(), classId })),
-      ),
-    );
+  await insertInBatches(
+    connection,
+    students,
+    await Promise.all(
+      input.map(async (student) => ({ ...student, id: await ids.next(), classId })),
+    ),
+    500,
+  );
   return { importedCount: input.length };
 }
 

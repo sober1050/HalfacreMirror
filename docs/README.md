@@ -15,6 +15,7 @@
 | 开发一个增删改查页面       | [CRUD 主线](guides/crud-page.md) → [共享契约](contracts/README.md) → [前端能力](frontend/README.md) / [后端能力](backend/README.md) |
 | 接入布局、页面和权限       | [页面与权限](guides/page-and-permissions.md) → [界面规范](standards/ui.md)                                                          |
 | 调整接口、字段、筛选或分页 | [接口与列表查询](guides/api-and-list-query.md) → 对应[业务模块](modules/README.md)                                                  |
+| 批量导入或数据库分批插入   | [批量插入指南](guides/batch-insert.md) → [数据库能力](backend/database.md) → 对应[业务模块](modules/README.md)                      |
 | 跨模块读取、写入或删除     | [跨模块变更](guides/cross-module-change.md) → [事务](backend/transactions.md)                                                       |
 | 修改公共组件、Hook 或服务  | [公共能力变更](guides/shared-capability-change.md) → 对应能力页和消费者                                                             |
 | 配置环境、部署、发布或恢复 | [运维](operations/README.md) → [测试范围](standards/testing.md)                                                                     |

@@ -5,8 +5,10 @@ import type {
   ListStudentsPageQuery,
   StudentInput,
 } from '@halfacre/contracts';
+import { MAX_CLASS_STUDENTS } from '@halfacre/contracts';
 import type { Runtime } from '../../../platform/database/runtime.js';
 import type { OperationContext } from '../../../platform/database/context.js';
+import { ApiFailure } from '../../../platform/http/errors.js';
 import type { ClassDeletionEffects } from '../public.js';
 import * as repository from '../repositories/repository.js';
 export class ClassesService {
@@ -61,10 +63,29 @@ export class ClassesService {
       input,
     );
   }
-  createStudent(context: OperationContext, ownerId: string, classId: string, input: StudentInput) {
-    return repository.createStudent(
+  private async assertStudentCapacity(
+    context: OperationContext,
+    ownerId: string,
+    classId: string,
+    additional: number,
+  ) {
+    const classroom = await repository.findClass(
       this.runtime.transactions.connection(context),
       ownerId,
+      classId,
+    );
+    if (classroom.studentCount + additional > MAX_CLASS_STUDENTS)
+      throw new ApiFailure(409, 'CLASS_STUDENT_LIMIT_EXCEEDED', { max: MAX_CLASS_STUDENTS });
+  }
+  async createStudent(
+    context: OperationContext,
+    ownerId: string,
+    classId: string,
+    input: StudentInput,
+  ) {
+    await this.assertStudentCapacity(context, ownerId, classId, 1);
+    return repository.createStudent(
+      this.runtime.transactions.connection(context),
       classId,
       input,
       this.runtime.ids,
@@ -85,15 +106,15 @@ export class ClassesService {
       input,
     );
   }
-  importStudents(
+  async importStudents(
     context: OperationContext,
     ownerId: string,
     classId: string,
     students: StudentInput[],
   ) {
+    await this.assertStudentCapacity(context, ownerId, classId, students.length);
     return repository.importStudents(
       this.runtime.transactions.connection(context),
-      ownerId,
       classId,
       students,
       this.runtime.ids,

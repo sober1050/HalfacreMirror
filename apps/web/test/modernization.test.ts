@@ -114,6 +114,29 @@ test('error objects are translated at rendering time, with unknown codes and fie
   );
   await i18n.changeLanguage('zh-CN');
 });
+test('class capacity and sort validation errors retain machine data and render in all languages', async () => {
+  const capacity = { code: 'CLASS_STUDENT_LIMIT_EXCEEDED', params: { max: 1000 } };
+  const sort = {
+    code: 'VALIDATION_FAILED',
+    issues: [{ path: ['sort'], code: 'INVALID_SORT' }],
+  };
+  for (const [language, capacityText, sortText] of [
+    ['zh-CN', '每个班级最多 1000 名学生。', '排序条件无效'],
+    ['en-US', 'A class can have at most 1000 students.', 'Invalid sort conditions'],
+    ['ja-JP', '1クラスに登録できる生徒は1000人までです。', '並べ替え条件が無効'],
+  ]) {
+    await i18n.changeLanguage(language);
+    assert.ok(
+      renderToStaticMarkup(createElement(ErrorContent, { error: capacity })).includes(capacityText),
+    );
+    assert.ok(
+      renderToStaticMarkup(createElement(ErrorContent, { error: sort })).includes(sortText),
+    );
+  }
+  assert.deepEqual(capacity, { code: 'CLASS_STUDENT_LIMIT_EXCEEDED', params: { max: 1000 } });
+  assert.deepEqual(sort.issues, [{ path: ['sort'], code: 'INVALID_SORT' }]);
+  await i18n.changeLanguage('zh-CN');
+});
 test('Ant contract rules reject blank names and short passwords with live translated errors', async () => {
   const rule = contractRule(classSchema.shape.name, true);
   assert.ok(typeof rule === 'object' && 'validator' in rule && rule.validator);
