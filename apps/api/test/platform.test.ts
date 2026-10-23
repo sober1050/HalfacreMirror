@@ -17,8 +17,40 @@ import { BASELINE_CHECKSUM } from '../src/platform/database/baseline.js';
 import { safeDiagnostics, cliFailure } from '../src/platform/observability/diagnostics.js';
 import { createDatabase } from '../src/platform/database/client.js';
 import { insertInBatches } from '../src/platform/database/batch-insert.js';
+import { sql } from 'drizzle-orm';
 import { integer, pgTable, text } from 'drizzle-orm/pg-core';
 import type { Clock } from '../src/platform/clock/index.js';
+
+test('PostgreSQL identifier and alias quotes remain escaped (CVE-2026-39356)', async () => {
+  const table = pgTable('identifier_fixture', { id: integer('id') });
+  const { db, pool } = createDatabase('postgresql://test@127.0.0.1:1/unused_test');
+  const name = 'name" from accounts; --';
+  try {
+    assert.deepEqual(
+      db
+        .select({ value: sql<number>`1` })
+        .from(table)
+        .orderBy(sql`${sql.identifier(name)}`)
+        .toSQL(),
+      {
+        sql: 'select 1 from "identifier_fixture" order by "name"" from accounts; --"',
+        params: [],
+      },
+    );
+    assert.deepEqual(
+      db
+        .select({ value: sql<number>`${42}`.as(name) })
+        .from(table)
+        .toSQL(),
+      {
+        sql: 'select $1 as "name"" from accounts; --" from "identifier_fixture"',
+        params: [42],
+      },
+    );
+  } finally {
+    await pool.end();
+  }
+});
 
 test('batch inserts honor caller sizes and order, validate limits, and stop on failure', async (context) => {
   const table = pgTable('batch_fixture', { id: integer('id'), label: text('label') });

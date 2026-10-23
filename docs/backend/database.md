@@ -6,6 +6,8 @@
 
 [数据库连接](../../apps/api/src/platform/database/client.ts)提供 UTC 连接池和 Drizzle；[基线验证](../../apps/api/src/platform/database/baseline.ts)拒绝旧库、错误 lineage 与外键。仅支持当前 RBAC 雪花 ID 数据库基线，不提供旧菜单数据库、UUID 数据、旧授权 URL 或旧浏览器进度兼容。不兼容的旧本地库不会自动删除或迁移；已有当前 RBAC 基线的数据库通过新增顺序迁移升级，开发与验收环境分别隔离。
 
+Drizzle ORM 锁定为 0.45.2，修复 [CVE-2026-39356](https://github.com/drizzle-team/drizzle-orm/security/advisories/GHSA-gpj5-g38j-94v9) 中 SQL 标识符及别名的引号转义。动态排序仍须将协议字段映射到明确的列对象，数据值继续使用参数绑定，不将请求原文拼接为 SQL。
+
 ## 公开接口
 
 | 符号                                                  | 参数/返回值                                                                                               | 生命周期                                   |
@@ -71,6 +73,8 @@
 ## 验证方式
 
 验证入口：[平台测试](../../apps/api/test/platform.test.ts)、[PostgreSQL 集成测试](../../apps/api/test/integration.test.ts)、[Redis 投影集成测试](../../apps/api/test/identity-projection.test.ts)。
+
+平台测试在无需数据库的 `pnpm --filter @halfacre/api test:unit` 中验证带引号标识符和别名的 SQL 生成结果，以及别名查询的数据值参数绑定；这项回归不执行 SQL，不替代真实数据库验收。
 
 `pnpm test:integration` 新建唯一 `_test` 库，验证空库安装、重复迁移、全部主键 BIGINT、零外键、错误基线拒绝、引导故障回滚、事务清理和历史快照。测试清理显式列出所有业务表，不使用 CASCADE；测试套件串行执行。恢复制品演练由独立发布测试负责。
 
