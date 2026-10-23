@@ -88,7 +88,7 @@ export function SessionDevices({
         if (!pending) onClose();
       }}
       size={760}
-      className="session-devices-drawer"
+      className="app-drawer session-devices-drawer"
       extra={
         <div className="row-actions">
           <Button

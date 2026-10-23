@@ -280,6 +280,8 @@ for (const width of [1440, 390])
 for (const width of [1440, 390])
   test(`登录设备抽屉三语与键盘操作 ${width}px`, async ({ context, page }, testInfo) => {
     const snapshot = initial();
+    const userAgent =
+      'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/155.0.0.0 Safari/537.36';
     let revoked = false;
     await page.setViewportSize({ width, height: 1000 });
     await context.route(
@@ -293,7 +295,7 @@ for (const width of [1440, 390])
               {
                 id: snapshot.session.id,
                 current: true,
-                userAgent: 'Chrome · macOS',
+                userAgent,
                 createdAt: '2026-10-17T00:00:00.000Z',
                 lastSeenAt: '2026-10-17T01:00:00.000Z',
                 expiresAt: '2026-10-24T00:00:00.000Z',
@@ -323,10 +325,24 @@ for (const width of [1440, 390])
     );
     await page.goto('/workspace');
     await page.getByRole('button', { name: '会话教师的账户菜单' }).click();
+    await expect(page.getByRole('menuitem', { name: '资源管理', exact: true })).toHaveCount(0);
     await page.getByRole('menuitem', { name: '登录设备' }).click();
     const drawer = page.getByRole('dialog').filter({ hasText: '登录设备' });
-    await expect(drawer.getByText('Chrome · macOS')).toBeVisible();
+    await expect(drawer.getByText(userAgent, { exact: true })).toBeVisible();
     await expect(drawer.getByText('Edge · Windows')).toBeVisible();
+    const panelPadding = width > 720 ? '16px' : '12px';
+    await expect(drawer.locator('.table-pagination')).toHaveCSS('padding', panelPadding);
+    await expect(drawer).toHaveCSS('backdrop-filter', /blur\(24px\)/);
+    await expect
+      .poll(() =>
+        drawer
+          .locator('.ant-table-content')
+          .evaluate((element) => Math.max(0, element.scrollWidth - element.clientWidth)),
+      )
+      .toBeLessThanOrEqual(1);
+    await expect(drawer.getByRole('button', { name: '下线', exact: true }).first()).toBeInViewport({
+      ratio: 1,
+    });
     await page.screenshot({
       path: testInfo.outputPath(`session-devices-${width}.png`),
       fullPage: true,
@@ -352,7 +368,7 @@ for (const width of [1440, 390])
       await page.reload();
       await page.locator('.user-menu').click();
       await page.getByRole('menuitem', { name: title }).click();
-      await expect(page.getByRole('dialog').getByText('Chrome · macOS')).toBeVisible();
+      await expect(page.getByRole('dialog').getByText(userAgent, { exact: true })).toBeVisible();
       await page.screenshot({
         path: testInfo.outputPath(`session-devices-${locale}-${width}.png`),
         fullPage: true,

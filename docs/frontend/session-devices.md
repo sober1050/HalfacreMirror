@@ -6,6 +6,8 @@
 
 [SessionDevices](../../apps/web/src/components/SessionDevices/SessionDevices.tsx)是认证领域的共享界面，供个人账户菜单及账户管理使用。它拥有终端查询、确认、写入和待同步状态，复用公共 Drawer、DataTable、AppModal、ErrorNotice 与时间格式化；不作为通用列表组件使用。样式在[session-devices.css](../../apps/web/src/components/SessionDevices/session-devices.css)，表面沿用全局毛玻璃 token。
 
+抽屉使用公共 `app-drawer` 表面和 `app-drawer-root` 间距上下文，表格与分页直接沿用 DataTable 样式。设备标识限制内容宽度并自动换行，手机下将时间标签与值纵向排列；完整 UA 保留，不因过长而把操作列推到远处。
+
 终端摘要不是可信设备身份。界面不展示 token、摘要或原始权限；UA 仅显示为业务数据，不推断唯一设备。服务端独立验证归属和可管理范围。
 
 ## 公开接口
@@ -36,7 +38,7 @@
 
 ## 验证方式
 
-[sessions.spec.ts](../../tests/browser/sessions.spec.ts)使用模拟终端列表验证桌面／手机、三语、键盘确认和列表更新，并保存截图。它不证明 Redis 撤销或管理员范围；这些由服务端集成测试及真实浏览器验收分别覆盖。测试只修改自己的模拟会话，实际执行结果另行报告。
+[sessions.spec.ts](../../tests/browser/sessions.spec.ts)使用模拟终端列表验证桌面／手机、三语、长 UA 换行、公共分页内距、操作列可见性、键盘确认和列表更新，并保存截图。它不证明 Redis 撤销或管理员范围；这些由服务端集成测试及真实浏览器验收分别覆盖。测试只修改自己的模拟会话，实际执行结果另行报告。
 
 ## 维护清单
 

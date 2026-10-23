@@ -182,14 +182,6 @@ export function AppShell() {
                     label: t('navigation:changePassword'),
                     icon: <LockKeyhole size={16} />,
                   },
-                  ...(user.isAdmin
-                    ? [
-                        {
-                          key: 'resources',
-                          label: <Link to="/_system/resources">{t('navigation:resources')}</Link>,
-                        },
-                      ]
-                    : []),
                   { type: 'divider' },
                   { key: 'logout', label: t('navigation:signOut'), icon: <LogOut size={16} /> },
                 ],

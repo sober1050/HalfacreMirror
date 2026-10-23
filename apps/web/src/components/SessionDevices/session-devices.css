@@ -1,13 +1,22 @@
+.session-devices-drawer .ant-drawer-header {
+  padding: var(--panel-padding);
+}
 .session-devices-drawer .ant-drawer-body {
   display: flex;
   flex-direction: column;
   gap: var(--space-lg);
+  padding: var(--panel-padding) 0;
+}
+.session-devices-drawer .ant-drawer-body > .ant-alert {
+  margin-inline: var(--panel-padding);
 }
 .session-device-name {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
   gap: var(--space-sm);
+  max-width: 360px;
+  white-space: normal;
   overflow-wrap: anywhere;
 }
 .session-device-dates {
@@ -25,6 +34,9 @@
   font-variant-numeric: tabular-nums;
 }
 @media (max-width: 720px) {
+  .session-device-name {
+    max-width: 160px;
+  }
   .session-device-dates {
     grid-template-columns: minmax(0, 1fr);
   }

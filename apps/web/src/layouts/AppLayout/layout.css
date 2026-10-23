@@ -1,9 +1,12 @@
 /* The business area scrolls independently of the glass navigation and topbar. */
+.app-layout,
+.app-drawer-root {
+  --panel-padding: var(--space-lg);
+}
 .app-layout {
   --sidebar-width: 236px;
   --topbar-height: 64px;
   --page-padding: var(--space-lg);
-  --panel-padding: var(--space-lg);
   --section-gap: var(--space-lg);
   display: grid;
   grid-template-columns: var(--sidebar-width) minmax(0, 1fr);
@@ -182,9 +185,12 @@
 }
 
 @media (max-width: 720px) {
+  .app-layout,
+  .app-drawer-root {
+    --panel-padding: var(--space-md);
+  }
   .app-layout {
     --page-padding: var(--space-md);
-    --panel-padding: var(--space-md);
     --section-gap: var(--space-md);
   }
   .list-filter-fields,
